@@ -4,7 +4,7 @@ The existing `backup:run` command now exports the complete MySQL/MariaDB databas
 
 The ZIP contains `database.sql` and `application/` with application source, migrations, resources, dependency manifests/lock files and deployed public assets, including `public/build`, Filament and PDF.js. Composer `vendor`, `node_modules`, logs, caches, temporary files, previous archives, `.env` variants, common credential/key files and all `storage` uploads are excluded. No resolved configuration snapshot or `APP_KEY` is written into the ZIP. Keep custom secret files out of application source; if needed, add their paths to `config/backups.php` exclusions.
 
-Existing Drive files, previous ZIPs and encrypted backups are **never deleted or pruned**. Uploaded originals on Drive are not downloaded or repackaged. Local uploads are outside this code/database-only backup. Restored database records retain their Drive references.
+Older backup ZIPs can be automatically deleted using the opt-in retention described below. Cleanup is disabled by default. Unrelated Drive files and encrypted backups are left alone. Uploaded originals on Drive are not downloaded or repackaged. Local uploads are outside this code/database-only backup. Restored database records retain their Drive references.
 
 ## One-time setup
 
@@ -21,7 +21,7 @@ Existing Drive files, previous ZIPs and encrypted backups are **never deleted or
    BACKUP_MYSQLDUMP=/usr/bin/mysqldump
    ```
 
-   Existing application/database/Google credentials are reused. Old `BACKUP_PUBLIC_KEY`, retention, alert and scheduling environment settings are no longer used. Do not change the application's actual `APP_KEY`.
+   Existing application/database/Google credentials are reused. Old `BACKUP_PUBLIC_KEY`, alert and scheduling environment settings are no longer used. Retention uses only `BACKUP_CLEANUP_ENABLED` and `BACKUP_KEEP` below. Do not change the application's actual `APP_KEY`.
 5. From the application directory run `php artisan config:cache`, then the manual command below. Confirm the ZIP appears in Drive and opens normally before enabling cron.
 
 Bluehost CLI needs PHP 8.2+ with Zip/PDO MySQL and the application's usual extensions, enabled `proc_open`, a working `mysqldump`, outbound Google HTTPS access, and enough quota/runtime. The exporter includes tables, data, views, triggers, routines and events; it fails rather than silently omitting objects when privileges are insufficient. Current online consistency checks require InnoDB tables. No extra Composer package, root access, daemon or backup queue worker is needed.
@@ -61,7 +61,7 @@ Bluehost's [cron setup instructions](https://www.bluehost.com/help/article/set-u
 - A successful, nonempty database export is required before creating/uploading the ZIP. The ZIP's contents are checked after compression.
 - Uploads use the existing Drive client and bounded retries. Drive must confirm the correct file ID, folder, size and MD5 checksum before **this run's** private SQL/ZIP directory is deleted. No download of existing files is needed.
 - `Backup successful.` or `Backup failed.` is written to the **existing application log** (`storage/logs/laravel.log` with the usual single logger; daily logging uses dated files). Error context contains a safe stage/reason, not SQL, tokens, credentials or Google responses. Cron stdout also reports the result.
-- On failure, any staged SQL/ZIP stays in a private `BACKUP_PATH/run-...` directory. It is not overwritten or deleted by later runs. After resolving the issue, run the manual command; inspect/remove an older failed directory only once its files are no longer needed. Old encrypted staging and old receipts/state are left alone. There is no automatic cleanup of previous backups.
+- On failure, any staged SQL/ZIP stays in a private `BACKUP_PATH/run-...` directory. It is not overwritten or deleted by later runs. After resolving the issue, run the manual command; inspect/remove an older failed directory only once its files are no longer needed. Old encrypted staging and old receipts/state are left alone. Drive ZIP retention is separate from these failed local runs.
 - Internal defaults retain a 30-minute cooperative runtime budget, 5 GiB workspace budget, 256 MiB free-space reserve and three Drive attempts. If your real project exceeds these or the hosting plan's limits, adjust `config/backups.php` deliberately after confirming available resources. Hosting/account quota may differ from filesystem free space. Avoid deploying/changing source files or database schema during capture.
 
 The ZIP is intentionally unencrypted and includes sensitive database contents. Restrict the Drive folder and local backup directory to the intended recovery administrators.
@@ -135,3 +135,92 @@ php artisan tinker --execute='$w = new \App\Services\Backup\Workspace; $r = $w->
 
 The command above uses POSIX shell quoting. In Drive, locate the printed file ID, download
 the ZIP, and confirm its sole entry is `database.sql`. Verification does not restore or import SQL.
+
+## Keep only the latest three backups of each type
+
+Retention keeps **three full code/database ZIPs and three database-only ZIPs**, six files
+in total when both types are present. This is a file count, not three days: extra manual
+backups count too. Only direct children of `BACKUP_DRIVE_FOLDER_ID` matching
+`backup-YYYY-MM-DD-HHMM.zip` or `database-backup-YYYY-MM-DD-HHMM.zip`, with a valid date,
+ZIP MIME type, positive size and MD5 metadata, are considered. Other files, subfolders,
+encrypted archives and failed local staging directories are left alone.
+
+Cleanup **permanently deletes** the older ZIPs, bypassing Drive's Bin, to release their
+storage. It never empties the account's Bin. See Google's
+[files.delete documentation](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/delete).
+Use a dedicated folder for this application's backups only. Download and test the latest
+backups before the first cleanup. Source uploads and `.env` are excluded from the existing
+full ZIP; retention does not add them. Keep a separate recovery plan for those files.
+
+### Production setup for the supplied cPanel screenshot
+
+1. Deploy these five production files together (no migration or new package is needed):
+   - `app/Console/Commands/CleanBackups.php` (new)
+   - `app/Services/Backup/Retention.php` (new)
+   - `app/Services/Backup/Drive.php`
+   - `app/Services/Backup/Runner.php`
+   - `config/backups.php`
+2. In the production `.env`, initially set `BACKUP_KEEP=3` and
+   `BACKUP_CLEANUP_ENABLED=false`. Keep the current `BACKUP_DRIVE_FOLDER_ID` and private
+   `BACKUP_PATH`. Confirm that ID is the **Application backups** folder in the screenshots.
+3. Open cPanel Terminal and run the following from the actual application directory
+   (the screenshot shows `/home/barqaabp/public_html/hazeco.barqaab.pk`; verify this path):
+
+   ```sh
+   cd /home/barqaabp/public_html/hazeco.barqaab.pk
+   /usr/local/bin/php artisan config:cache
+   /usr/local/bin/php artisan backup:clean --dry-run
+   ```
+
+   The preview prints filenames and Drive IDs selected for deletion. No files are deleted.
+   `backup:clean` without flags also previews; `--dry-run` takes precedence over `--force`.
+4. After checking the preview, run the initial cleanup:
+
+   ```sh
+   /usr/local/bin/php artisan backup:clean --force
+   ```
+
+5. Enable ongoing cleanup in production `.env`:
+
+   ```dotenv
+   BACKUP_ENABLED=true
+   BACKUP_DATABASE_ENABLED=true
+   BACKUP_DATABASE_TIME=04:00
+   BACKUP_KEEP=3
+   BACKUP_CLEANUP_ENABLED=true
+   ```
+
+   Then run `/usr/local/bin/php artisan config:cache` and
+   `/usr/local/bin/php artisan schedule:list` from the application directory.
+   Change `BACKUP_DATABASE_TIME` to `03:30` if that is your preferred Pakistan time.
+6. Keep the existing every-minute `schedule:run` cron for this application and both queue
+   worker crons. The scheduler already runs full backups after 02:00 and database backups
+   after the configured time, in Asia/Karachi. **No extra cleanup cron is required.**
+
+The `/hrms/artisan backup:clean` and `/hrms/artisan backup:run --only-db` entries in the
+screenshot target a different directory. They do not clean this application's backups.
+This application uses `backup:database`; it does not support `backup:run --only-db`.
+If those two `/hrms` jobs are obsolete attempts to back up this application, disable them
+after verifying the scheduler above. If HRMS is a separate live application, leave its jobs
+alone and configure its retention separately.
+
+### Verification and failures
+
+After a successful new upload, the runner verifies size and MD5, saves its receipt, removes
+that run's local workspace, and then prunes only the corresponding backup type. A failed
+upload never triggers retention. If cleanup fails, the upload remains successful and the
+output says `Cleanup failed`; `Backup retention cleanup failed.` is also logged. Investigate
+with `backup:clean --dry-run`, then retry `backup:clean --force` once resolved. Cleanup can
+partially complete if Google rejects a later deletion; rerunning is safe.
+
+The complete paginated folder listing must succeed before any deletion. The newest retained
+ZIPs are rechecked against metadata before deletion starts; each old candidate is rechecked
+before removal. The latest saved receipt may not be deleted. Backups and cleanup share one
+process lock. Sorting uses the timestamp in the filename, then Drive creation time and ID
+for same-minute duplicates. Metadata checks do not replace downloading and testing recovery.
+Only files accessible to the connected Drive OAuth account can be listed or removed. If the
+preview omits older files created by another app/account, investigate authorization; the
+command does not expand OAuth scope or delete inaccessible files.
+
+To stop future automatic cleanup, set `BACKUP_CLEANUP_ENABLED=false` and rebuild the
+configuration cache. Manual `backup:clean --force` still performs cleanup when explicitly run.

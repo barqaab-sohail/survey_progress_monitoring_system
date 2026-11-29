@@ -79,6 +79,52 @@ class Drive extends DriveClient
         return $id;
     }
 
+    /** Finish every page before the caller may decide what to delete. */
+    public function backupFiles(string $folder): array
+    {
+        $this->validId($folder);
+        $files = [];
+        $seen = [];
+        $token = null;
+        do {
+            $query = [
+                'q' => "'".$folder."' in parents and trashed = false",
+                'fields' => 'nextPageToken,incompleteSearch,files(id,name,size,md5Checksum,trashed,mimeType,parents,createdTime)',
+                'pageSize' => 1000, 'supportsAllDrives' => 'true', 'includeItemsFromAllDrives' => 'true',
+            ];
+            if ($token !== null) {
+                $query['pageToken'] = $token;
+            }
+            $page = $this->retry(fn () => $this->request('GET', self::API, ['query' => $query]))->json();
+            if (! is_array($page) || ($page['incompleteSearch'] ?? false) || ! is_array($page['files'] ?? null)) {
+                throw new Failure('Backup listing is incomplete; no backups were deleted.');
+            }
+            foreach ($page['files'] as $file) {
+                if (! is_array($file) || empty($file['id']) || isset($files[$file['id']])) {
+                    throw new Failure('Backup listing is inconsistent; no backups were deleted.');
+                }
+                $files[$file['id']] = $file;
+            }
+            $token = $page['nextPageToken'] ?? null;
+            if ($token !== null && (! is_string($token) || $token === '' || isset($seen[$token]))) {
+                throw new Failure('Backup pagination is inconsistent; no backups were deleted.');
+            }
+            if ($token !== null) {
+                $seen[$token] = true;
+            }
+        } while ($token !== null);
+
+        return array_values($files);
+    }
+
+    public function deleteBackup(string $id): void
+    {
+        $this->validId($id);
+        // A retry after a successful delete may return 404, which is already complete.
+        $this->retry(fn () => $this->request('DELETE', self::API.'/'.$id,
+            ['query' => ['supportsAllDrives' => 'true']], [404]));
+    }
+
     public function assertFolder(string $id): void
     {
         $info = $this->metadata($id);

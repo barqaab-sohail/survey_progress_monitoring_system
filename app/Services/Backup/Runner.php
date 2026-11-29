@@ -2,6 +2,8 @@
 
 namespace App\Services\Backup;
 
+use App\Services\Audit\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class Runner
@@ -56,8 +58,8 @@ class Runner
             $name = ($databaseOnly ? 'database-backup-' : 'backup-').$now->format('Y-m-d-Hi').'.zip';
             $this->stage = 'database and ZIP';
             // Conservative boundary captured BEFORE mysqldump's consistent snapshot.
-            $auditThroughId = (int) \Illuminate\Support\Facades\DB::table('audit_logs')->max('id');
-            $databaseFingerprint = (new \App\Services\Audit\Storage)->identity();
+            $auditThroughId = (int) DB::table('audit_logs')->max('id');
+            $databaseFingerprint = (new Storage)->identity();
             $path = $this->archive->create($name, $workspace, $directory, $databaseOnly);
             $receipt = ['file_id' => $this->drive->retry(fn () => $this->drive->generateId()),
                 'name' => $name, 'folder_id' => config('backups.folder_id'), 'bytes' => filesize($path), 'md5' => md5_file($path)];
@@ -71,6 +73,18 @@ class Runner
             $this->stage = 'local cleanup';
             $workspace->cleanRun($directory); // Only this run, and only after confirmed size/MD5.
             Log::info('Backup successful.', ['archive' => $name, 'drive_file_id' => $receipt['file_id']]);
+
+            if (config('backups.cleanup_enabled')) {
+                // Prune only this type, only after its new upload is verified and recorded.
+                // A cleanup failure must never misreport the verified backup as failed.
+                try {
+                    app(Retention::class)->clean($workspace, false, $databaseOnly);
+                } catch (\Throwable) {
+                    Log::error('Backup retention cleanup failed.', ['archive' => $name]);
+
+                    return 'Backup successful: '.$name.'. Cleanup failed; run backup:clean --dry-run to investigate.';
+                }
+            }
 
             return 'Backup successful: '.$name;
         } catch (\Throwable $error) {

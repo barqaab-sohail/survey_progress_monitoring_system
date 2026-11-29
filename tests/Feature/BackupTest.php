@@ -10,6 +10,7 @@ use App\Services\Audit\Storage;
 use App\Services\Backup\DatabaseExporter;
 use App\Services\Backup\Runner;
 use App\Services\Backup\Workspace;
+use Carbon\Carbon;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -41,10 +42,10 @@ class BackupTest extends TestCase
     public function test_database_schedule_has_separate_attempt_state_and_retains_failed_files(): void
     {
         config(['backups.database_enabled' => true, 'backups.database_time' => '04:00']);
-        $this->travelTo(\Carbon\Carbon::parse('2026-11-12 03:59', 'Asia/Karachi'));
+        $this->travelTo(Carbon::parse('2026-11-12 03:59', 'Asia/Karachi'));
         $this->artisan('backup:database', ['--scheduled' => true])->assertSuccessful();
         $this->assertSame(0, $this->exports);
-        $this->travelTo(\Carbon\Carbon::parse('2026-11-12 04:00', 'Asia/Karachi'));
+        $this->travelTo(Carbon::parse('2026-11-12 04:00', 'Asia/Karachi'));
         $this->uploadFails = true;
         $this->artisan('backup:database', ['--scheduled' => true])->assertFailed();
         $this->artisan('backup:database', ['--scheduled' => true])->assertSuccessful();
@@ -106,6 +107,14 @@ class BackupTest extends TestCase
 
     private int $exports = 0;
 
+    private bool $allowDeletes = false;
+
+    private bool $deleteFails = false;
+
+    private bool $listingFails = false;
+
+    private int $listingPageSize = 1000;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -148,7 +157,9 @@ class BackupTest extends TestCase
         Http::fake(function ($request) {
             $url = $request->url();
             $id = basename(parse_url($url, PHP_URL_PATH));
-            $this->assertNotSame('DELETE', $request->method(), 'No existing Drive backup may be pruned.');
+            if (! $this->allowDeletes) {
+                $this->assertNotSame('DELETE', $request->method(), 'Cleanup must be explicitly enabled.');
+            }
             $this->assertStringNotContainsString('alt=media', $url, 'Do not download existing Drive originals/backups.');
             if (str_contains($url, 'oauth2.googleapis.com/token')) {
                 return Http::response(['access_token' => 'refreshed-token', 'expires_in' => 3600]);
@@ -159,6 +170,29 @@ class BackupTest extends TestCase
             if ($id === 'backup-folder-12345') {
                 return Http::response(['id' => $id, 'mimeType' => 'application/vnd.google-apps.folder']);
             }
+            if ($request->method() === 'GET' && $id === 'files') {
+                parse_str(parse_url($url, PHP_URL_QUERY), $query);
+                $this->assertSame("'backup-folder-12345' in parents and trashed = false", $query['q']);
+                $page = (int) ($query['pageToken'] ?? 0);
+                if ($this->listingFails && $page > 0) {
+                    return Http::response(['files' => [], 'incompleteSearch' => true]);
+                }
+                $files = array_values($this->files);
+                $result = ['files' => array_slice($files, $page, $this->listingPageSize)];
+                if ($page + $this->listingPageSize < count($files)) {
+                    $result['nextPageToken'] = (string) ($page + $this->listingPageSize);
+                }
+
+                return Http::response($result);
+            }
+            if ($request->method() === 'DELETE') {
+                if ($this->deleteFails) {
+                    return Http::response([], 403);
+                }
+                unset($this->files[$id]);
+
+                return Http::response(null, 204);
+            }
             if ($request->method() === 'POST' && str_contains($url, 'uploadType=resumable')) {
                 $this->uploadAttempts++;
                 if ($this->uploadFails) {
@@ -166,7 +200,8 @@ class BackupTest extends TestCase
                 }
                 $id = $request['id'];
                 $this->assertSame('application/zip', $request['mimeType']);
-                $this->sessions[$id] = ['id' => $id, 'name' => $request['name'], 'parents' => $request['parents']];
+                $this->sessions[$id] = ['id' => $id, 'name' => $request['name'], 'parents' => $request['parents'],
+                    'mimeType' => 'application/zip', 'createdTime' => now()->toIso8601String()];
                 $this->bodies[$id] = '';
 
                 return Http::response([], 200, ['Location' => 'https://www.googleapis.com/upload/drive/v3/files?upload_id='.$id]);
@@ -340,5 +375,127 @@ class BackupTest extends TestCase
         config(['backups.path' => storage_path('app')]);
         $this->expectException(\RuntimeException::class);
         new Workspace;
+    }
+
+    private function seedOldBackups(): void
+    {
+        foreach (['backup', 'database-backup'] as $prefix) {
+            for ($day = 1; $day <= 5; $day++) {
+                $id = $prefix.'-old-'.$day;
+                $this->files[$id] = ['id' => $id, 'name' => $prefix.'-2026-01-0'.$day.'-0200.zip',
+                    'parents' => ['backup-folder-12345'], 'mimeType' => 'application/zip',
+                    'size' => 42, 'md5Checksum' => str_repeat('a', 32)];
+            }
+        }
+    }
+
+    public function test_cleanup_preview_lists_oldest_per_type_without_deleting_and_filters_unrelated_files(): void
+    {
+        $this->seedOldBackups();
+        foreach (['notes.zip', 'backup-2026-99-99-0200.zip', 'old.backup.enc'] as $index => $name) {
+            $this->files['other-file-'.$index] = array_replace($this->files['backup-old-1'], ['id' => 'other-file-'.$index, 'name' => $name]);
+        }
+        $this->listingPageSize = 2;
+        $this->artisan('backup:clean', ['--dry-run' => true])
+            ->expectsOutputToContain('4 older backup(s) selected; no files deleted.')->assertSuccessful();
+        $this->assertCount(13, $this->files);
+        $this->artisan('backup:clean')->assertSuccessful(); // No --force also previews.
+        $this->assertCount(13, $this->files);
+    }
+
+    public function test_forced_cleanup_keeps_latest_three_of_each_type_across_pages(): void
+    {
+        $this->seedOldBackups();
+        $this->listingPageSize = 2;
+        $this->allowDeletes = true;
+        $this->artisan('backup:clean', ['--force' => true])->assertSuccessful();
+        $this->assertCount(6, $this->files);
+        foreach (['backup', 'database-backup'] as $prefix) {
+            foreach ([3, 4, 5] as $day) {
+                $this->assertArrayHasKey($prefix.'-old-'.$day, $this->files);
+            }
+        }
+        $this->artisan('backup:clean', ['--force' => true])->assertSuccessful();
+        $this->assertCount(6, $this->files);
+    }
+
+    public function test_incomplete_listing_or_changed_keeper_prevents_all_deletions(): void
+    {
+        $this->seedOldBackups();
+        $this->listingPageSize = 2;
+        $this->listingFails = true;
+        $this->artisan('backup:clean', ['--force' => true])->assertFailed();
+        $this->assertCount(10, $this->files);
+        $this->listingFails = false;
+        $this->badMetadata = true;
+        $this->artisan('backup:clean', ['--force' => true])->assertFailed();
+        $this->assertCount(10, $this->files);
+    }
+
+    public function test_cleanup_preserves_current_receipt_and_rejects_invalid_keep_count(): void
+    {
+        $this->seedOldBackups();
+        config(['backups.keep' => 0]);
+        $this->artisan('backup:clean', ['--force' => true])->assertFailed();
+        config(['backups.keep' => 3]);
+        (new Workspace)->save('state', ['latest_zip' => ['folder_id' => 'backup-folder-12345', 'file_id' => 'backup-old-1']]);
+        $this->artisan('backup:clean', ['--force' => true])->assertFailed();
+        $this->assertCount(10, $this->files);
+    }
+
+    public function test_enabled_retention_prunes_only_successfully_uploaded_type_and_never_after_upload_failure(): void
+    {
+        $this->seedOldBackups();
+        config(['backups.cleanup_enabled' => true]);
+        $this->allowDeletes = true;
+        $this->artisan('backup:run')->assertSuccessful();
+        $this->assertCount(8, $this->files); // Three full + five untouched database ZIPs.
+        $this->uploadFails = true;
+        $this->artisan('backup:database')->assertFailed();
+        $this->assertCount(8, $this->files);
+        $this->uploadFails = false;
+        $this->artisan('backup:database')->assertSuccessful();
+        $this->assertCount(6, $this->files);
+    }
+
+    public function test_retention_failure_reports_verified_backup_success_and_leaves_receipt_intact(): void
+    {
+        $this->seedOldBackups();
+        config(['backups.cleanup_enabled' => true]);
+        $this->allowDeletes = true;
+        $this->deleteFails = true;
+        $this->artisan('backup:run')->expectsOutputToContain('Cleanup failed')->assertSuccessful();
+        $receipt = (new Workspace)->read('state')['latest_zip'];
+        $this->assertArrayHasKey($receipt['file_id'], $this->files);
+        $this->assertCount(11, $this->files);
+        $this->assertSame([], glob($this->directory.'/run-*'));
+    }
+
+    public function test_cleanup_cannot_overlap_a_backup(): void
+    {
+        $workspace = new Workspace;
+        $lock = $workspace->lock();
+        try {
+            $this->artisan('backup:clean', ['--force' => true])->assertFailed();
+            Http::assertNothingSent();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    public function test_same_minute_duplicates_retain_latest_receipt_when_timestamps_tie(): void
+    {
+        $this->seedOldBackups();
+        foreach (range(1, 5) as $day) {
+            $this->files['backup-old-'.$day]['name'] = 'backup-2026-01-01-0200.zip';
+        }
+        (new Workspace)->save('state', ['latest_zip' => ['folder_id' => 'backup-folder-12345', 'file_id' => 'backup-old-1']]);
+        $this->allowDeletes = true;
+        $this->artisan('backup:clean', ['--force' => true, '--dry-run' => true])->assertSuccessful();
+        $this->assertCount(10, $this->files);
+        $this->artisan('backup:clean', ['--force' => true])->assertSuccessful();
+        $this->assertCount(6, $this->files);
+        $this->assertArrayHasKey('backup-old-1', $this->files);
     }
 }
