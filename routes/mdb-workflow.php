@@ -22,6 +22,7 @@ Route::middleware(['auth', 'active', 'role:super_admin'])->prefix('admin/enginee
 });
 
 Route::middleware(['auth', 'active'])->prefix('mdb-workflow')->name('mdb-workflow.')->controller(MdbWorkflowController::class)->group(function () {
+    Route::get('/data-entry-progress', [\App\Http\Controllers\MdbDataEntryProgressController::class, 'index'])->name('data-entry-progress');
     Route::get('/offline-synergee', [SynergeeOfflineController::class, 'index'])->name('offline-synergee.index');
     Route::post('/offline-synergee/preview', [SynergeeOfflineController::class, 'preview'])->middleware('throttle:10,1')->name('offline-synergee.preview');
     Route::post('/offline-synergee/download', [SynergeeOfflineController::class, 'download'])->middleware('throttle:10,1')->name('offline-synergee.download');

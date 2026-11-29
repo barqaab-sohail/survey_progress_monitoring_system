@@ -3,6 +3,7 @@
 @section('content')
 @if(auth()->user()->hasAnyRole(['super_admin','project_manager']))<p><a class="btn btn-primary" href="{{ route('feeder-kmz.index', ['feeder_id' => request('feeder_id')]) }}">Feeder HT + approved LT</a></p>@endif
 <div class="mdb-workflow">
+    <p><a class="btn btn-primary" href="{{ route('mdb-workflow.data-entry-progress') }}">Transformer data entry progress</a></p>
     <nav class="mdb-tabs">
         @foreach(['entry'=>['edit','PDF Data Entry'], 'survey_verification'=>['surveyVerify','Data Verification'], 'mdb_creation'=>['generate','MDB Creation']] as $queue=>$details)
         @can('mdb-workflow.'.$details[0])<a href="{{ route('mdb-workflow.index', ['queue'=>$queue]) }}" @if(request('queue') === $queue) aria-current="page" @endif>{{ $details[1] }} ({{ $stageCounts[$queue] }})</a>@endcan
@@ -35,11 +36,11 @@
         <tr><td><strong>Batch #{{ $batch->id }}</strong><small>Revision {{ $batch->revision }}</small></td><td>{{ $batch->project?->name }}<small>{{ $batch->feeder?->feeder_code }} | {{ $batch->feeder?->feeder_name }}</small><small class="mdb-transformer-reference"><strong>Transformer No.:</strong> {{ $batch->transformers->pluck('code')->filter()->unique()->implode(', ') ?: 'Not entered' }}</small></td><td>{{ $batch->entryAssignee?->name ?? $batch->entryOperator?->name ?? $batch->creator?->name ?? 'Unassigned' }}<small>{{ $batch->survey_date?->format('d M Y') }}</small></td><td>{{ $batch->transformers_count ?? $batch->transformers->count() }}</td><td>{{ $batch->sources_count ?? $batch->sources->count() }}</td><td><span class="status mdb-status-{{ $batch->status }}">{{ $batch->workflow_label }}</span>@if($batch->open_pdf_corrections_count)<small class="mdb-open-correction"><a href="{{ route('mdb-workflow.show', $batch) }}#entry-corrections">{{ $batch->open_pdf_corrections_count }} awaiting PDF correction</a></small>@if($note = $batch->entryCorrections->first())<small>{{ $note->transformer_reference }} - {{ $note->reporter_name }}: {{ \Illuminate\Support\Str::limit($note->comment, 100) }}</small>@endif@endif</td><td class="mdb-batch-actions"><a class="btn btn-sm btn-light" href="{{ route(request('queue') === 'entry' || (!request('queue') && auth()->user()->can('mdb-workflow.edit')) ? 'mdb-workflow.show' : 'mdb-workflow.review', $batch) }}">Open batch</a>@if(auth()->user()->role?->value === 'super_admin')<form method="POST" action="{{ route('mdb-workflow.destroy', $batch) }}" data-mdb-confirm="Permanently delete PDF data entry Batch #{{ $batch->id }} ({{ $batch->sources->where('kind', 'pdf')->pluck('original_name')->implode(', ') ?: 'no PDF source name' }}) and all records belonging only to this batch? This cannot be undone.">@csrf @method('DELETE')<input type="hidden" name="confirmed" value="1"><button class="btn btn-sm btn-danger">Delete</button></form>@endif</td></tr>
         @empty<tr><td colspan="7" class="empty">No survey batches match these filters.</td></tr>@endforelse
     </tbody></table></section>
-    {{ $batches->withQueryString()->links() }}
+    {{ $batches->withQueryString()->onEachSide(1)->links('mdb-workflow.partials.pagination') }}
     @can('mdb-workflow.configure')
     <section class="card"><h2>Project engineering configuration</h2><div class="actions">@foreach($projects as $project)<a class="btn btn-light" href="{{ route('mdb-workflow.config', $project) }}">{{ $project->code }} settings and templates</a>@endforeach</div></section>
     @endcan
 </div>
 @endsection
-@push('styles')<link rel="stylesheet" href="{{ asset('css/mdb-workflow.css') }}">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/mdb-workflow.css').'?v='.filemtime(public_path('css/mdb-workflow.css')) }}">@endpush
 @push('scripts')<script src="{{ asset('js/mdb-workflow.js') }}" defer></script>@endpush

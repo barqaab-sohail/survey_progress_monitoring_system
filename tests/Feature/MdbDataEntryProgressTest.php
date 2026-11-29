@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\{Circle, Division, Feeder, GridStation, Project, SubDivision, SurveyTeam, Transformer, User};
+use App\Models\Mdb\{NetworkTransformer, SurveyBatch};
+use App\Services\Mdb\DataEntryProgress;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class MdbDataEntryProgressTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private Feeder $feeder;
+    private SurveyTeam $team;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->admin = User::factory()->create(['role' => 'super_admin']);
+        $project = Project::create(['code' => 'P', 'name' => 'Project', 'timezone' => 'Asia/Karachi', 'status' => 'active']);
+        $circle = Circle::create(['project_id' => $project->id, 'code' => 'C', 'name' => 'Circle']);
+        $division = Division::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'code' => 'D', 'name' => 'Division']);
+        $sub = SubDivision::create(['project_id' => $project->id, 'division_id' => $division->id, 'code' => 'S', 'name' => 'Sub']);
+        $grid = GridStation::create(['project_id' => $project->id, 'sub_division_id' => $sub->id, 'code' => 'G', 'name' => 'Grid']);
+        $this->feeder = Feeder::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'division_id' => $division->id,
+            'sub_division_id' => $sub->id, 'grid_station_id' => $grid->id, 'feeder_code' => 'F1', 'feeder_name' => 'First feeder',
+            'total_transformers' => 999, 'status' => 'active']);
+        $this->team = SurveyTeam::create(['project_id' => $project->id, 'code' => 'T', 'name' => 'Team', 'status' => 'active']);
+    }
+
+    private function imported(Feeder $feeder, string $code): Transformer
+    {
+        $import = $feeder->transformerKmzImports()->first() ?? $feeder->transformerKmzImports()->create([
+            'file_name' => 'test.kmz', 'stored_path' => 'test.kmz', 'status' => 'completed', 'transformer_count' => 999]);
+        return $feeder->transformers()->create(['transformer_code' => $code, 'kmz_import_id' => $import->id, 'latitude' => 34, 'longitude' => 73]);
+    }
+
+    private function entry(Transformer $registry, string $status = 'entry', bool $reviewed = false, bool $rows = true): NetworkTransformer
+    {
+        $batch = SurveyBatch::create(['project_id' => $this->feeder->project_id, 'feeder_id' => $registry->feeder_id,
+            'survey_team_id' => $this->team->id, 'created_by' => $this->admin->id, 'survey_date' => today(),
+            'staged_workflow' => true, 'survey_status' => $status, 'status' => $status]);
+        $entry = $batch->transformers()->create(['code' => $registry->transformer_code,
+            'header' => ['registered_transformer_id' => $registry->id, 'manually_verified' => $reviewed]]);
+        if ($rows) $entry->entryRows()->create(['client_uuid' => Str::uuid(), 'save_uuid' => Str::uuid(),
+            'save_hash' => str_repeat('a', 64), 'pair_number' => 1, 'designation' => 'E', 'manually_verified' => $reviewed,
+            'conductors' => [], 'consumers' => []]);
+        return $entry;
+    }
+
+    public function test_summary_counts_current_imported_transformers_once_and_separates_pending_work(): void
+    {
+        $reviewed = $this->imported($this->feeder, 'T1');
+        $this->entry($reviewed, reviewed: true);
+        $this->entry($reviewed, 'approved'); // Duplicate completed record counts once.
+        $this->entry($this->imported($this->feeder, 'T2'), 'awaiting_verification');
+        $this->entry($this->imported($this->feeder, 'T3'));
+        $this->entry($this->imported($this->feeder, 'T4'), 'returned', true);
+        $this->entry($this->imported($this->feeder, 'T5'), 'approved', rows: false);
+        $this->imported($this->feeder, 'T6');
+        $other = $this->feeder->replicate();
+        $other->feeder_code = 'F2';
+        $other->feeder_name = 'Second feeder';
+        $other->save();
+        $this->entry($this->imported($other, 'T1'), 'approved'); // Same code on another feeder.
+        $nonImported = $this->feeder->transformers()->create(['transformer_code' => 'HT-ONLY', 'latitude' => 34, 'longitude' => 73]);
+        $this->entry($nonImported, 'approved');
+
+        $report = app(DataEntryProgress::class)->report($this->admin);
+        $this->assertSame(['imported' => 7, 'completed' => 3, 'in_progress' => 3, 'not_started' => 1, 'pending' => 4,
+            'feeders' => 2, 'feeders_completed' => 1, 'feeders_pending' => 1, 'feeders_empty' => 0], $report['totals']);
+        $this->actingAs($this->admin)->get(route('mdb-workflow.data-entry-progress'))
+            ->assertOk()->assertSee('Feeder-wise work summary')->assertSee('First feeder')->assertSee('Second feeder');
+        $this->get(route('mdb-workflow.data-entry-progress', ['feeder_id' => $other->id]))
+            ->assertOk()->assertViewHas('totals', fn ($totals) => $totals['imported'] === 1 && $totals['completed'] === 1);
+        $this->get(route('mdb-workflow.data-entry-progress', ['feeder_id' => 99999]))->assertNotFound();
+    }
+
+    public function test_reopened_or_unchecked_entries_are_pending_and_legacy_codes_match_without_double_counting(): void
+    {
+        $registry = $this->imported($this->feeder, 'T-001');
+        $legacy = $this->entry($registry, 'approved');
+        $legacy->update(['code' => ' t-001 ', 'header' => []]);
+        $service = app(DataEntryProgress::class);
+        $this->assertSame(1, $service->report($this->admin)['totals']['completed']);
+        $legacy->batch->update(['survey_status' => 'entry']);
+        $this->assertSame(0, $service->report($this->admin)['totals']['completed']);
+        $legacy->update(['header' => ['manually_verified' => true]]);
+        $this->assertSame(0, $service->report($this->admin)['totals']['completed']); // Rows still unchecked.
+        $legacy->entryRows()->update(['manually_verified' => true]);
+        $this->assertSame(1, $service->report($this->admin)['totals']['completed']);
+    }
+
+    public function test_report_respects_permissions_and_assigned_batch_visibility(): void
+    {
+        $this->entry($this->imported($this->feeder, 'T1'), 'approved');
+        $operator = User::factory()->create(['role' => 'survey_data_entry_operator']);
+        $operator->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('MdbWorkflow:View', 'web'));
+        $otherOperator = User::factory()->create(['role' => 'survey_data_entry_operator']);
+        SurveyBatch::query()->update(['entry_assigned_to' => $otherOperator->id]);
+        $this->actingAs($operator)->get(route('mdb-workflow.data-entry-progress'))
+            ->assertOk()->assertDontSee('First feeder')->assertViewHas('totals', fn ($totals) => $totals['imported'] === 0);
+        $this->get(route('mdb-workflow.data-entry-progress', ['feeder_id' => $this->feeder->id]))->assertNotFound();
+        SurveyBatch::query()->update(['entry_assigned_to' => $operator->id]);
+        $this->get(route('mdb-workflow.data-entry-progress'))->assertOk()->assertSee('First feeder');
+        $surveyor = User::factory()->create(['role' => 'surveyor']);
+        $this->actingAs($surveyor)->get(route('mdb-workflow.data-entry-progress'))->assertForbidden();
+    }
+
+    public function test_open_corrections_and_unstarted_feeders_remain_pending(): void
+    {
+        $entry = $this->entry($this->imported($this->feeder, 'T1'), reviewed: true);
+        $note = $entry->batch->entryCorrections()->create(['transformer_id' => $entry->id, 'transformer_reference' => 'T1',
+            'pdf_name' => 'test.pdf', 'source_page' => 1, 'comment' => 'Check the PDF row', 'client_uuid' => Str::uuid(),
+            'reporter_name' => 'Reviewer', 'status' => 'open']);
+        $service = app(DataEntryProgress::class);
+        $this->assertSame(0, $service->report($this->admin)['totals']['completed']);
+        $note->update(['status' => 'resolved']);
+        $this->assertSame(1, $service->report($this->admin)['totals']['completed']);
+        $this->entry($entry->batch->feeder->transformers()->first()); // Current unchecked duplicate prevents overstatement.
+        $this->assertSame(0, $service->report($this->admin)['totals']['completed']);
+        $empty = $this->feeder->replicate();
+        $empty->feeder_code = 'F2';
+        $empty->save();
+        $this->imported($empty, 'T2');
+        $report = $service->report($this->admin);
+        $this->assertSame(2, $report['totals']['feeders_pending']);
+        $this->assertSame(1, $report['totals']['not_started']);
+    }
+}

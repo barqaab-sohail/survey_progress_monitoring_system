@@ -44,6 +44,7 @@
             @endcan
             @endunless
             @can('mdb-workflow.view')
+                <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-progress') }}">Data Entry Progress</a>
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.*') ? 'active' : '' }}" href="{{ route('mdb-workflow.index') }}">MDB Creation &amp; Validation</a>
             @endcan
             @can('mdb-workflow.edit')
