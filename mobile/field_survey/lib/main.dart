@@ -174,19 +174,14 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: CircleAvatar(
-                      radius: 30,
-                      backgroundColor: Color(0xff0b213a),
-                      child: Icon(
-                        Icons.electrical_services,
-                        color: Colors.white,
-                        size: 32,
-                      ),
+                  const Center(
+                    child: Image(
+                      image: AssetImage('assets/barqaab-mono.jpg'),
+                      height: 112,
+                      fit: BoxFit.contain,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   Text(
                     'HAZECO\nField Survey',
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
@@ -283,6 +278,15 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     'First sign-in needs internet and an assigned survey team. Credentials are saved securely only when Remember is selected.',
                     style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Developed by BARQAAB Consulting Services',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xff465367),
+                    ),
                   ),
                 ],
               ),

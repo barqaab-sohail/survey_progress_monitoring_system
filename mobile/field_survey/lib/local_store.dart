@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'models.dart';
@@ -6,6 +7,14 @@ import 'models.dart';
 class LocalStore {
   LocalStore(this.database);
   final Database database;
+  // Each row must fit in an Android SQLite CursorWindow, including on older phones.
+  static const _chunkBytes = 128 * 1024;
+  static const _createBootstrapChunks = '''
+    CREATE TABLE bootstrap_chunks (
+      scope TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL,
+      downloaded_at TEXT NOT NULL, PRIMARY KEY (scope, part)
+    )
+  ''';
   static Future<LocalStore> open({
     DatabaseFactory? factory,
     String? path,
@@ -13,7 +22,7 @@ class LocalStore {
     final database = await (factory ?? databaseFactory).openDatabase(
       path ?? p.join(await getDatabasesPath(), 'field_surveys.db'),
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onUpgrade: (db, oldVersion, _) async {
           if (oldVersion < 2) {
             await db.execute('ALTER TABLE attachments ADD COLUMN row_id TEXT');
@@ -23,6 +32,25 @@ class LocalStore {
               'CREATE TABLE ht_updates (scope TEXT NOT NULL, uuid TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL, outbound TEXT, error TEXT NOT NULL DEFAULT "", PRIMARY KEY(scope,uuid))',
             );
           }
+          if (oldVersion < 4) {
+            await db.execute(_createBootstrapChunks);
+            // Slice the old JSON inside SQLite. Reading it into Dart first can
+            // fail on the very databases this migration is meant to recover.
+            await db.execute('''
+              WITH RECURSIVE parts(scope, part, size) AS (
+                SELECT scope, 0, length(CAST(data AS BLOB)) FROM bootstrap
+                UNION ALL
+                SELECT scope, part + 1, size FROM parts
+                  WHERE (part + 1) * $_chunkBytes < size
+              )
+              INSERT INTO bootstrap_chunks (scope, part, data, downloaded_at)
+              SELECT b.scope, p.part,
+                     substr(CAST(b.data AS BLOB), p.part * $_chunkBytes + 1, $_chunkBytes),
+                     b.downloaded_at
+              FROM parts p JOIN bootstrap b ON b.scope = p.scope
+            ''');
+            await db.execute('DROP TABLE bootstrap');
+          }
         },
         onCreate: (db, _) async {
           await db.execute(
@@ -31,9 +59,7 @@ class LocalStore {
           await db.execute(
             'CREATE TABLE surveys (scope TEXT NOT NULL, uuid TEXT NOT NULL, data TEXT NOT NULL, state TEXT NOT NULL, error TEXT NOT NULL DEFAULT "", updated_at TEXT NOT NULL, outbound TEXT, PRIMARY KEY(scope,uuid))',
           );
-          await db.execute(
-            'CREATE TABLE bootstrap (scope TEXT PRIMARY KEY, data TEXT NOT NULL, downloaded_at TEXT NOT NULL)',
-          );
+          await db.execute(_createBootstrapChunks);
           await db.execute(
             'CREATE TABLE attachments (uuid TEXT PRIMARY KEY, scope TEXT NOT NULL, survey_uuid TEXT NOT NULL, row_id TEXT, kind TEXT NOT NULL, path TEXT NOT NULL, state TEXT NOT NULL, error TEXT NOT NULL DEFAULT "")',
           );
@@ -48,12 +74,17 @@ class LocalStore {
 
   Future<Json?> bootstrap(String scope) async {
     final rows = await database.query(
-      'bootstrap',
+      'bootstrap_chunks',
       where: 'scope = ?',
       whereArgs: [scope],
+      orderBy: 'part',
     );
     if (rows.isEmpty) return null;
-    final data = jsonDecode(rows.first['data'] as String) as Json;
+    final bytes = BytesBuilder(copy: false);
+    for (final row in rows) {
+      bytes.add(row['data'] as Uint8List);
+    }
+    final data = jsonDecode(utf8.decode(bytes.takeBytes())) as Json;
     data['_downloaded_at'] = rows.first['downloaded_at'];
     return data;
   }
@@ -197,11 +228,24 @@ class LocalStore {
   }
 
   Future<void> cacheBootstrap(String scope, Json data) async {
-    await database.insert('bootstrap', {
-      'scope': scope,
-      'data': jsonEncode(data),
-      'downloaded_at': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    final bytes = utf8.encode(jsonEncode(data));
+    final downloadedAt = DateTime.now().toIso8601String();
+    await database.transaction((tx) async {
+      await tx.delete(
+        'bootstrap_chunks',
+        where: 'scope = ?',
+        whereArgs: [scope],
+      );
+      for (var start = 0; start < bytes.length; start += _chunkBytes) {
+        final end = (start + _chunkBytes).clamp(0, bytes.length);
+        await tx.insert('bootstrap_chunks', {
+          'scope': scope,
+          'part': start ~/ _chunkBytes,
+          'data': Uint8List.sublistView(bytes, start, end),
+          'downloaded_at': downloadedAt,
+        });
+      }
+    });
   }
 
   SurveyRecord decode(Json row) => SurveyRecord(

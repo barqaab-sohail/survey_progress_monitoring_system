@@ -70,47 +70,6 @@ class _SurveyEditorState extends State<SurveyEditor>
     record = widget.record;
     WidgetsBinding.instance.addObserver(this);
     controller.addListener(controllerChanged);
-    if (editable) {
-      final today = dayString(DateTime.now());
-      if (record.data['survey_date'] != today) {
-        record.data['survey_date'] = today;
-        dirty = true;
-      }
-      final assignedGroup = teamGroupIdentifier(
-        controller.team(record.data['survey_team_id']),
-      );
-      record.data['team_group'] = assignedGroup;
-      if (record.revision == 0 && assignedGroup != null) {
-        final firstStartIndex = record.rows.indexWhere(
-          (row) => row['se'] == 'S',
-        );
-        var correctedGroup = false;
-        for (var index = 0; index < record.rows.length; index++) {
-          final row = record.rows[index];
-          final isFirstStart = index == firstStartIndex;
-          final nextGroup =
-              isFirstStart && (row['group'] ?? '').toString().isNotEmpty
-              ? row['group']
-              : assignedGroup;
-          final nextDate =
-              isFirstStart && (row['date'] ?? '').toString().isNotEmpty
-              ? row['date']
-              : today;
-          if (row['group'] != nextGroup || row['date'] != nextDate) {
-            if (row['group'] != nextGroup) correctedGroup = true;
-            row['group'] = nextGroup;
-            row['date'] = nextDate;
-            dirty = true;
-          }
-        }
-        if (correctedGroup ||
-            record.error.contains('New observations use your assigned group')) {
-          record.error = '';
-          record.state = 'draft';
-          record.data['status'] = 'draft';
-        }
-      }
-    }
     if (editable && record.ensurePairIds()) {
       // Save linkage without turning a viewed synced survey into an edited draft.
       dirty = true;
@@ -283,6 +242,11 @@ class _SurveyEditorState extends State<SurveyEditor>
 
   Future<void> submit() async {
     FocusScope.of(context).unfocus();
+    final issue = groupIssue;
+    if (issue != null) {
+      notice(issue);
+      return;
+    }
     final found = SurveyValidation.errors(
       record,
       submitting: true,
@@ -471,17 +435,27 @@ class _SurveyEditorState extends State<SurveyEditor>
     }
   }
 
-  Future<void> addRow() async {
-    final group = teamGroupIdentifier(
-      controller.team(record.data['survey_team_id']),
-    );
+  String? get assignedGroup =>
+      teamGroupIdentifier(controller.team(record.data['survey_team_id']));
+
+  String? get groupIssue {
+    final group = assignedGroup;
     if (group == null) {
-      notice(
-        'No valid assigned team number. Refresh assignments or ask the administrator to correct the team.',
-      );
+      return 'Refresh assignments or ask the administrator to check your team number.';
+    }
+    if (group != record.data['team_group']) {
+      return 'This survey was saved with group ${record.data['team_group'] ?? "unspecified"}. '
+          'Your downloaded assignment is group $group. Check the assignment before continuing.';
+    }
+    return null;
+  }
+
+  Future<void> addRow() async {
+    final issue = groupIssue;
+    if (issue != null) {
+      notice(issue);
       return;
     }
-    record.data['team_group'] = group;
     final rowErrors = SurveyValidation.errors(
       record,
       submitting: true,
@@ -540,6 +514,7 @@ class _SurveyEditorState extends State<SurveyEditor>
                 ) ??
                 2000,
             editable: editable,
+            checkNewRowGroup: () => groupIssue,
             onChanged: () => touch(),
             onSave: flush,
             showRequired: true,
@@ -807,6 +782,7 @@ class _SurveyEditorState extends State<SurveyEditor>
             value: record.data['survey_date'],
             enabled: editable,
             readOnly: true,
+            helper: 'Date this survey was started.',
             onChanged: (value) {
               record.data['survey_date'] = value;
               touch('survey_date');
@@ -1344,6 +1320,21 @@ class _SurveyEditorState extends State<SurveyEditor>
                   'Assigned team',
             ),
             const SizedBox(height: 12),
+            if (editable && groupIssue != null)
+              SectionCard(
+                title: 'Check team assignment',
+                children: [
+                  Text(groupIssue!),
+                  if (assignedGroup != null)
+                    TextButton(
+                      onPressed: () {
+                        record.data['team_group'] = assignedGroup;
+                        touch();
+                      },
+                      child: Text('Use group $assignedGroup for new rows'),
+                    ),
+                ],
+              ),
             if (record.locked)
               SectionCard(
                 title: record.state == 'conflict'
@@ -1425,6 +1416,7 @@ class RowEditor extends StatefulWidget {
     required this.editable,
     required this.onChanged,
     required this.onSave,
+    this.checkNewRowGroup,
     this.showRequired = false,
     this.extrasBuilder,
     this.equipmentOptions = const {},
@@ -1435,6 +1427,7 @@ class RowEditor extends StatefulWidget {
   final int index;
   final Widget Function(VoidCallback refresh)? extrasBuilder;
   final bool editable, showRequired;
+  final String? Function()? checkNewRowGroup;
   final Map<String, String> equipmentOptions;
   final Map<String, String> conductorOptions;
   final int yearStart;
@@ -1502,6 +1495,16 @@ class _RowEditorState extends State<RowEditor> {
         }
         if (row['se'] == 'S') {
           final count = widget.record.rows.length;
+          final hasEnd = widget.record.rows.any(
+            (other) =>
+                other['se'] == 'E' &&
+                row['pair_id'] != null &&
+                other['pair_id'] == row['pair_id'],
+          );
+          if (!hasEnd) {
+            final issue = widget.checkNewRowGroup?.call();
+            if (issue != null) throw StateError(issue);
+          }
           final end = widget.record.ensureEndRow(widget.index);
           if (count != widget.record.rows.length) widget.onChanged();
           if (SurveyValidation.errors(
@@ -1710,6 +1713,22 @@ class _RowEditorState extends State<RowEditor> {
                     ? 'Assigned automatically from your survey team.'
                     : 'Preserved from the original survey and read-only.',
               ),
+              if (widget.editable &&
+                  !isFirstStartRow &&
+                  widget.record.revision == 0 &&
+                  errors.containsKey('$prefix.group') &&
+                  widget.record.data['team_group'] != null &&
+                  widget.checkNewRowGroup?.call() == null)
+                TextButton(
+                  onPressed: () {
+                    row['group'] = widget.record.requiredTeamGroup;
+                    row['waypoint_confirmation'] = null;
+                    changed();
+                  },
+                  child: Text(
+                    'Correct this row to group ${widget.record.data['team_group']}',
+                  ),
+                ),
               DateEntry(
                 label: 'Row date',
                 yearStart: widget.yearStart,
@@ -1719,7 +1738,7 @@ class _RowEditorState extends State<RowEditor> {
                 readOnly: !isFirstStartRow,
                 helper: isFirstStartRow
                     ? 'Editable on the first S row. Later S/E rows use today\'s date.'
-                    : null,
+                    : 'Date recorded when this row was created.',
                 onChanged: (value) {
                   row['date'] = value;
                   row['waypoint_confirmation'] = null;

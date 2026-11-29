@@ -424,54 +424,64 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('editor accepts string year-start setting from API', (
-    tester,
-  ) async {
-    final record = newSurvey();
-    record.data['base_revision'] = 0;
-    record.data['status'] = 'draft';
-    record.rows.addAll(readySurvey().rows);
-    record.data['survey_date'] = '2026-01-01';
-    record.rows.first['date'] = '2026-01-01';
-    record.rows[1]['date'] = '2026-01-01';
-    controller.reference = {
-      'teams': [
-        {'id': 4, 'name': 'Survey Team 02', 'group_identifier': '02'},
-      ],
-      'feeders': [
-        {
-          'id': 7,
-          'entry_settings': {'two_digit_year_start': '2000'},
-        },
-      ],
-    };
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SurveyEditor(controller: controller, record: record),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(SurveyEditor), findsOneWidget);
-    expect(record.data['survey_date'], dayString(DateTime.now()));
-    expect(record.rows, hasLength(2));
-    expect(
-      record.rows.map((row) => row['date']),
-      everyElement(dayString(DateTime.now())),
-    );
-    expect(record.rows.map((row) => row['group']), everyElement('02'));
-    expect(
-      tester
-          .widget<TextField>(
-            find.descendant(
-              of: find.byType(DateEntry),
-              matching: find.byType(TextField),
-            ),
-          )
-          .readOnly,
-      isTrue,
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'reopened draft preserves capture dates and groups after reassignment',
+    (tester) async {
+      final record = newSurvey();
+      record.data['base_revision'] = 0;
+      record.data['status'] = 'draft';
+      record.rows.addAll(readySurvey().rows);
+      record.data['survey_date'] = '2026-01-01';
+      record.rows.first['date'] = '2026-01-01';
+      record.rows[1]['date'] = '2026-01-01';
+      controller.reference = {
+        'teams': [
+          {'id': 4, 'name': 'Survey Team 02', 'group_identifier': '02'},
+        ],
+        'feeders': [
+          {
+            'id': 7,
+            'entry_settings': {'two_digit_year_start': '2000'},
+          },
+        ],
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SurveyEditor(controller: controller, record: record),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SurveyEditor), findsOneWidget);
+      expect(record.data['survey_date'], '2026-01-01');
+      expect(record.data['team_group'], '01');
+      expect(record.rows.map((row) => row['date']), everyElement('2026-01-01'));
+      expect(record.rows.map((row) => row['group']), ['01', '01']);
+      final confirm = find.text('Use group 02 for new rows');
+      expect(confirm, findsOneWidget);
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(record.data['team_group'], '02');
+      expect(record.data['survey_date'], '2026-01-01');
+      expect(record.rows.map((row) => row['group']), ['01', '01']);
+      expect(record.rows.map((row) => row['date']), everyElement('2026-01-01'));
+      final fresh = record.nextRow();
+      expect(fresh['date'], dayString(DateTime.now()));
+      expect(fresh['group'], '02');
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.byType(DateEntry),
+                matching: find.byType(TextField),
+              ),
+            )
+            .readOnly,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('new survey picker selects the member team group explicitly', (
     tester,

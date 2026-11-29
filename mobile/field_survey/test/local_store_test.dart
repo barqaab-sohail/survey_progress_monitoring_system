@@ -21,6 +21,55 @@ void main() {
     await directory.delete(recursive: true);
   });
   test(
+    'large legacy reference cache survives upgrade, restart and replacement',
+    () async {
+      final survey = readySurvey();
+      // Seed a previously queued payload as it would exist before the upgrade.
+      survey.state = 'queued';
+      survey.outbound = survey.payload(submitted: true);
+      await store.put(store.database, survey);
+      final outbound = jsonEncode(survey.outbound);
+      final text = 'abc\u{1F331}' * 360000;
+      final payload = {'label': text};
+      await store.database.transaction((tx) async {
+        await tx.execute('DROP TABLE bootstrap_chunks');
+        await tx.execute(
+          'CREATE TABLE bootstrap (scope TEXT PRIMARY KEY, data TEXT NOT NULL, downloaded_at TEXT NOT NULL)',
+        );
+        for (final scope in [survey.scope, 'another scope']) {
+          await tx.insert('bootstrap', {
+            'scope': scope,
+            'data': jsonEncode(payload),
+            'downloaded_at': '2026-01-01',
+          });
+        }
+        await tx.execute('PRAGMA user_version = 3');
+      });
+      await store.database.close();
+      store = await LocalStore.open(factory: databaseFactoryFfi, path: path);
+      expect(await store.bootstrap(survey.scope), {
+        ...payload,
+        '_downloaded_at': '2026-01-01',
+      });
+      expect(
+        jsonEncode((await store.survey(survey.scope, survey.id))!.outbound),
+        outbound,
+      );
+      await store.cacheBootstrap(survey.scope, {'new': text});
+      await store.database.close();
+      store = await LocalStore.open(factory: databaseFactoryFfi, path: path);
+      expect((await store.bootstrap(survey.scope))!['new'], text);
+      final size = await store.database.rawQuery(
+        'SELECT MAX(length(data)) AS size FROM bootstrap_chunks',
+      );
+      expect(size.single['size'] as int, lessThanOrEqualTo(128 * 1024));
+      await store.cacheBootstrap(survey.scope, {'short': 1});
+      expect((await store.bootstrap(survey.scope))!['short'], 1);
+      expect((await store.bootstrap('another scope'))!['label'], text);
+    },
+  );
+
+  test(
     'queue survives restart with immutable outgoing bytes and stable UUID',
     () async {
       final record = readySurvey();
