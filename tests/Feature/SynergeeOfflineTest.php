@@ -135,7 +135,7 @@ class SynergeeOfflineTest extends TestCase
         }
     }
 
-    private function productionBatch(bool $simple = false): SurveyBatch
+    private function productionBatch(bool $simple = false, ?callable $adjustSnapshot = null): SurveyBatch
     {
         Storage::fake('local');
         $admin = User::factory()->create(['role' => UserRole::SuperAdmin]);
@@ -150,6 +150,9 @@ class SynergeeOfflineTest extends TestCase
             'grid_station_id' => $grid->id, 'feeder_code' => 'F1', 'feeder_name' => 'Synthetic feeder', 'total_transformers' => 0, 'status' => 'active']);
         $team = SurveyTeam::create(['project_id' => $project->id, 'code' => '01', 'name' => 'Team', 'status' => 'active']);
         $snapshot = SynergeeSnapshot::make();
+        if ($adjustSnapshot) {
+            $snapshot = $adjustSnapshot($snapshot);
+        }
         if ($simple) {
             $snapshot['configuration']['settings']['simple_mdb_generation'] = true;
             $snapshot['template']['approved_by'] = null;
@@ -181,15 +184,19 @@ class SynergeeOfflineTest extends TestCase
         return $batch->fresh();
     }
 
-    public function test_production_export_is_frozen_portable_and_does_not_dispatch_a_windows_job(): void
+    public function test_production_export_is_portable_without_the_original_source_files_or_a_windows_job(): void
     {
         $batch = $this->productionBatch();
         config(['mdb_workflow.export.driver' => 'disabled']);
+        Storage::disk('local')->delete($batch->sources()->pluck('path')->all());
+        $this->mock(\App\Services\DriveStorage\FileStorage::class)->shouldNotReceive('withPath');
         $url = route('mdb-workflow.synergee-json.download', [$batch, 'transformer_id' => 1, 'revision_sha256' => $batch->approvedRevision->sha256]);
         $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/json');
         $package = app(SynergeeTransfer::class)->read($response->streamedContent());
         $this->assertSame(['T-SYNTHETIC'], $package['scope']['transformer_codes']);
         $this->assertSame('F1', $package['source']['feeder_code']);
+        $this->assertSame(array_column($batch->approvedRevision->snapshot['sources'], 'sha256'), array_column($package['snapshot']['sources'], 'sha256'));
+        $this->assertSame($batch->approvedRevision->snapshot['waypoints'], $package['snapshot']['waypoints']);
         $this->assertDatabaseCount('mdb_workflow_exports', 0);
         $this->assertDatabaseHas('audit_logs', ['action' => 'mdb.synergee_json_exported']);
         $this->get(route('mdb-workflow.synergee-json.download', [$batch, 'revision_sha256' => str_repeat('0', 64)]))->assertConflict();
@@ -197,6 +204,27 @@ class SynergeeOfflineTest extends TestCase
         $this->get($url)->assertForbidden();
         $batch->update(['survey_status' => 'approved']);
         $this->actingAs(User::factory()->create(['role' => UserRole::Surveyor]))->get($url)->assertForbidden();
+    }
+
+    public function test_json_uses_verified_second_start_group_when_header_group_is_blank(): void
+    {
+        $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
+            $snapshot['transformers'][0]['header']['team_group'] = '';
+            $snapshot['transformers'][0]['entry_rows'] = [
+                ['id' => 1, 'pair_number' => 1, 'designation' => 'S', 'group_number' => '01', 'manually_verified' => true],
+                ['id' => 2, 'pair_number' => 2, 'designation' => 'S', 'group_number' => '03', 'manually_verified' => true],
+            ];
+
+            return $snapshot;
+        });
+        $transfer = app(SynergeeTransfer::class);
+        $response = $this->get(route('mdb-workflow.synergee-json.download', [$batch,
+            'transformer_id' => 1, 'revision_sha256' => $batch->approvedRevision->sha256]))->assertOk();
+        $package = $transfer->read($response->streamedContent());
+
+        $this->assertSame([['transformer_id' => 1, 'team_group' => '03']], $package['header_team_group_fallbacks']);
+        $this->assertSame('', $package['snapshot']['transformers'][0]['header']['team_group']);
+        $this->assertStringNotContainsString('header team_group', implode(' ', array_column($transfer->inspect($package)['issues'], 'message')));
     }
 
     public function test_simple_production_export_accepts_the_active_system_schema_template(): void
@@ -213,7 +241,7 @@ class SynergeeOfflineTest extends TestCase
     public function test_production_enforces_its_own_frozen_integrity_check(): void
     {
         $batch = $this->productionBatch();
-        $this->mock(ExportService::class)->shouldReceive('assertApproved')->andReturnUsing(fn ($locked) => $locked->approvedRevision);
+        $this->mock(ExportService::class)->shouldReceive('assertApprovedSnapshot')->andReturnUsing(fn ($locked) => $locked->approvedRevision);
         $snapshot = $batch->approvedRevision->snapshot;
         $snapshot['transformers'][0]['code'] = 'CORRUPTED';
         DB::table('mdb_workflow_revisions')->where('id', $batch->approved_revision_id)->update(['snapshot' => json_encode($snapshot)]);

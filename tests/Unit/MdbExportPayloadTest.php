@@ -304,8 +304,9 @@ class MdbExportPayloadTest extends TestCase
         $payload = $this->builder()->build($revision, $template, 1, str_repeat('a', 64));
         $sections = array_column($payload['tables']['InstSection'], null, 'SectionId');
         $primary = $sections[$payload['tables']['InstPrimaryTransformers'][0]['SectionId']];
-        $this->assertCount(1, $payload['tables']['InstMeterPoints']);
+        $this->assertCount(2, $payload['tables']['InstMeterPoints']);
         $meter = $payload['tables']['InstMeterPoints'][0];
+        $this->assertSame($meter, $payload['tables']['InstMeterPoints'][1]);
         $this->assertSame($primary['SectionId'], $meter['SectionId']);
         $this->assertNotSame('00040701031222104.1', $meter['SectionId']);
         $schema = json_decode(file_get_contents(base_path('docs/mdb/sample-schema.json')), true, 512, JSON_THROW_ON_ERROR);
@@ -564,7 +565,7 @@ class MdbExportPayloadTest extends TestCase
 
         $this->assertSame($transformer['SectionId'], $section['SectionId']);
         $this->assertNotSame('00040701031222104.1', $transformer['SectionId']);
-        $this->assertCount(2, $rows);
+        $this->assertCount(4, $rows);
         $this->assertSame(array_column($meterSchema['fields'], 'name'), array_keys($rows[0]));
         $this->assertSame([
             'SectionId' => $transformer['SectionId'], 'Phase1Value' => 10.3, 'Phase2Value' => 10.3, 'Phase3Value' => 10.3,
@@ -574,6 +575,7 @@ class MdbExportPayloadTest extends TestCase
         ], $rows[0]);
         $this->assertSame($rows[0]['SectionId'], $rows[1]['SectionId']);
         $this->assertSame(1, $rows[1]['YearNumber']);
+        $this->assertSame([$rows[0], $rows[1]], array_slice($rows, 2));
         $this->assertSame(array_diff_key($rows[0], ['YearNumber' => true]), array_diff_key($rows[1], ['YearNumber' => true]));
         foreach ($rows as $row) {
             foreach ($row as $field => $value) {

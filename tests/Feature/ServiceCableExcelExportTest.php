@@ -117,7 +117,7 @@ class ServiceCableExcelExportTest extends TestCase
                 $sum += $value ?? 0;
                 $this->assertNotSame(DataType::TYPE_FORMULA, $details->getCell('U'.$row)->getDataType());
             }
-            $this->assertSame($count * 3 + 1, $book->getSheetByName('Route Points')->getHighestDataRow());
+            $this->assertSame(['Consumer Sheet', 'Length', 'Service Cable Records'], $book->getSheetNames());
             $length = $book->getSheetByName('Length');
             $this->assertSame('Transformer Id', $length->getCell('B1')->getValue());
             $this->assertSame('Service Cable Length (Meter)', $length->getCell('D1')->getValue());
@@ -241,15 +241,7 @@ class ServiceCableExcelExportTest extends TestCase
             $this->assertEqualsWithDelta(50, $consumer->getCell('E8')->getValue(), 0.0000001);
             $this->assertEqualsWithDelta(50, $consumer->getCell('E9')->getValue(), 0.0000001);
 
-            $routes = $book->getSheetByName('Route Points');
-            $this->assertSame(7, $routes->getHighestDataRow());
-            foreach (range(2, 7) as $row) {
-                $this->assertContains($routes->getCell('A'.$row)->getValue(), $actualIds);
-                $this->assertContains($routes->getCell('C'.$row)->getValue(), ['TR-001', 'TR-003']);
-            }
-            $info = $book->getSheetByName('Export Info');
-            $this->assertSame(2, $info->getCell('B5')->getValue());
-            $this->assertSame(6, $info->getCell('B6')->getValue());
+            $this->assertSame(['Consumer Sheet', 'Length', 'Service Cable Records'], $book->getSheetNames());
         } finally {
             $book->disconnectWorksheets();
             @unlink($path);

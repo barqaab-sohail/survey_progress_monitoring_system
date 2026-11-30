@@ -1,7 +1,7 @@
 import {installEntryCorrections} from './mdb-entry-corrections.js?v=5';
 import {installPdfReadingAids} from './mdb-pdf-reading-aids.js?v=2';
 import {saveFeedback, savedTime} from './mdb-save-feedback.js?v=2';
-import {installCompactSelects} from './mdb-entry-select.js?v=4';
+import {installCompactSelects} from './mdb-entry-select.js?v=5';
 import {pdfLoadErrorMessage, clearPdfFallback, showPdfFallback} from './mdb-pdf-errors.js';
 import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=1';
 import {installServiceCableEntry} from './mdb-service-cables.js?v=9';
@@ -361,7 +361,7 @@ function initialize(boot) {
         }
         const available=(data.registered_transformers || []).filter(t=>!data.transformers.some(saved=>transformerCodeKey(saved.code)===transformerCodeKey(t.code)));
         optionList($('entry-transformer'), [...data.transformers.map(t=>[t.id,t.code]),...(editable() ? available.map(t=>[`registered:${t.id}`,`${t.code} — registered; new survey header`]) : [])], 'Choose a transformer', transformerSelection());
-        if($('entry-transformer-help'))$('entry-transformer-help').textContent='Search to choose a saved or registered transformer. If it is not listed, update and verify HT data first, then select its registered transformer.';
+        if($('entry-transformer-help'))$('entry-transformer-help').textContent='Search to choose a saved or registered transformer. If it is shown in the PDF but not listed, use Record missing transformer for later completion.';
         const selectedPdf = $('entry-pdf-source').value;
         optionList($('entry-pdf-source'), data.sources.filter(s=>s.kind==='pdf').map(s=>[s.id,`${s.original_name} · ${s.status}`]), 'Choose PDF', selectedPdf);
         if (!$('entry-pdf-source').value) $('entry-pdf-source').value = String(data.sources.find(s=>s.kind==='pdf')?.id || '');

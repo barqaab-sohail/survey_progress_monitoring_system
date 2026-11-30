@@ -37,9 +37,11 @@ class ApprovedSchema
             && count(array_filter($manifest['references'] ?? [], fn ($reference) => ($reference['schema_sha256'] ?? null) === $legacy)) === 15;
     }
 
-    public static function assertReadback(array $readback): void
+    public static function assertReadback(array $readback, bool $duplicatedMeters = false): void
     {
-        if (! hash_equals(self::fingerprint(), (string) ($readback['schema_sha256'] ?? '')) ||
+        // This fingerprint also pins the output-only schema in export-reviewed-mdb.ps1.
+        $expected = $duplicatedMeters ? '890be4e6965e63d5af99680e8097581e9d49eb6c6432a4a77ea25024730f75e8' : self::fingerprint();
+        if (! hash_equals($expected, (string) ($readback['schema_sha256'] ?? '')) ||
             ($readback['schema_table_count'] ?? null) !== 51 || ($readback['schema_relationship_count'] ?? null) !== 42) {
             throw new RuntimeException('MDB readback schema differs from the approved export template.');
         }

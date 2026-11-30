@@ -21,7 +21,8 @@ class SynergeeTransfer
 
     public function export(SurveyBatch $batch, ?int $transformerId): array
     {
-        $revision = app(ExportService::class)->assertApproved($batch);
+        // The package carries the saved survey and waypoints, plus source metadata for provenance.
+        $revision = app(ExportService::class)->assertApprovedSnapshot($batch);
         $this->require($revision->number === $batch->revision, 'The approved revision is not the current survey revision. Reverify before export.');
         // Independently enforce integrity even if another export path has relaxed checks.
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The frozen revision checksum differs. Reverify the survey before export.');
@@ -52,6 +53,7 @@ class SynergeeTransfer
                 'exported_at' => now()->utc()->toIso8601String()],
             'scope' => ['transformer_id' => $transformerId, 'transformer_codes' => array_column($selected, 'code')],
             'snapshot' => $revision->snapshot,
+            'header_team_group_fallbacks' => array_values(array_filter(array_map($this->secondPairTeamGroup(...), $selected))),
             'template_base64' => base64_encode($bytes),
         ];
 
@@ -144,6 +146,10 @@ class SynergeeTransfer
         $blankConsumerCounts = 0;
         $coordinateWarnings = [];
         foreach ($snapshot['transformers'] as &$transformer) {
+            $fallback = $this->secondPairTeamGroup($transformer);
+            if ($fallback !== null) {
+                $transformer['header']['team_group'] = $fallback['team_group'];
+            }
             $transformer = app(SurveyWaypoint::class)->firstPairCoordinates($transformer, $snapshot['waypoints']);
             if (app(SurveyWaypoint::class)->firstPair($transformer)['start'] && ! empty($transformer['source_waypoint_id'])) {
                 $coordinateWarnings[] = ['message' => $transformer['code'].(app(StartingPoleCoordinates::class)->registered($transformer)
@@ -218,6 +224,26 @@ class SynergeeTransfer
 
         return ['package' => $package, 'payload' => $payload ?? null, 'issues' => $errors, 'warnings' => $warnings,
             'modelReadiness' => $payload ? app(ModelReadiness::class)->inspect($payload) : null];
+    }
+
+    private function secondPairTeamGroup(array $transformer): ?array
+    {
+        if (trim((string) ($transformer['header']['team_group'] ?? '')) !== '') {
+            return null;
+        }
+
+        foreach ($transformer['entry_rows'] ?? [] as $row) {
+            if ((int) ($row['pair_number'] ?? 0) !== 2 || ($row['designation'] ?? null) !== 'S'
+                || ! in_array($row['manually_verified'] ?? false, [true, 1, '1'], true)) {
+                continue;
+            }
+            $group = trim((string) ($row['group_number'] ?? ''));
+            if (preg_match('/^\d{1,2}$/D', $group)) {
+                return ['transformer_id' => $transformer['id'], 'team_group' => str_pad($group, 2, '0', STR_PAD_LEFT)];
+            }
+        }
+
+        return null;
     }
 
     public function generate(array $package): string

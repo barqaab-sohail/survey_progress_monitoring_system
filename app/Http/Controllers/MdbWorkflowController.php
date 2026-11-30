@@ -37,7 +37,6 @@ use App\Services\Mdb\WorkflowAccess;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -116,7 +115,6 @@ class MdbWorkflowController extends Controller
         $metrics = [
             'surveyed_transformers' => (clone $transformers)->count(),
             'sections_entered' => NetworkSection::whereIn('transformer_id', (clone $transformers)->select('id'))->count(),
-            'validation_errors' => 0,
             'awaiting_verification' => (clone $query)->where('status', 'awaiting_verification')->count(),
             'approved_transformers' => (clone $transformers)->whereHas('batch', fn ($q) => $q->whereNotNull('approved_revision_id'))->count(),
             'export_failures' => ExportJob::whereIn('batch_id', $ids)->whereIn('status', ['failed', 'worker_not_configured'])->count(),
@@ -124,11 +122,10 @@ class MdbWorkflowController extends Controller
             'analysis_accepted' => ModelValidation::where('status', 'accepted')->whereIn('id', ModelValidation::selectRaw('MAX(id)')->groupBy('export_job_id'))
                 ->whereHas('exportJob', fn ($q) => $q->whereIn('batch_id', $ids)->where('status', 'generated')->whereNull('superseded_at'))->count(),
         ];
-        $templateId = Template::where('active', true)->whereNotNull('approved_at')->latest('id')->value('id') ?? 0;
-        foreach ((clone $query)->get() as $record) {
-            $metrics['validation_errors'] += Cache::remember('mdb-validation:'.$record->id.':'.$record->revision.':'.$templateId, 300,
-                fn () => count(app(NetworkValidator::class)->validate($record)['errors']));
-        }
+        // Listing batches must not build full network snapshots. A changed revision or
+        // expired cache previously triggered validation of every visible batch here,
+        // which could exhaust PHP memory before the operator reached the list.
+        // Current validation results remain available on each batch's review page.
 
         return view('mdb-workflow.index', ['batches' => $query->with(['project', 'feeder', 'entryAssignee', 'entryOperator', 'creator', 'transformers', 'sources',
             'entryCorrections' => fn ($q) => $q->where('status', 'open')->latest('id')])->withCount(['transformers', 'sources', 'exports',

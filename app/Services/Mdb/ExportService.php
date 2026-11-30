@@ -197,19 +197,7 @@ class ExportService
 
     public function assertApproved(SurveyBatch $batch): Revision
     {
-        $revision = $batch->approvedRevision;
-        $this->require($batch->status === 'approved' && $revision !== null && $revision->batch_id === $batch->id, 'Final MDB export requires a current approved immutable revision.');
-        foreach ($revision->snapshot['transformers'] ?? [] as $transformer) {
-            app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($transformer));
-        }
-        if ($batch->staged_workflow) {
-            $this->require($batch->survey_status === 'approved' && $batch->decisions()->where('revision_id', $revision->id)
-                ->where('decision', 'approve')->whereNotIn('decided_by', $batch->entry_actor_ids ?? [])->exists(),
-                'MDB creation requires approval of this data revision by a separate Data Verifier.');
-        }
-        // TEMPORARILY DISABLED: restore the frozen snapshot integrity check when requested.
-        // $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'Approved revision SHA-256 differs from its frozen contents.');
-        $this->require(hash_equals($revision->sha256, $this->snapshots->hash($this->snapshots->snapshot($batch))), 'Survey data or project settings differ from the approved revision. Reverification is required.');
+        $revision = $this->assertApprovedSnapshot($batch);
         $batch->loadMissing('sources.driveStoredFile');
         $sourceRecords = $batch->sources->keyBy('id');
         foreach ($revision->snapshot['sources'] ?? [] as $source) {
@@ -233,6 +221,26 @@ class ExportService
                 $this->require(false, 'An approved original source file could not be retrieved from private storage. Check its Google Drive connection and retry.');
             }
         }
+
+        return $revision;
+    }
+
+    /** Validate approval and live database records without opening source files. */
+    public function assertApprovedSnapshot(SurveyBatch $batch): Revision
+    {
+        $revision = $batch->approvedRevision;
+        $this->require($batch->status === 'approved' && $revision !== null && $revision->batch_id === $batch->id, 'Final MDB export requires a current approved immutable revision.');
+        foreach ($revision->snapshot['transformers'] ?? [] as $transformer) {
+            app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($transformer));
+        }
+        if ($batch->staged_workflow) {
+            $this->require($batch->survey_status === 'approved' && $batch->decisions()->where('revision_id', $revision->id)
+                ->where('decision', 'approve')->whereNotIn('decided_by', $batch->entry_actor_ids ?? [])->exists(),
+                'MDB creation requires approval of this data revision by a separate Data Verifier.');
+        }
+        // TEMPORARILY DISABLED: restore the frozen snapshot integrity check when requested.
+        // $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'Approved revision SHA-256 differs from its frozen contents.');
+        $this->require(hash_equals($revision->sha256, $this->snapshots->hash($this->snapshots->snapshot($batch))), 'Survey data or project settings differ from the approved revision. Reverification is required.');
 
         return $revision;
     }

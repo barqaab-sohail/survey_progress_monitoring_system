@@ -40,7 +40,16 @@ export function installCompactSelects(root = document) {
                 item.textContent = !select.hasAttribute('data-full-label') && option.value && option.value !== '__none__' && !option.text.startsWith(option.value) ? option.value+' — '+option.text : option.text;
                 item.addEventListener('mousedown',event=>event.preventDefault()); item.addEventListener('click',()=>choose(i)); list.append(item);
             });
-            if(!options.length){const empty=document.createElement('p');empty.textContent=select.hasAttribute('data-full-label') ? 'Transformer not found. Close this list and use Add Transformer to enter it manually.' : 'No matches';list.append(empty);}
+            if(!options.length){
+                const empty=document.createElement('p');
+                empty.textContent=select.hasAttribute('data-full-label') ? 'Transformer not found. Record its PDF and GPX information for later completion.' : 'No matches';
+                list.append(empty);
+                if(select.id==='entry-transformer' && document.getElementById('missing-transformer-form')){
+                    const report=document.createElement('button');report.type='button';report.className='btn btn-primary';report.textContent='Record missing transformer';
+                    report.addEventListener('click',()=>{close();document.dispatchEvent(new window.CustomEvent('mdb:report-missing-transformer',{detail:{code:search.value.trim()}}));});
+                    list.append(report);
+                }
+            }
             highlight();
         }
         function open() { if(select.disabled)return; controls.forEach(c=>c.close()); popup.hidden=false;trigger.setAttribute('aria-expanded','true');search.value='';render();search.focus(); }

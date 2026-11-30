@@ -171,6 +171,20 @@ class WorkerProtocolTest(unittest.TestCase):
         self.assertEqual(1, result['readback']['counts']['InstMeterPoints'])
         self.assertEqual(3, result['readback']['counts']['InstMymMeter'])
 
+        self.payload['idempotency_key'] = 'e' * 64
+        self.payload['settings'] = {'duplicate_transformer_meter_rows': True}
+        section = self.payload['tables']['InstPrimaryTransformers'][0]['SectionId']
+        self.payload['tables']['InstMeterPoints'] = [{'SectionId': section, 'Description': 'Configured meter'}] * 2
+        self.payload['tables']['InstMymMeter'] = [
+            {'SectionId': section, 'YearNumber': year, 'CalibSAIFI': 2.5} for year in (0, 1, 0, 1)
+        ]
+        status, result = self.post()
+        self.assertEqual(200, status, result)
+        self.assertTrue(result['readback']['mapped_values_verified'])
+        self.assertTrue(result['readback']['references_verified'])
+        self.assertEqual(2, result['readback']['counts']['InstMeterPoints'])
+        self.assertEqual(4, result['readback']['counts']['InstMymMeter'])
+
 
 if __name__ == "__main__":
     unittest.main()

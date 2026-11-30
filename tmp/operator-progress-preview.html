@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="">
+    <meta name="theme-color" content="#0b1f3a">
+    <link rel="manifest" href="http://localhost/manifest.webmanifest">
+    <title>Operator daily progress &middot; HAZECO Transmission and Distribution Losses Calculation Project</title>
+    <link rel="icon" type="image/png" href="http://localhost/branding/barqaab-favicon.png">
+    <link rel="apple-touch-icon" href="http://localhost/branding/barqaab-favicon.png">
+    <link rel="stylesheet" href="http://localhost/css/app.css?v=20261009-mdb-sidebar-fixed">
+    <link rel="stylesheet" href="http://localhost/css/mdb-operator-progress.css?v=1796037408"></head>
+<body class="local-environment">
+<div class="shell">
+    <header class="topbar">
+        <a class="brand" href="http://localhost">
+            <span class="brand-mark brand-logo-mark"><img src="http://localhost/branding/barqaab-favicon.png" alt=""></span>
+            <span class="brand-copy"><strong>HAZECO Transmission and Distribution Losses Calculation Project</strong><small>Survey · MDB · Verification</small></span>
+        </a>
+                    <button class="btn btn-sm logout-btn sidebar-collapse-toggle" id="sidebar-collapse-toggle" type="button" aria-controls="primary-navigation" aria-expanded="true" title="Hide left navigation and use the full page width">Hide menu</button>
+                <button class="btn btn-sm logout-btn nav-toggle" type="button" aria-label="Open navigation" onclick="document.querySelector('.sidebar').classList.toggle('open')">Menu</button>
+        <div class="user-area">
+            <a href="http://localhost/profile" aria-label="My Profile"><span class="user-avatar user-avatar-initials" role="img" aria-label="Super Admin" style="width:40px;height:40px">S</span>
+</a>
+            <div class="user-meta"><strong>Super Admin</strong><small>Super Admin</small></div>
+            <form method="POST" action="http://localhost/logout"><input type="hidden" name="_token" value="" autocomplete="off"><button class="btn btn-sm logout-btn" type="submit">Sign out</button></form>
+        </div>
+    </header>
+    <div class="workspace">
+        <aside class="sidebar" id="primary-navigation">
+            <a class="nav-link " href="http://localhost/profile">My Profile</a>
+                                        <a class="nav-link " href="http://localhost/google-drive">Google Drive</a>
+                        <a class="nav-link " href="http://localhost">Overview Dashboard</a>
+                            <a class="nav-link " href="http://localhost/gpx-calculator">GPX Length &amp; KMZ Export</a>
+                                                    <a class="nav-link " href="http://localhost/pv-consumers">PV Consumers</a>
+                <a class="nav-link " href="http://localhost/mdb-workflow/data-entry-progress">Data Entry Progress</a>
+                                <a class="nav-link active" href="http://localhost/mdb-workflow/operator-progress">Operator Daily Progress</a>
+                                <a class="nav-link " href="http://localhost/mdb-workflow">MDB Creation &amp; Validation</a>
+                                        <a class="nav-link " href="http://localhost/mdb-workflow?queue=entry">PDF Data Entry</a>
+                                        <a class="nav-link " href="http://localhost/mdb-workflow?queue=survey_verification">Data Verification</a>
+                        <a class="nav-link " href="http://localhost/service-cable-exports">Service Cable Excel Export</a>                                        <a class="nav-link " href="http://localhost/mdb-workflow/offline-mdb">JSON to MDB</a>                                        <a class="nav-link " href="http://localhost/mdb-workflow/offline-synergee">JSON to SynerGEE</a>                                        <a class="nav-link " href="http://localhost/survey-progress">Automatic Survey Progress</a>
+                <a class="nav-link " href="http://localhost/field-surveys">LT Transformer Surveys</a>
+                                                    <a class="nav-link " href="http://localhost/ht-updates">HT Network Updates</a>
+                                        <a class="nav-link " href="http://localhost/mobile-gpx">Mobile Survey GPX Linking</a>
+                                        <div class="nav-label">Survey</div>
+                                <a class="nav-link " href="http://localhost/survey">My Survey Entries</a>
+                <a class="nav-link " href="http://localhost/survey/returned">Returned Entries</a>
+                <a class="nav-link " href="http://localhost/team-work">Survey Task Assignments</a>                                        <a class="nav-link " href="http://localhost/team-work/workflow">Workflow Task Assignments</a>
+                                        <div class="nav-label">MDB workflow</div>
+                <a class="nav-link " href="http://localhost/verification">Verify Survey Entries</a>
+                <a class="nav-link " href="http://localhost/mdb/create">Add Daily MDB</a>
+                <a class="nav-link " href="http://localhost/mdb">MDB History</a>
+                <a class="nav-link " href="http://localhost/mdb/returned">Returned MDB Entries</a>
+                                        <a class="nav-link " href="http://localhost/field-survey-test">Android Survey Web Test</a>
+                <a class="nav-link " href="http://localhost/mdb-builder">Create Transformer MDB</a>
+                                        <div class="nav-label">Reference data</div>
+                <a class="nav-link " href="http://localhost/transformer-gis">Transformer GIS Data</a>
+                                        <div class="nav-label">Control centre</div>
+                <a class="nav-link" href="http://localhost/admin">Filament Administration</a>
+                                        <div class="nav-label">MDB verification</div>
+                <a class="nav-link " href="http://localhost/mdb-verification">Verify MDB Files</a>
+                <a class="nav-link " href="http://localhost/mdb-verification/history">MDB Review History</a>
+                                        <div class="nav-label">Administration</div>
+                <a class="nav-link " href="http://localhost/admin/engineering">Engineering Configuration</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/master-data">Master Data & Import</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/assignments">User Assignments</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/teams">Teams & Assignments</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/users">Users</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/organizations">Organizations</a>
+                <a class="nav-link " href="http://localhost/legacy-admin/audit-log">Audit Log</a>
+                                        <div class="nav-label">Reporting</div>
+                <a class="nav-link " href="http://localhost/reports">Progress Reports</a>
+                                </aside>
+        <main class="main">
+                                                <div class="operator-progress">
+    <div class="page-head"><div><span class="op-eyebrow">DATA ENTRY PERFORMANCE</span><h1>Operator daily progress</h1><p>24 Nov 2026 &ndash; 30 Nov 2026 <span class="op-timezone">Pakistan time</span></p></div><a class="btn btn-light" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-24&amp;date_to=2026-11-30">Refresh progress</a></div>
+    <form class="card op-filters" method="GET" action="http://localhost/mdb-workflow/operator-progress">
+                <div class="op-filter-fields">
+            <label>From date<input type="date" name="date_from" value="2026-11-24" required ></label>
+            <label>To date<input type="date" name="date_to" value="2026-11-30" required ></label>
+            <label>Data entry operator<select name="operator_id"><option value="">All operators</option><option value="23" >Akbar Pasha</option><option value="16" >Atif Zafar</option><option value="24" >Mir Ashraf</option><option value="14" >Muhammad Azam</option><option value="9" >PDF Data Entry Operator</option><option value="20" >Younus</option></select></label>            <button class="btn btn-primary">View progress</button>
+        </div>
+        <nav class="op-date-shortcuts" aria-label="Quick date filters">
+                        <a class="op-date-chip" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-30&amp;date_to=2026-11-30">Today</a>
+                        <a class="op-date-chip" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-29&amp;date_to=2026-11-29">Yesterday</a>
+                        <a class="op-date-chip is-active" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-24&amp;date_to=2026-11-30">Last 7 days</a>
+                        <a class="op-date-chip" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-17&amp;date_to=2026-11-30">Two weeks</a>
+                        <a class="op-date-chip" href="http://localhost/mdb-workflow/operator-progress?date_from=2026-11-10&amp;date_to=2026-11-30">Three weeks</a>
+                        <a class="op-date-chip" href="http://localhost/mdb-workflow/operator-progress?period=overall">Overall</a>
+        </nav>
+            </form>
+    <div class="op-totals">
+        <article class="card op-total op-total-primary"><span>Transformers completed</span><strong>39</strong><small>First entry completion confirmed</small></article>
+        <article class="card op-total"><span>Operators with completions</span><strong>2 <small>/ 6</small></strong><small>Data entry operators in this report</small></article>
+    </div>
+    <div class="op-section-heading"><div><h2>Operator work summary</h2><p>Completion counts are separate from verification approval.</p></div><span>6 operators</span></div>
+    <div class="op-people">
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">A</div><div class="op-person-name"><h3>Atif Zafar</h3><p>Last completion 27 Nov, 10:05 PM</p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>33</strong><span>Transformers completed</span></div></div>
+                        <details class="op-detail"><summary>Daily breakdown <span aria-hidden="true">+</span></summary><div class="op-daily-list">
+                <div class="op-daily-row"><strong>Fri, 27 Nov</strong><span class="op-daily-completed">23 completed</span></div><div class="op-daily-row"><strong>Thu, 26 Nov</strong><span class="op-daily-completed">3 completed</span></div><div class="op-daily-row"><strong>Wed, 25 Nov</strong><span class="op-daily-completed">6 completed</span></div><div class="op-daily-row"><strong>Tue, 24 Nov</strong><span class="op-daily-completed">1 completed</span></div>            </div></details>
+                                    <details class="op-detail"><summary>Completed transformers <span aria-hidden="true">+</span></summary><ul class="op-completed-list">
+                <li><div><strong>T-1040620001</strong><small>24 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/79/review?transformer_id=103">View batch &rarr;</a></li><li><div><strong>T-1140217343</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/80/review?transformer_id=104">View batch &rarr;</a></li><li><div><strong>T-10240322175</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/80/review?transformer_id=105">View batch &rarr;</a></li><li><div><strong>T-10290322075</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/82/review?transformer_id=106">View batch &rarr;</a></li><li><div><strong>T-1080217207</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/83/review?transformer_id=108">View batch &rarr;</a></li><li><div><strong>T-1300322458</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/84/review?transformer_id=109">View batch &rarr;</a></li><li><div><strong>T-18220918303</strong><small>25 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/85/review?transformer_id=110">View batch &rarr;</a></li><li><div><strong>T-1130217312</strong><small>26 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/86/review?transformer_id=111">View batch &rarr;</a></li><li><div><strong>T-1040620006</strong><small>26 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/88/review?transformer_id=115">View batch &rarr;</a></li><li><div><strong>T-1150317394</strong><small>26 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/90/review?transformer_id=118">View batch &rarr;</a></li><li><div><strong>T-1130217293</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/91/review?transformer_id=121">View batch &rarr;</a></li><li><div><strong>T-1240820074</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/93/review?transformer_id=129">View batch &rarr;</a></li><li><div><strong>T-1130217271</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/93/review?transformer_id=130">View batch &rarr;</a></li><li><div><strong>T-1100117166</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=132">View batch &rarr;</a></li><li><div><strong>T-1200117164</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=133">View batch &rarr;</a></li><li><div><strong>T-1100117180</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=134">View batch &rarr;</a></li><li><div><strong>T-1040620014</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=135">View batch &rarr;</a></li><li><div><strong>T-1210923775</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=136">View batch &rarr;</a></li><li><div><strong>T-1100117184</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=137">View batch &rarr;</a></li><li><div><strong>T-1040620010</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=138">View batch &rarr;</a></li><li><div><strong>T-1220322431~PENDING-ID_00459-79453A</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=139">View batch &rarr;</a></li><li><div><strong>T-1200117155</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=140">View batch &rarr;</a></li><li><div><strong>T-1200117157</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=141">View batch &rarr;</a></li><li><div><strong>T-1080217234</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=142">View batch &rarr;</a></li><li><div><strong>T-1080217240</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=143">View batch &rarr;</a></li><li><div><strong>T-1080217237</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=144">View batch &rarr;</a></li><li><div><strong>T-18220918313</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=145">View batch &rarr;</a></li><li><div><strong>T-1300322446</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=146">View batch &rarr;</a></li><li><div><strong>T-1080217231</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=148">View batch &rarr;</a></li><li><div><strong>T-1080217221</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=149">View batch &rarr;</a></li><li><div><strong>T-1080217255</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=150">View batch &rarr;</a></li><li><div><strong>T-1080217257</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=151">View batch &rarr;</a></li><li><div><strong>T-1080217244</strong><small>27 Nov 2026 &middot; Feeder 12803</small></div><a href="http://localhost/mdb-workflow/94/review?transformer_id=152">View batch &rarr;</a></li>            </ul></details>
+                    </article>
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">M</div><div class="op-person-name"><h3>Mir Ashraf</h3><p>Last completion 26 Nov, 07:44 PM</p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>6</strong><span>Transformers completed</span></div></div>
+                        <details class="op-detail"><summary>Daily breakdown <span aria-hidden="true">+</span></summary><div class="op-daily-list">
+                <div class="op-daily-row"><strong>Thu, 26 Nov</strong><span class="op-daily-completed">5 completed</span></div><div class="op-daily-row"><strong>Wed, 25 Nov</strong><span class="op-daily-completed">1 completed</span></div>            </div></details>
+                                    <details class="op-detail"><summary>Completed transformers <span aria-hidden="true">+</span></summary><ul class="op-completed-list">
+                <li><div><strong>T-11120817169</strong><small>25 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/78/review?transformer_id=102">View batch &rarr;</a></li><li><div><strong>T-11120817172</strong><small>26 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/78/review?transformer_id=112">View batch &rarr;</a></li><li><div><strong>T-11120817181</strong><small>26 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/78/review?transformer_id=116">View batch &rarr;</a></li><li><div><strong>T-11170817344</strong><small>26 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/78/review?transformer_id=117">View batch &rarr;</a></li><li><div><strong>T-11070817036</strong><small>26 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/75/review?transformer_id=120">View batch &rarr;</a></li><li><div><strong>T-11070817033</strong><small>26 Nov 2026 &middot; Feeder 401</small></div><a href="http://localhost/mdb-workflow/75/review?transformer_id=123">View batch &rarr;</a></li>            </ul></details>
+                    </article>
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">A</div><div class="op-person-name"><h3>Akbar Pasha</h3><p> No transformers completed in this period </p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>0</strong><span>Transformers completed</span></div></div>
+                                </article>
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">M</div><div class="op-person-name"><h3>Muhammad Azam</h3><p> No transformers completed in this period </p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>0</strong><span>Transformers completed</span></div></div>
+                                </article>
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">P</div><div class="op-person-name"><h3>PDF Data Entry Operator</h3><p> No transformers completed in this period </p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>0</strong><span>Transformers completed</span></div></div>
+                                </article>
+            <article class="card op-person">
+            <header class="op-person-heading"><div class="op-avatar" aria-hidden="true">Y</div><div class="op-person-name"><h3>Younus</h3><p> No transformers completed in this period </p></div></header>
+            <div class="op-person-metrics"><div class="op-completed"><strong>0</strong><span>Transformers completed</span></div></div>
+                                </article>
+        </div>
+    <details class="card op-report-help"><summary>How this progress is counted</summary><p>A transformer is completed when its entry is first confirmed using Submit Transformer / Review &amp; save. It is credited to the data entry operator who confirmed it, on that date. Repeated confirmations do not add another completion. Verification approval is a separate step.</p><p>Dates use Pakistan time. This report uses retained completion history; completions without a recorded event cannot be reconstructed.</p></details>
+</div>
+            <footer><a href="http://localhost/privacy-policy">Privacy Policy</a> | <a href="http://localhost/terms-of-service">Terms of Service</a></footer>
+        </main>
+    </div>
+</div>
+<script>
+document.addEventListener('click', e => { if (innerWidth <= 820 && !e.target.closest('.sidebar') && !e.target.closest('.nav-toggle')) document.querySelector('.sidebar')?.classList.remove('open'); });
+const sidebarCollapseButton = document.getElementById('sidebar-collapse-toggle');
+const workspace = document.querySelector('.workspace');
+const sidebarPreferenceKey = 'mdb-workflow:sidebar-collapsed';
+function setSidebarCollapsed(collapsed, remember = true) {
+    if (!sidebarCollapseButton || !workspace) return;
+    const desktopCollapsed = collapsed && innerWidth > 820;
+    workspace.classList.toggle('sidebar-collapsed', desktopCollapsed);
+    sidebarCollapseButton.textContent = desktopCollapsed ? 'Show menu' : 'Hide menu';
+    sidebarCollapseButton.title = desktopCollapsed ? 'Show left navigation' : 'Hide left navigation and use the full page width';
+    sidebarCollapseButton.setAttribute('aria-expanded', String(!desktopCollapsed));
+    if (remember) try { localStorage.setItem(sidebarPreferenceKey, collapsed ? '1' : '0'); } catch (_) {}
+}
+if (sidebarCollapseButton) {
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(sidebarPreferenceKey) === '1'; } catch (_) {}
+    setSidebarCollapsed(collapsed, false);
+    sidebarCollapseButton.addEventListener('click', () => setSidebarCollapsed(!workspace.classList.contains('sidebar-collapsed')));
+    window.addEventListener('resize', () => {
+        let preferred = false;
+        try { preferred = localStorage.getItem(sidebarPreferenceKey) === '1'; } catch (_) {}
+        setSidebarCollapsed(preferred, false);
+    });
+}
+if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('http://localhost/service-worker.js'));
+</script>
+</body>
+</html>

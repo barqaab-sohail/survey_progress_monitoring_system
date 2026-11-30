@@ -4,6 +4,7 @@
 <div class="mdb-workflow mdb-entry" id="mdb-entry-workspace">
     <div class="page-head"><div><span class="eyebrow">{{ $batch->project?->name }}</span><h1>PDF Data Entry</h1><p>{{ $batch->feeder?->feeder_name }} · Batch #{{ $batch->id }}</p></div><div class="actions">@if(auth()->user()->role?->value === 'super_admin')<a class="btn btn-light" href="#replace-batch-sources" onclick="document.getElementById('replace-batch-sources').open=true">Replace PDF / GPX</a>@endif<a class="btn btn-light" href="{{ route('mdb-workflow.index') }}">All batches</a><a class="btn btn-primary" data-entry-leave href="{{ route('mdb-workflow.review', $batch) }}">Review saved survey</a></div></div>
     @include('mdb-workflow.partials.replace-sources')
+    @include('mdb-workflow.partials.missing-transformers')
     <p class="mdb-note">Status: <strong id="entry-batch-status">{{ $batch->workflow_label }}</strong>@if($batch->survey_remarks) &middot; Verification / correction comments: {{ $batch->survey_remarks }}@endif</p>
     @include('mdb-workflow.partials.data-entry-export-button')
     <p class="entry-steps">1. Upload PDF + GPX <span>›</span> 2. Transformer header <span>›</span> 3. S/E rows <span>›</span> 4. Submit Transformer</p>
@@ -53,6 +54,9 @@
         </details>
         @endif
         <div class="entry-transformer-bar"><div class="entry-select-filter"><label for="entry-transformer">Active transformer</label><input id="entry-transformer-search" hidden type="search" placeholder="Search transformer code" aria-label="Search transformer codes"><select id="entry-transformer" data-compact-select data-full-label aria-label="Active transformer"></select><small id="entry-transformer-help"></small></div></div>
+        @if($canUpload && ($batch->staged_workflow || in_array($batch->status, ['draft', 'returned'], true)))
+        <p><button type="button" class="btn btn-primary" id="entry-report-missing-transformer">Record missing transformer</button> <small>Use this if the transformer is shown in the PDF but is missing from the list.</small></p>
+        @endif
         <p id="entry-reference-verification" class="mdb-note" role="status" hidden></p>
         <details id="entry-header-panel"><summary>Transformer header <span id="entry-header-caption"></span></summary>
             @if($canEdit)<form id="entry-header-form" autocomplete="off" novalidate><div class="entry-fields">

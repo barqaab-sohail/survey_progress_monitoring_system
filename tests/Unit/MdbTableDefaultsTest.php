@@ -107,7 +107,7 @@ class MdbTableDefaultsTest extends TestCase
         $pole = collect($tables['InstSection'])->firstWhere('Description', 'Secondary Pole');
         $this->assertEquals(12, $pole['SectionLength_MUL']);
         $this->assertSame('Reviewed project meter', $tables['InstMeterPoints'][0]['Description']);
-        $this->assertCount(3, $tables['InstMymMeter']);
+        $this->assertSame([0, 1, 2, 0, 1, 2], array_column($tables['InstMymMeter'], 'YearNumber'));
         $this->assertEquals(2.5, $tables['InstMymMeter'][0]['CalibSAIFI']);
         $this->assertCount(1, $tables['InstMeterDmd']);
         $this->assertEquals(98, $tables['InstMeterDmd'][0]['PctPf']);

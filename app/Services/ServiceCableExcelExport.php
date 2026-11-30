@@ -141,9 +141,6 @@ class ServiceCableExcelExport
             'Survey group', 'Cable observation date', 'Meter waypoint reference', 'Recorded measured length (m)',
             'Saved mapped route length (m)', 'Source PDF ID', 'PDF page', 'PDF row / reference',
         ]);
-        $routes = $this->detailSheet($book, 'Route Points', ['Record ID', 'Feeder code', 'Transformer ID', 'Consumer reference',
-            'Point order', 'Waypoint', 'Latitude (degrees)', 'Longitude (degrees)']);
-        $pointRow = 2;
         foreach ($records as $i => $record) {
             $this->row($details, $i + 2, [$record['record_id'], $feeder->feeder_code, $feeder->feeder_name, $record['transformer'],
                 $record['survey_date'], $record['status'], $record['source'], $record['source_id'], $record['category'],
@@ -152,30 +149,10 @@ class ServiceCableExcelExport
                 $record['evidence'], count($record['route_points']), $record['remarks'], $record['group'], $record['cable_date'],
                 $record['waypoint_reference'], $record['measured_length_m'], $record['route_length_m'], $record['source_pdf_id'],
                 $record['source_page'], $record['source_row']]);
-            foreach ($record['route_points'] as $position => $point) {
-                $this->row($routes, $pointRow++, [$record['record_id'], $feeder->feeder_code, $record['transformer'],
-                    $record['consumer_reference'], $position + 1, $point['waypoint'] ?? null, $point['latitude'], $point['longitude']]);
-            }
         }
         $details->getStyle('Q2:Q'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
         $details->getStyle('Y2:Z'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
         $details->setAutoFilter('A1:AC'.max(1, $records->count() + 1));
-        $routes->setAutoFilter('A1:H'.max(1, $pointRow - 1));
-        $routes->getStyle('G2:H'.max(2, $pointRow - 1))->getNumberFormat()->setFormatCode('0.000000000');
-        $info = $this->detailSheet($book, 'Export Info', ['Field', 'Value']);
-        foreach ([['Feeder code', $feeder->feeder_code], ['Feeder name', $feeder->feeder_name],
-            ['Survey planning target (transformers)', self::TARGET_TRANSFORMERS], ['Transformers with saved cables', $groups->count()],
-            ['Saved service cable records', $records->count()], ['Records without a saved actual length', $records->whereNull('length_m')->count()],
-            ['Exported at (Asia/Karachi)', now('Asia/Karachi')->format('Y-m-d H:i:s')],
-            ['Scope', 'All current saved mobile and PDF service cable records for the selected transformers in this feeder, including drafts. Deleted surveys are excluded.'],
-            ['Lengths', 'Saved mapped-route lengths or recorded measurements take priority. Available PDF pole-to-meter coordinate estimates are included and labeled Coordinate estimate. Blank means unavailable. No consumer extrapolation.'],
-            ['Summary totals', 'Sum of known saved lengths only; unknown lengths are not zero. Phase subtotals use recorded phases only.'],
-            ['Consumer Sheet', 'Counts reflect saved service cable records only. Unrecorded loads, PV counts and installed capacity remain blank.'],
-            ['Planning', 'Five transformers is a planning target, never an export minimum. No transformer or cable count limit is applied.'],
-        ] as $i => $values) $this->row($info, $i + 2, $values);
-        $info->getColumnDimension('A')->setWidth(40);
-        $info->getColumnDimension('B')->setWidth(110);
-        $info->getStyle('B2:B13')->getAlignment()->setWrapText(true);
         $book->setActiveSheetIndex(1);
 
         return $book;
@@ -214,9 +191,19 @@ class ServiceCableExcelExport
 
     public function write(Feeder $feeder, string $path, ?string $filename = null, ?Collection $records = null): void
     {
+        // PhpSpreadsheet retains cells/styles while ZipStream allocates compression
+        // buffers. The default 128 MiB PHP limit is insufficient for larger feeders.
+        // Raise only this export request; respect unlimited or already higher limits.
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($limit > 0 && $limit < 512 * 1024 * 1024) {
+            ini_set('memory_limit', '512M');
+        }
         $book = $this->workbook($feeder, $records, $filename);
         try {
-            (new Xlsx($book))->save($path);
+            $writer = new Xlsx($book);
+            // Keep worksheet XML in temporary files rather than additional RAM buffers.
+            $writer->setUseDiskCaching(true, dirname($path));
+            $writer->save($path);
         } finally {
             $book->disconnectWorksheets();
         }

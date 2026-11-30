@@ -82,6 +82,23 @@ class MdbWorkflowTest extends TestCase
         }
     }
 
+    public function test_batch_list_does_not_build_network_snapshots_after_draft_changes_or_missing_transformer_reports(): void
+    {
+        $this->mock(NetworkValidator::class)->shouldNotReceive('validate');
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->batch->update(['revision' => $this->batch->revision + 1]);
+        $this->get(route('mdb-workflow.index'))->assertOk()->assertSee('Validation checks')->assertSee('Per batch');
+
+        $this->postJson(route('mdb-workflow.missing-transformers.store', $this->batch), [
+            'client_uuid' => (string) \Illuminate\Support\Str::uuid(), 'transformer_code' => 'UNLISTED-001',
+            'pdf_name' => 'survey.pdf', 'gpx_name' => 'waypoints.gpx',
+        ])->assertOk();
+        $this->batch->increment('revision');
+        $this->get(route('mdb-workflow.index'))->assertOk();
+        $this->get(route('mdb-workflow.index'))->assertOk();
+        $this->assertDatabaseHas('mdb_workflow_missing_transformers', ['batch_id' => $this->batch->id, 'transformer_code' => 'UNLISTED-001']);
+    }
+
     public function test_section_deletion_audits_changed_provenance_without_touching_frozen_history(): void
     {
         $transformer = $this->batch->transformers()->create(['code' => 'AUDIT-SECTION', 'capacity_kva' => 100]);

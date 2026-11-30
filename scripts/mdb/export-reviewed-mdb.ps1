@@ -95,8 +95,31 @@ function Add-InstMeterDmdSchemaToLegacyCopy($Database) {
             ((ConvertTo-Json $expectedRelation -Depth 20 -Compress) -ceq (ConvertTo-Json $actualRelation -Depth 20 -Compress)))
     }
 }
+function Enable-DuplicateTransformerMeterRows($Database) {
+    # Access requires a unique parent index for an enforced relationship. Keep
+    # the two meter links as metadata and check their references on readback.
+    $links = @((Get-MdbSchemaContract $Database).relationships | Where-Object {$_.table -ceq 'InstMeterPoints'})
+    foreach ($link in $links) { $Database.Relations.Delete($link.name) }
+    foreach ($name in @('InstMeterPoints', 'InstMymMeter')) {
+        $table = $Database.TableDefs.Item($name)
+        foreach ($index in @($table.Indexes | Where-Object {$_.Primary} | ForEach-Object {$_.Name})) {
+            $table.Indexes.Delete($index)
+        }
+    }
+    foreach ($spec in $links) {
+        $link = $Database.CreateRelation($spec.name, $spec.table, $spec.foreign_table, 2) # dbRelationDontEnforce
+        foreach ($column in $spec.fields) {
+            $field = $link.CreateField($column.name)
+            $field.ForeignName = $column.foreign_name
+            $link.Fields.Append($field)
+        }
+        $Database.Relations.Append($link)
+    }
+}
 try {
     $payload = Get-Content -LiteralPath $InputPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $meterFlag = $payload.settings.duplicate_transformer_meter_rows
+    $duplicatedMeters = $meterFlag -is [bool] -and $meterFlag
     if ($LegacyNetwork) {
         # Keep the original survey/audit outside MDB; both entry paths share all
         # schema, explicit-NULL, mapped-value and essential-reference checks.
@@ -137,6 +160,11 @@ try {
     if (-not $db.Transactions) { throw 'Template does not support transactional MDB writes.' }
     Add-InstMeterDmdSchemaToLegacyCopy $db
     $schemaBefore = Assert-ApprovedMdbSchema $db
+    if ($duplicatedMeters) {
+        Enable-DuplicateTransformerMeterRows $db
+        # DAO's index collections reflect the persisted schema after reopening.
+        $schemaBefore = '890be4e6965e63d5af99680e8097581e9d49eb6c6432a4a77ea25024730f75e8'
+    }
     $actualTables = @($db.TableDefs | ForEach-Object {$_.Name})
     foreach ($name in $allowed) {
         if ($actualTables -notcontains $name -or $payload.tables.PSObject.Properties.Name -notcontains $name) { throw ('Required SynerGEE table missing: '+$name) }
@@ -213,8 +241,8 @@ try {
     $db.Close(); $db=$null
     # Reopen through DAO and compare every field, row, count, reference and schema to the approved payload.
     $db=$engine.OpenDatabase($outputFull,$false,$true)
-    $schemaAfter = Assert-ApprovedMdbSchema $db
-    if ($schemaAfter -cne $schemaBefore) { throw 'Output schema/relationships changed during export.' }
+    $schemaAfter = Get-MdbSchemaFingerprint (Get-MdbSchemaContract $db)
+    if ($schemaAfter -cne $schemaBefore) { throw 'Output schema and relationships differ from the expected export schema.' }
     $counts=[ordered]@{}
     foreach ($name in $allowed) {
         $expected=@($payload.tables.$name)
@@ -270,6 +298,12 @@ try {
     if ($payload.tables.PSObject.Properties.Name -contains 'InstMymMeter') {
         $referenceQueries += 'SELECT COUNT(*) FROM InstMymMeter AS M LEFT JOIN InstSection AS S ON M.SectionId=S.SectionId WHERE S.SectionId IS NULL'
     }
+    if ($duplicatedMeters) {
+        $referenceQueries += @(
+            'SELECT COUNT(*) FROM InstMeterPoints AS M LEFT JOIN InstPrimaryTransformers AS T ON M.SectionId=T.SectionId WHERE T.SectionId IS NULL',
+            'SELECT COUNT(*) FROM InstMymMeter AS Y LEFT JOIN InstMeterPoints AS M ON Y.SectionId=M.SectionId WHERE M.SectionId IS NULL'
+        )
+    }
     if ($payload.tables.PSObject.Properties.Name -contains 'InstMymSwDevPos') {
         $referenceQueries += 'SELECT COUNT(*) FROM InstMymSwDevPos AS P LEFT JOIN InstPrimaryTransformers AS T ON P.SectionId=T.SectionId WHERE T.SectionId IS NULL'
     }
@@ -281,7 +315,7 @@ try {
     }
     foreach($query in $referenceQueries) { $rs=$db.OpenRecordset($query,4);if([int]$rs.Fields.Item(0).Value -ne 0){throw 'MDB reference validation failed.'};$rs.Close() }
     $db.Close();$db=$null
-    $result=[ordered]@{output_sha256=(Get-FileHash -LiteralPath $outputFull -Algorithm SHA256).Hash.ToLower();payload_sha256=(Get-FileHash -LiteralPath $InputPath -Algorithm SHA256).Hash.ToLower();readback=[ordered]@{readable=$true;schema_verified=$true;schema_sha256=$schemaAfter;schema_table_count=51;schema_relationship_count=42;references_verified=$true;mapped_values_verified=$true;counts=$counts;template_sha256=$templateHash;revision_sha256=$payload.revision.sha256};log='Access DAO reopened MDB; exact approved schema including InstMeterDmd and its relationship, mapped values, counts and model references verified. SynerGEE engineering validation remains pending.'}
+    $result=[ordered]@{output_sha256=(Get-FileHash -LiteralPath $outputFull -Algorithm SHA256).Hash.ToLower();payload_sha256=(Get-FileHash -LiteralPath $InputPath -Algorithm SHA256).Hash.ToLower();readback=[ordered]@{readable=$true;schema_verified=$true;schema_sha256=$schemaAfter;schema_table_count=51;schema_relationship_count=42;references_verified=$true;mapped_values_verified=$true;counts=$counts;template_sha256=$templateHash;revision_sha256=$payload.revision.sha256};log='Access DAO reopened MDB and verified the expected export schema, mapped values, counts and model references. SynerGEE engineering validation remains pending.'}
     $result | ConvertTo-Json -Depth 10 -Compress
     exit 0
 } catch {

@@ -91,20 +91,22 @@ class AuditLogManagementTest extends TestCase
 
     public function test_preview_and_csv_list_exact_records_without_exposing_payloads_or_deleting(): void
     {
-        $id = $this->event('mdb.entry_row_saved', 0, ['secret' => 'NEVER EXPORT PAYLOAD']);
+        $id = $this->event('mdb.pdf_line_drawn', 0, ['secret' => 'NEVER EXPORT PAYLOAD']);
         $this->event('mdb.workflow_task_assigned');
+        $this->event('mdb.operator_review_saved'); // Transformer completion history must survive audit cleanup.
         $token = $this->preview();
-        $page = $this->get(route('admin.audit.index'))->assertOk()->assertSee('1 records selected.')->assertSee('1 records protected.');
+        $page = $this->get(route('admin.audit.index'))->assertOk()->assertSee('1 records selected.')->assertSee('2 records protected.');
         if (getenv('AUDIT_CAPTURE_UI') === '1') {
             file_put_contents(base_path('output/audit-review/web-preview.html'), $page->getContent());
         }
         $csv = $this->get(route('admin.audit.records'))->assertOk()->streamedContent();
         $this->assertStringContainsString((string) $id, $csv);
-        $this->assertStringContainsString('mdb.entry_row_saved', $csv);
+        $this->assertStringContainsString('mdb.pdf_line_drawn', $csv);
+        $this->assertStringNotContainsString('mdb.operator_review_saved', $csv);
         $this->assertStringNotContainsString('mdb.workflow_task_assigned', $csv);
         $this->assertStringNotContainsString('NEVER EXPORT PAYLOAD', $csv);
         $this->assertSame($token, session('audit_clear_token'));
-        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertDatabaseCount('audit_logs', 3);
     }
 
     public function test_clearing_requires_password_typed_confirmation_and_backup_acknowledgement(): void
@@ -133,7 +135,7 @@ class AuditLogManagementTest extends TestCase
     public function test_clear_runs_in_batches_keeps_business_history_and_new_logs_and_records_one_summary(): void
     {
         config(['audit.batch_size' => 2]);
-        $ids = [$this->event('mdb.entry_row_saved'), $this->event('user.password_reset'), $this->event('mdb.source_uploaded')];
+        $ids = [$this->event('mdb.pdf_line_drawn'), $this->event('user.password_reset'), $this->event('mdb.source_uploaded')];
         $assignment = $this->event('mdb.workflow_task_assigned', 300, ['entry_assigned_to' => 99]);
         $drive = $this->event('drive.duplicate_cleanup_requested', 300);
         $existingSummary = $this->event('audit.logs_cleared', 0);

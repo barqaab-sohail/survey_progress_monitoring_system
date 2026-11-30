@@ -635,7 +635,7 @@ class MdbInstSectionGenerationTest extends TestCase
         }
     }
 
-    public function test_normal_native_writer_reopens_new_sections_with_original_schema_and_valid_references(): void
+    public function test_normal_native_writer_reopens_new_sections_and_duplicate_meters_with_valid_references(): void
     {
         $shell = AccessPowerShell::defaultPath();
         if (PHP_OS_FAMILY !== 'Windows' || ! is_file($shell)) {
@@ -672,6 +672,9 @@ class MdbInstSectionGenerationTest extends TestCase
                 $this->assertSame(42, $readback['schema_relationship_count']);
                 $this->assertTrue($readback['mapped_values_verified']);
                 $this->assertTrue($readback['references_verified']);
+                $transformerCount = count($payload['tables']['InstPrimaryTransformers']);
+                $this->assertSame(2 * $transformerCount, $readback['counts']['InstMeterPoints']);
+                $this->assertSame(4 * $transformerCount, $readback['counts']['InstMymMeter']);
                 $this->assertSame(count($payload['tables']['InstMymLoads']), $readback['counts']['InstMymLoads']);
                 $this->assertNotEmpty($readback['counts']['InstMymLoads']);
                 $sectionIds = array_fill_keys(array_column($payload['tables']['InstSection'], 'SectionId'), true);
@@ -700,7 +703,7 @@ class MdbInstSectionGenerationTest extends TestCase
             $result = json_decode(trim($writer->getOutput()), true, 512, JSON_THROW_ON_ERROR);
             $readback = app(ReadbackVerifier::class)->verify($output, $payload, $result);
             $this->assertSame(48, $readback['counts']['InstMeterDmd']);
-            $this->assertSame(1, $readback['counts']['InstMeterPoints']);
+            $this->assertSame(2, $readback['counts']['InstMeterPoints']);
             $this->assertTrue($readback['references_verified']);
             $this->assertSame($hash, hash_file('sha256', $template));
         } finally {

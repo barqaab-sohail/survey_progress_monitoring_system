@@ -17,7 +17,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'engineering-table-defaults-v1';
+    public const EXPORT_REVISION = 'pole-conductors-only-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -47,14 +47,13 @@ class ExportPayloadBuilder
         foreach ($transformers as &$transformer) {
             $referenceIssues = \App\Services\TransformerRegistryService::issues($transformer);
             $this->require(! $referenceIssues, implode(' ', array_column($referenceIssues, 'message')));
-            app(ServiceCableService::class)->assertValid($transformer, $snapshot['waypoints'] ?? [], $snapshot['sources'] ?? [], $snapshot);
-            foreach ($transformer['service_cables'] ?? [] as $cable) {
-                if (! empty($cable['conductor_code'])) {
-                    $this->require(in_array($cable['conductor_code'], ApprovedWarehouse::conductors(), true) && in_array($cable['conductor_code'], $template->metadata['equipment_references']['conductors'] ?? [], true),
-                        'Recorded service-cable conductor '.$cable['conductor_code'].' is not in the approved template library.');
-                }
+            // Strip recorded meter cables from the modelling copy, including older
+            // snapshots that already have cables attached to their pole sections.
+            unset($transformer['service_cables'], $transformer['service_cables_enabled']);
+            foreach ($transformer['sections'] as &$section) {
+                unset($section['service_cables']);
             }
-            $transformer = app(ServiceCableService::class)->attachSections($transformer);
+            unset($section);
             app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($transformer));
         }
         unset($transformer);
@@ -384,9 +383,11 @@ class ExportPayloadBuilder
         $provenance = $generated['provenance'];
         $loadProvenance = $generated['loadProvenance'];
         // Yearly meter rows require their InstMeterPoints parent, including in older v1 JSON.
-        $tables['InstMeterPoints'] = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints']);
-        $tables['InstMeterDmd'] = (new InstMeterDmdTableGeneration)->apply($tables['InstMeterPoints'], $tables['InstSection'], $profiles['InstMeterDmd']);
-        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymMeter']);
+        $meterPoints = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints']);
+        $tables['InstMeterDmd'] = (new InstMeterDmdTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMeterDmd']);
+        $yearlyMeters = (new InstMymMeterTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymMeter']);
+        $tables['InstMeterPoints'] = [...$meterPoints, ...$meterPoints];
+        $tables['InstMymMeter'] = [...$yearlyMeters, ...$yearlyMeters];
         $tables['InstMymSwDevPos'] = (new InstMymSwDevPosTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymSwDevPos']);
         // Annual records share the final phase allocations and apply
         // their own numeric blank-to-zero defaults.
@@ -398,15 +399,12 @@ class ExportPayloadBuilder
             'payload_version' => 1, 'mapping_version' => $version, 'idempotency_key' => $idempotencyKey,
             'revision' => ['id' => $revision->id, 'number' => $revision->number, 'sha256' => $revision->sha256],
             'template' => ['code' => $template->code, 'version' => $template->version, 'sha256' => $template->sha256, 'synergee_version' => $template->synergee_version, 'permitted_static_tables' => $template->metadata['permitted_static_tables'] ?? []],
-            'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'export_revision' => self::EXPORT_REVISION],
+            'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'export_revision' => self::EXPORT_REVISION,
+                'duplicate_transformer_meter_rows' => true],
             'tables' => $tables, 'provenance' => $provenance, 'load_provenance' => $loadProvenance,
             'sources' => array_map(fn ($source) => array_intersect_key($source, array_flip(['id', 'kind', 'original_name', 'sha256', 'bytes', 'version', 'uploaded_by'])), $snapshot['sources'] ?? []),
             'pv_records' => array_merge(...array_map(fn ($t) => $t['pv_records'] ?? [], $transformers)),
             'entry_rows' => array_merge(...array_map(fn ($t) => $t['entry_rows'] ?? [], $transformers)),
-            ...(! empty($generated['serviceCableProvenance']) ? [
-                'service_cable_provenance' => $generated['serviceCableProvenance'],
-                'service_cables' => array_merge(...array_map(fn ($t) => $t['service_cables'] ?? [], $transformers)),
-            ] : []),
             'engineering_acceptance' => 'pending_synergee_analysis',
             'engineering_omissions' => array_values(array_unique($this->omissions)),
         ];

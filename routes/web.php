@@ -46,6 +46,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/pv-consumers', [\App\Http\Controllers\PvConsumerController::class, 'index'])->name('pv-consumers.index');
     Route::get('/service-cable-exports', [\App\Http\Controllers\ServiceCableExportController::class, 'index'])->name('service-cable-exports.index');
     Route::get('/service-cable-exports/{feeder}/download', [\App\Http\Controllers\ServiceCableExportController::class, 'download'])->name('service-cable-exports.download');
     Route::get('/service-cable-exports', [\App\Http\Controllers\ServiceCableExportController::class, 'index'])->name('service-cable-exports.index');

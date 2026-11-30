@@ -20,5 +20,6 @@ return [
     ],
     // Historical workflow ownership is read from audit_logs by AssignmentOverview.
     // Never prune it automatically; it is application data as well as audit history.
-    'protected_actions' => ['mdb.workflow_task_assigned', 'drive.duplicate_cleanup_requested'],
+    'protected_actions' => ['mdb.workflow_task_assigned', 'drive.duplicate_cleanup_requested',
+        'mdb.operator_review_saved'],
 ];

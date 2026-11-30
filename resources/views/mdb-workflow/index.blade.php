@@ -3,6 +3,8 @@
 @section('content')
 @if(auth()->user()->hasAnyRole(['super_admin','project_manager']))<p><a class="btn btn-primary" href="{{ route('feeder-kmz.index', ['feeder_id' => request('feeder_id')]) }}">Feeder HT + approved LT</a></p>@endif
 <div class="mdb-workflow">
+    @if(auth()->user()->hasAnyRole(['super_admin','project_manager','management_viewer','survey_data_entry_operator']))<p><a class="btn btn-light" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a></p>@endif
+    <p><a class="btn btn-light" href="{{ route('mdb-workflow.missing-transformers.index') }}">Missing transformer register</a></p>
     <p><a class="btn btn-primary" href="{{ route('mdb-workflow.data-entry-progress') }}">Transformer data entry progress</a></p>
     <nav class="mdb-tabs">
         @foreach(['entry'=>['edit','PDF Data Entry'], 'survey_verification'=>['surveyVerify','Data Verification'], 'mdb_creation'=>['generate','MDB Creation']] as $queue=>$details)
@@ -15,9 +17,10 @@
     </div>
     <p class="mdb-note">Draft: {{ $stageCounts['draft'] }} &middot; Pending Verification: {{ $stageCounts['survey_verification'] }} &middot; Returned for Correction: {{ $stageCounts['returned'] }} &middot; Verified: {{ $stageCounts['verified'] }} &middot; MDB Created: {{ $stageCounts['created'] }}. Counts cover batches you can access.</p>
     <div class="mdb-metrics">
-        @foreach(['surveyed_transformers'=>['Surveyed transformers','Transformer records'],'sections_entered'=>['Sections entered','Survey sections'],'validation_errors'=>['Validation errors','Current data revisions'],'awaiting_verification'=>['Awaiting verification','Survey batches'],'approved_transformers'=>['Approved transformers','Transformer records'],'export_failures'=>['Export failures','Export jobs'],'mdb_generated'=>['MDB generated','Current readable MDB outputs'],'analysis_accepted'=>['Analysis accepted','Currently accepted MDB outputs']] as $key=>$metric)
+        @foreach(['surveyed_transformers'=>['Surveyed transformers','Transformer records'],'sections_entered'=>['Sections entered','Survey sections'],'awaiting_verification'=>['Awaiting verification','Survey batches'],'approved_transformers'=>['Approved transformers','Transformer records'],'export_failures'=>['Export failures','Export jobs'],'mdb_generated'=>['MDB generated','Current readable MDB outputs'],'analysis_accepted'=>['Analysis accepted','Currently accepted MDB outputs']] as $key=>$metric)
         <article class="card mdb-metric"><span class="kpi-label">{{ $metric[0] }}</span><strong class="kpi-value">{{ number_format($metrics[$key] ?? 0) }}</strong><small>{{ $metric[1] }}</small></article>
         @endforeach
+        <article class="card mdb-metric"><span class="kpi-label">Validation checks</span><strong class="kpi-value">Per batch</strong><small>Open Review saved survey for current errors</small></article>
     </div>
     <p class="mdb-note">Transformer record counts and export output counts are separate. Open a batch to see validation errors linked to the source PDF page and row.</p>
     <section class="card"><h2>Find survey batches</h2><form method="GET" action="{{ route('mdb-workflow.index') }}" class="mdb-fields mdb-filter-grid">
