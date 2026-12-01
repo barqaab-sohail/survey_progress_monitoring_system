@@ -215,6 +215,11 @@ class NetworkValidator
             }
             foreach (['feeder_identifier', 'feeder_name', 'substation_identifier', 'substation_name', 'make', 'location', 'mounting', 'survey_date', 'team_group', 'inspector'] as $field) {
                 if (! is_string($transformer['header'][$field] ?? null) || trim($transformer['header'][$field]) === '') {
+                    if ($field === 'team_group') {
+                        $issue('incomplete_transformer_header', 'Transformer header survey team / group is missing or invalid. Verify it against the source PDF when available; MDB generation can continue.', $tc, true);
+
+                        continue;
+                    }
                     $issue('incomplete_transformer_header', 'Verify the transformer header '.$field.' against its source PDF, or explicitly document an unresolved observation for engineering review.', $tc, $simple && in_array($field, ['make', 'mounting'], true));
                 }
             }

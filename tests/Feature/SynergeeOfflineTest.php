@@ -227,6 +227,48 @@ class SynergeeOfflineTest extends TestCase
         $this->assertStringNotContainsString('header team_group', implode(' ', array_column($transfer->inspect($package)['issues'], 'message')));
     }
 
+    public function test_missing_header_group_only_warns_and_preserves_mdb_tables_in_both_modes(): void
+    {
+        $transfer = app(SynergeeTransfer::class);
+        foreach ([false, true] as $simple) {
+            $snapshot = SynergeeSnapshot::make();
+            $snapshot['configuration']['settings']['mapping']['networks']['T-SYNTHETIC']['transformer_fields']['TransformerType'] = '100 KVA';
+            $snapshot['template']['metadata']['equipment_references']['transformers'] = ['100 KVA'];
+            $snapshot['configuration']['settings']['simple_mdb_generation'] = $simple;
+            $baseline = $transfer->inspect(SynergeeSnapshot::package($snapshot));
+            $this->assertSame([], $baseline['issues'], json_encode($baseline['issues']));
+            $expectedTables = $baseline['payload']['tables'];
+            foreach ([null, '', '   ', 3] as $group) {
+                $snapshot['transformers'][0]['header']['team_group'] = $group;
+                $package = $transfer->read(json_encode(SynergeeSnapshot::package($snapshot), JSON_THROW_ON_ERROR));
+                $report = $transfer->inspect($package);
+
+                $this->assertSame([], $report['issues'], json_encode($report['issues']));
+                $warnings = array_values(array_filter($report['warnings'], fn ($warning) => ($warning['code'] ?? null) === 'incomplete_transformer_header'));
+                $this->assertCount(1, $warnings);
+                $this->assertSame(1, $warnings[0]['transformer_id']);
+                $this->assertStringContainsString('MDB generation can continue', $warnings[0]['message']);
+                $this->assertSame($expectedTables, $report['payload']['tables']);
+                $this->assertSame($group, $report['package']['snapshot']['transformers'][0]['header']['team_group']);
+            }
+
+            $snapshot['transformers'][0]['header']['feeder_name'] = '';
+            $report = $transfer->inspect(SynergeeSnapshot::package($snapshot));
+            $this->assertContains('incomplete_transformer_header', array_column($report['issues'], 'code'));
+            $this->assertNull($report['payload']);
+
+            $snapshot['transformers'][0]['entry_rows'] = array_map(function ($row) {
+                $row += ['transformer_id' => 1, 'section_id' => 1, 'gpx_source_id' => 1, 'source_pdf_id' => 2, 'source_page' => 1, 'source_row' => '1', 'original_entry' => []];
+                $row['identity_version'] = 2;
+                $row['group_number'] = '';
+
+                return $row;
+            }, DataEntrySnapshot::make()['transformers'][0]['entry_rows']);
+            $validation = app(\App\Services\Mdb\NetworkValidator::class)->validate($snapshot);
+            $this->assertContains('invalid_survey_identifier', array_column($validation['errors'], 'code'));
+        }
+    }
+
     public function test_simple_production_export_accepts_the_active_system_schema_template(): void
     {
         $batch = $this->productionBatch(true);
