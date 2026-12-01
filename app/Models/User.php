@@ -128,7 +128,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     public function canAccessPanel(Panel $panel): bool
     {
-        if (! $this->isActive()) {
+        if (! $this->isActive() || $this->isManagementViewer()) {
             return false;
         }
 
@@ -139,6 +139,11 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function isActive(): bool
     {
         return $this->status === RecordStatus::Active;
+    }
+
+    public function isManagementViewer(): bool
+    {
+        return $this->role === UserRole::ManagementViewer;
     }
 
     public function canUseHtNetworkUpdates(): bool

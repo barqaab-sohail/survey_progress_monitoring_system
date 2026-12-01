@@ -36,7 +36,7 @@
             @endif
             @if($person['completed_items'])
             <details class="op-detail"><summary>Completed transformers <span aria-hidden="true">+</span></summary><ul class="op-completed-list">
-                @foreach($person['completed_items'] as $item)<li><div><strong>{{ $item['transformer']?->code ?? 'Transformer #'.$item['transformer_id'] }}</strong><small>{{ \Carbon\CarbonImmutable::parse($item['date'])->format('d M Y') }}@if($item['transformer']) &middot; Feeder {{ $item['transformer']->batch?->feeder?->feeder_code }}@endif</small></div>@if($item['transformer'] && $management)<a href="{{ route('mdb-workflow.review', ['batch'=>$item['transformer']->batch_id,'transformer_id'=>$item['transformer_id']]) }}">View batch &rarr;</a>@endif</li>@endforeach
+                @foreach($person['completed_items'] as $item)<li><div><strong>{{ $item['transformer']?->code ?? 'Transformer #'.$item['transformer_id'] }}</strong><small>{{ \Carbon\CarbonImmutable::parse($item['date'])->format('d M Y') }}@if($item['transformer']) &middot; Feeder {{ $item['transformer']->batch?->feeder?->feeder_code }}@endif</small></div>@if($item['transformer'] && $management && !auth()->user()->isManagementViewer())<a href="{{ route('mdb-workflow.review', ['batch'=>$item['transformer']->batch_id,'transformer_id'=>$item['transformer_id']]) }}">View batch &rarr;</a>@endif</li>@endforeach
             </ul></details>
             @endif
         </article>

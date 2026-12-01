@@ -19,6 +19,13 @@ class EnsureActiveUser
             return redirect()->route('login')->withErrors(['email' => 'Your account is inactive. Contact an administrator.']);
         }
 
+        if ($request->user()?->isManagementViewer()
+            && ! $request->routeIs('mdb-workflow.operator-progress', 'logout')) {
+            abort_unless($request->isMethodSafe() && ! $request->expectsJson(), 403);
+
+            return redirect()->route('mdb-workflow.operator-progress');
+        }
+
         return $next($request);
     }
 }

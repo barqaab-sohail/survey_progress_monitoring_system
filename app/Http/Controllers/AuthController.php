@@ -27,6 +27,12 @@ class AuthController extends Controller
         }
         $request->session()->regenerate();
 
+        if ($request->user()->isManagementViewer()) {
+            $request->session()->forget('url.intended');
+
+            return redirect()->route('mdb-workflow.operator-progress');
+        }
+
         return redirect()->intended(route('dashboard'));
     }
 

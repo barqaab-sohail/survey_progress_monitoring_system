@@ -1,4 +1,5 @@
 @php($branding = app(\App\Support\ProjectBranding::class))
+@php($managementNavigation = auth()->user()->isManagementViewer())
 @php($dataEntryNavigation = !auth()->user()->hasRole('super_admin') && auth()->user()->hasAnyRole(['survey_data_entry_operator', 'survey_data_verifier']))
 <!doctype html>
 <html lang="en">
@@ -17,7 +18,7 @@
 <body @class(['local-environment' => app()->environment('local')])>
 <div class="shell">
     <header class="topbar">
-        <a class="brand" href="{{ route('dashboard') }}">
+        <a class="brand" href="{{ route($managementNavigation ? 'mdb-workflow.operator-progress' : 'dashboard') }}">
             <span class="brand-mark brand-logo-mark"><img src="{{ $branding->faviconUrl() }}" alt=""></span>
             <span class="brand-copy"><strong>{{ $branding->projectName() }}</strong><small>{{ auth()->user()->hasRole('survey_team_leader') ? 'Survey Team Leader' : 'Survey · MDB · Verification' }}</small></span>
         </a>
@@ -26,13 +27,16 @@
         @endif
         <button class="btn btn-sm logout-btn nav-toggle" type="button" aria-label="Open navigation" onclick="document.querySelector('.sidebar').classList.toggle('open')">Menu</button>
         <div class="user-area">
-            <a href="{{ route('profile.edit') }}" aria-label="My Profile"><x-user-avatar :user="auth()->user()" /></a>
+            @if($managementNavigation)<x-user-avatar :user="auth()->user()" />@else<a href="{{ route('profile.edit') }}" aria-label="My Profile"><x-user-avatar :user="auth()->user()" /></a>@endif
             <div class="user-meta"><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->role->label() }}</small></div>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-sm logout-btn" type="submit">Sign out</button></form>
         </div>
     </header>
     <div class="workspace">
         <aside class="sidebar" id="primary-navigation">
+            @if($managementNavigation)
+                <a class="nav-link active" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a>
+            @else
             <a class="nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}" href="{{ route('profile.edit') }}">My Profile</a>
             @unless($dataEntryNavigation)
             @if(config('services.google_drive.enabled'))
@@ -127,6 +131,7 @@
                 <a class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">Progress Reports</a>
             @endif
             @endunless
+            @endif
         </aside>
         <main class="main">
             @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
