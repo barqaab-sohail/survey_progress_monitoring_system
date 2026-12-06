@@ -418,7 +418,7 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame(['00040711131222104', '00040711131222104.1', '00040701081026001'], array_column(array_slice($rows, 0, 3), 'SectionId'));
         $this->assertSame([null, 0.0, 10.0], array_column(array_slice($rows, 0, 3), 'SectionLength_MUL'));
         $this->assertSame(['Feeder', 'Transformer', 'Secondary Pole'], array_column(array_slice($rows, 0, 3), 'Description'));
-        $this->assertSame(['500 MCM', '4/C 07/.052', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
+        $this->assertSame(['500 MCM', '07/.052', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
         $this->assertSame(['RYB', 'RYBN', 'RYBN'], array_column(array_slice($rows, 0, 3), 'SectionPhases'));
         $this->assertSame(['RN', 'YN', 'BN'], array_column(array_slice($rows, 3, 3), 'SectionPhases'));
         $byId = array_column($rows, null, 'SectionId');
@@ -438,6 +438,20 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame($s['configuration']['settings'], $payload['settings']['electrical']);
         $this->assertSame('workbook_static', $payload['provenance'][0]['length_source']);
         $this->assertSame(10.0, $payload['provenance'][0]['model_length_m']);
+    }
+
+    public function test_saved_old_transformer_conductor_uses_updated_id_in_future_generation(): void
+    {
+        $s = self::snapshot();
+        $profile = (new \App\Services\Mdb\MdbTableDefaults)->legacy();
+        $profile['tables']['InstSection']['options']['TransformerConductor'] = '4/C 07/.052';
+        $s['configuration']['settings']['mdb_table_defaults'] = $profile;
+
+        $rows = $this->build($s)['tables']['InstSection'];
+        $transformer = collect($rows)->firstWhere('Description', 'Transformer');
+        foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id', 'NeutralConductorId'] as $field) {
+            $this->assertSame('07/.052', $transformer[$field]);
+        }
     }
 
     public function test_loads_cover_final_sections_with_text_ids_blank_descriptions_and_saved_settings(): void
@@ -582,8 +596,41 @@ class MdbInstSectionGenerationTest extends TestCase
         }
         $sections = array_column($new['tables']['InstSection'], null, 'SectionId');
         $this->assertSame('Transformer', $sections[$new['tables']['InstPrimaryTransformers'][0]['SectionId']]['Description']);
-        $this->assertSame($new['tables']['InstPrimaryTransformers'][0]['SectionId'], $new['tables']['InstMeterPoints'][0]['SectionId']);
-        $this->assertSame('Transformer', $sections[$new['tables']['InstMeterPoints'][0]['SectionId']]['Description']);
+        $this->assertSame('00040701081026001', $new['tables']['InstMeterPoints'][0]['SectionId']);
+        $this->assertSame('Secondary Pole', $sections[$new['tables']['InstMeterPoints'][0]['SectionId']]['Description']);
+    }
+
+    public function test_meter_points_use_first_e_once_per_transformer_and_keep_linked_meter_values(): void
+    {
+        $s = self::multipleTransformersSnapshot();
+        foreach ($s['transformers'] as &$transformer) {
+            $transformer['entry_rows'] = array_reverse($transformer['entry_rows']);
+            $transformer['sections'] = array_reverse($transformer['sections']);
+        }
+        unset($transformer);
+        $tables = $this->build($s, null)['tables'];
+        $ids = array_column($tables['InstMeterPoints'], 'SectionId');
+        $this->assertSame(['00040701081026001', '00040801081026003'], $ids);
+        $defaults = (new \App\Services\Mdb\MdbTableDefaults)->table('InstMeterPoints')['values'];
+        foreach ($tables['InstMeterPoints'] as $meter) {
+            $this->assertSame($defaults, array_diff_key($meter, ['SectionId' => true]));
+        }
+        foreach (['InstMymMeter', 'InstMeterDmd'] as $table) {
+            foreach ($tables[$table] as $row) {
+                $this->assertContains($row['SectionId'], $ids);
+            }
+        }
+        $this->assertCount(4, $tables['InstMymMeter']);
+        foreach ($ids as $id) {
+            $annual = array_values(array_filter($tables['InstMymMeter'], fn ($row) => $row['SectionId'] === $id));
+            $this->assertSame([0, 1], array_column($annual, 'YearNumber'));
+            $values = (new \App\Services\Mdb\MdbTableDefaults)->table('InstMymMeter')['values'];
+            foreach ($annual as $row) {
+                $this->assertSame($values, array_diff_key($row, ['SectionId' => true, 'YearNumber' => true]));
+            }
+        }
+        $this->assertCount(96, $tables['InstMeterDmd']);
+        $this->assertNotContains($tables['InstPrimaryTransformers'][0]['SectionId'], $ids);
     }
 
     public function test_workbook_conductors_do_not_replace_a_different_surveyed_pole_conductor(): void
@@ -593,7 +640,7 @@ class MdbInstSectionGenerationTest extends TestCase
         $s['transformers'][0]['sections'][1]['consumers'][] = ['category' => 'rl', 'count' => '0'];
         $rows = array_column($this->build($s)['tables']['InstSection'], null, 'SectionId');
         $this->assertSame('500 MCM', $rows['00040711131222104']['PhaseConductorId']);
-        $this->assertSame('4/C 07/.052', $rows['00040711131222104.1']['PhaseConductorId']);
+        $this->assertSame('07/.052', $rows['00040711131222104.1']['PhaseConductorId']);
         $this->assertSame('GNAT', $rows['00040701081026002']['PhaseConductorId']);
         $this->assertSame('PVC 07/0.052', $rows['00040701081026002.1']['PhaseConductorId']);
     }
@@ -673,8 +720,8 @@ class MdbInstSectionGenerationTest extends TestCase
                 $this->assertTrue($readback['mapped_values_verified']);
                 $this->assertTrue($readback['references_verified']);
                 $transformerCount = count($payload['tables']['InstPrimaryTransformers']);
-                $this->assertSame(2 * $transformerCount, $readback['counts']['InstMeterPoints']);
-                $this->assertSame(4 * $transformerCount, $readback['counts']['InstMymMeter']);
+                $this->assertSame($transformerCount, $readback['counts']['InstMeterPoints']);
+                $this->assertSame(2 * $transformerCount, $readback['counts']['InstMymMeter']);
                 $this->assertSame(count($payload['tables']['InstMymLoads']), $readback['counts']['InstMymLoads']);
                 $this->assertNotEmpty($readback['counts']['InstMymLoads']);
                 $sectionIds = array_fill_keys(array_column($payload['tables']['InstSection'], 'SectionId'), true);
@@ -703,7 +750,7 @@ class MdbInstSectionGenerationTest extends TestCase
             $result = json_decode(trim($writer->getOutput()), true, 512, JSON_THROW_ON_ERROR);
             $readback = app(ReadbackVerifier::class)->verify($output, $payload, $result);
             $this->assertSame(48, $readback['counts']['InstMeterDmd']);
-            $this->assertSame(2, $readback['counts']['InstMeterPoints']);
+            $this->assertSame(1, $readback['counts']['InstMeterPoints']);
             $this->assertTrue($readback['references_verified']);
             $this->assertSame($hash, hash_file('sha256', $template));
         } finally {

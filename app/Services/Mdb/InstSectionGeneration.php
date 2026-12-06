@@ -13,6 +13,10 @@ class InstSectionGeneration
     {
         $this->profile = $profile ?? (new MdbTableDefaults)->table('InstSection');
         $options = $this->profile['options'];
+        // Older saved profiles still carry the former transformer conductor ID.
+        if ($options['TransformerConductor'] === '4/C 07/.052') {
+            $options['TransformerConductor'] = '07/.052';
+        }
         $nodes = array_column($tables['Node'], null, 'NodeId');
         $original = array_column($tables['InstSection'], null, 'SectionId');
         $sections = $profile === null ? $original

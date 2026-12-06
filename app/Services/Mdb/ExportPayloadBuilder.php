@@ -17,7 +17,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'pole-conductors-only-v1';
+    public const EXPORT_REVISION = 'first-e-annual-meter-unique-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -383,11 +383,10 @@ class ExportPayloadBuilder
         $provenance = $generated['provenance'];
         $loadProvenance = $generated['loadProvenance'];
         // Yearly meter rows require their InstMeterPoints parent, including in older v1 JSON.
-        $meterPoints = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints']);
+        $meterPoints = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints'], $nodeContexts, $provenance);
         $tables['InstMeterDmd'] = (new InstMeterDmdTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMeterDmd']);
-        $yearlyMeters = (new InstMymMeterTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymMeter']);
-        $tables['InstMeterPoints'] = [...$meterPoints, ...$meterPoints];
-        $tables['InstMymMeter'] = [...$yearlyMeters, ...$yearlyMeters];
+        $tables['InstMeterPoints'] = $meterPoints;
+        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMymMeter']);
         $tables['InstMymSwDevPos'] = (new InstMymSwDevPosTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymSwDevPos']);
         // Annual records share the final phase allocations and apply
         // their own numeric blank-to-zero defaults.
@@ -400,7 +399,7 @@ class ExportPayloadBuilder
             'revision' => ['id' => $revision->id, 'number' => $revision->number, 'sha256' => $revision->sha256],
             'template' => ['code' => $template->code, 'version' => $template->version, 'sha256' => $template->sha256, 'synergee_version' => $template->synergee_version, 'permitted_static_tables' => $template->metadata['permitted_static_tables'] ?? []],
             'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'export_revision' => self::EXPORT_REVISION,
-                'duplicate_transformer_meter_rows' => true],
+                'duplicate_transformer_meter_rows' => false, 'meter_points_at_first_e' => true],
             'tables' => $tables, 'provenance' => $provenance, 'load_provenance' => $loadProvenance,
             'sources' => array_map(fn ($source) => array_intersect_key($source, array_flip(['id', 'kind', 'original_name', 'sha256', 'bytes', 'version', 'uploaded_by'])), $snapshot['sources'] ?? []),
             'pv_records' => array_merge(...array_map(fn ($t) => $t['pv_records'] ?? [], $transformers)),

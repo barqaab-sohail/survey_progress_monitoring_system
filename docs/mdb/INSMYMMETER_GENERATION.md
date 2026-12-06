@@ -1,7 +1,7 @@
 # InstMymMeter generation
 
-The normal MDB export writes two copies of each InstMymMeter year for every transformer. With the default YearNumber values of 0 and 1, this gives four rows per transformer. Any configured year range is duplicated in the same way. Each SectionId is taken from the corresponding InstPrimaryTransformers record and checked against the current InstSection row.
+Each transformer produces exactly two InstMymMeter rows: YearNumber 0 and YearNumber 1. Both take their SectionId from the corresponding InstMeterPoints row, which references the first E waypoint's section. Saved year-range overrides do not add or remove these two required rows.
 
-Each copy keeps the same 15 column values, including YearNumber. The generated MDB permits duplicate `SectionId` and `YearNumber` pairs. The export reopens the file and verifies every copy and its reference to a meter point.
+All other column values retain the configured InstMymMeter values. Duplicate SectionId/YearNumber pairs are not generated. The standard MDB primary keys and enforced meter relationships are preserved, and native readback checks the saved values, counts, schema, and references.
 
-The disposable MDB check generated exactly two rows for SectionId `00040711140223003.1`, whose InstSection Description is `Transformer`. All 15 columns matched the workbook pattern, neither row had blanks, and all 49 other physical tables were unchanged. The focused regression suite passed 74 tests; two environment dependent tests were skipped.
+Export revision `first-e-annual-meter-unique-v1` prevents reuse of older generated MDBs containing duplicated annual meter rows.

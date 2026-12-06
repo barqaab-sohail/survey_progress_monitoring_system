@@ -293,7 +293,7 @@
         },
         "options": {
           "SupplyConductor": "500 MCM",
-          "TransformerConductor": "4/C 07/.052",
+          "TransformerConductor": "07/.052",
           "ConsumerConductor": "PVC 07/0.052",
           "FirstPoleLengthM": 10.0,
           "TransformerLengthM": 0.0,

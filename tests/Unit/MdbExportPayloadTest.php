@@ -304,16 +304,15 @@ class MdbExportPayloadTest extends TestCase
         $payload = $this->builder()->build($revision, $template, 1, str_repeat('a', 64));
         $sections = array_column($payload['tables']['InstSection'], null, 'SectionId');
         $primary = $sections[$payload['tables']['InstPrimaryTransformers'][0]['SectionId']];
-        $this->assertCount(2, $payload['tables']['InstMeterPoints']);
+        $this->assertCount(1, $payload['tables']['InstMeterPoints']);
         $meter = $payload['tables']['InstMeterPoints'][0];
-        $this->assertSame($meter, $payload['tables']['InstMeterPoints'][1]);
-        $this->assertSame($primary['SectionId'], $meter['SectionId']);
+        $this->assertSame($payload['provenance'][0]['section_id'], $meter['SectionId']);
         $this->assertNotSame('00040701031222104.1', $meter['SectionId']);
         $schema = json_decode(file_get_contents(base_path('docs/mdb/sample-schema.json')), true, 512, JSON_THROW_ON_ERROR);
         $meterSchema = collect($schema['tables'])->firstWhere('name', 'InstMeterPoints');
         $this->assertSame(array_column($meterSchema['fields'], 'name'), array_keys($meter));
         $this->assertSame([
-            'SectionId' => $primary['SectionId'], 'Phase1Value' => 10.3, 'Phase2Value' => 10.3, 'Phase3Value' => 10.3,
+            'SectionId' => $meter['SectionId'], 'Phase1Value' => 10.3, 'Phase2Value' => 10.3, 'Phase3Value' => 10.3,
             'Phase1Value2' => 85, 'Phase2Value2' => 85, 'Phase3Value2' => 85, 'CalibSAIFI' => 1,
             'CalibSAIDI_Hr' => 4, 'CalibMAIFI' => 3, 'ContinuousCurrentRating' => 0, 'EmergencyCurrentRating' => 0,
             'MeterIsOpen' => 0, 'UseDemandAsLoad' => 0, 'Description' => '132 KVA Abotabad', 'Enabled' => 1,
@@ -517,7 +516,7 @@ class MdbExportPayloadTest extends TestCase
         $revision->snapshot = $snapshot;
         $payload = $this->builder()->build($revision, $template, 1, str_repeat('c', 64));
         $this->assertSame(ExportPayloadBuilder::EXTENDED_VERSION, $payload['mapping_version']);
-        $this->assertSame($payload['tables']['InstPrimaryTransformers'][0]['SectionId'], $payload['tables']['InstMeterPoints'][0]['SectionId']);
+        $this->assertSame($payload['provenance'][0]['section_id'], $payload['tables']['InstMeterPoints'][0]['SectionId']);
         $this->assertCount(48, $payload['tables']['InstMeterDmd']);
         $this->assertSame($payload['tables']['InstMeterPoints'][0]['SectionId'], $payload['tables']['InstMeterDmd'][0]['SectionId']);
         $this->assertSame($payload['tables']['InstMeterDmd'][0]['SectionId'], $payload['tables']['InstMeterDmd'][47]['SectionId']);
@@ -565,17 +564,17 @@ class MdbExportPayloadTest extends TestCase
 
         $this->assertSame($transformer['SectionId'], $section['SectionId']);
         $this->assertNotSame('00040701031222104.1', $transformer['SectionId']);
-        $this->assertCount(4, $rows);
+        $this->assertCount(2, $rows);
         $this->assertSame(array_column($meterSchema['fields'], 'name'), array_keys($rows[0]));
         $this->assertSame([
-            'SectionId' => $transformer['SectionId'], 'Phase1Value' => 10.3, 'Phase2Value' => 10.3, 'Phase3Value' => 10.3,
+            'SectionId' => $payload['tables']['InstMeterPoints'][0]['SectionId'], 'Phase1Value' => 10.3, 'Phase2Value' => 10.3, 'Phase3Value' => 10.3,
             'Phase1Value2' => 85, 'Phase2Value2' => 85, 'Phase3Value2' => 85, 'CalibSAIFI' => 1,
             'CalibSAIDI_Hr' => 4, 'CalibMAIFI' => 3, 'ContinuousCurrentRating' => 0, 'EmergencyCurrentRating' => 0,
             'MeterIsOpen' => 0, 'UseDemandAsLoad' => 0, 'YearNumber' => 0,
         ], $rows[0]);
         $this->assertSame($rows[0]['SectionId'], $rows[1]['SectionId']);
         $this->assertSame(1, $rows[1]['YearNumber']);
-        $this->assertSame([$rows[0], $rows[1]], array_slice($rows, 2));
+        $this->assertSame([0, 1], array_column($rows, 'YearNumber'));
         $this->assertSame(array_diff_key($rows[0], ['YearNumber' => true]), array_diff_key($rows[1], ['YearNumber' => true]));
         foreach ($rows as $row) {
             foreach ($row as $field => $value) {

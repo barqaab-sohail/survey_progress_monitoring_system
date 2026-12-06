@@ -20,9 +20,6 @@ class InstMeterDmdTableGeneration
                 'InstMeterDmd: SectionId must match an existing InstMeterPoints/InstSection record.');
             $this->check(($sectionIds[$id]['SectionId'] ?? null) === $id,
                 'InstMeterDmd: SectionId must be preserved exactly as stored.');
-            $description = trim((string) ($sectionIds[$id]['Description'] ?? ''));
-            $this->check($description === '' || strcasecmp($description, 'Transformer') === 0,
-                'InstMeterDmd: meter point must reference the transformer section.');
             $this->check(! isset($used[$id]), 'InstMeterDmd: duplicate meter-point SectionId.');
             $used[$id] = true;
 

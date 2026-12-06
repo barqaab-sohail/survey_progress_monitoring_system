@@ -85,7 +85,12 @@ class SynergeeOfflineController extends Controller
         }
         $code = count($package['scope']['transformer_codes']) === 1 ? Str::slug($package['scope']['transformer_codes'][0]) : 'feeder';
 
-        return response()->download($path, 'synergee_'.$code.'_batch-'.$package['source']['batch_id'].'_r'.$package['source']['revision_number'].'.mdb',
+        $feederCode = Str::slug((string) ($package['source']['feeder_code'] ?? ''));
+        if ($feederCode === '') {
+            $feederCode = Str::slug((string) ($package['snapshot']['transformers'][0]['header']['feeder_identifier'] ?? '')) ?: 'feeder';
+        }
+
+        return response()->download($path, $feederCode.'_'.$code.'_batch-'.$package['source']['batch_id'].'_r'.$package['source']['revision_number'].'.mdb',
             ['Content-Type' => 'application/x-msaccess', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }
 
