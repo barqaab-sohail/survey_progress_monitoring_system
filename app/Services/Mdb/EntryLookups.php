@@ -17,7 +17,7 @@ class EntryLookups
 
     public function options(?int $projectId = null): array
     {
-        $conductors = array_combine(ApprovedWarehouse::conductors(), ApprovedWarehouse::conductors());
+        $conductors = array_combine(ApprovedWarehouse::selectableConductors(), ApprovedWarehouse::selectableConductors());
         $templateId = $projectId ? (Configuration::where('project_id', $projectId)->value('settings')['template_id'] ?? null) : null;
         $templates = Template::where('active', true)->whereNotNull('approved_by')->whereNotNull('approved_at');
         $metadata = ($templateId ? $templates->whereKey($templateId)->first() : $templates->latest('id')->first())?->metadata ?? [];
@@ -56,8 +56,10 @@ class EntryLookups
         // Preserve historic observations while resolving their explicitly renamed warehouse IDs.
         $code = self::LEGACY_CONDUCTOR_CODES[$code ?? ''] ?? $code;
 
-        return match ($code) {
+        $code = match ($code) {
             'A' => 'ANT', 'W' => 'WASP', 'GN' => 'GNAT', default => $code
         };
+
+        return ApprovedWarehouse::selectableCode($code);
     }
 }

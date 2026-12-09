@@ -7,7 +7,7 @@
 <details class="ht-pole-details"><summary>Optional pole and HT conductor details</summary><div class="ht-fields">
 <label>Pole height (ft)<input type="number" step="any" min="0" max="1000" name="nodes[{{ $i }}][pole_height]" value="{{ $node['pole_height'] ?? '' }}"></label>
 <label>Pole type<input name="nodes[{{ $i }}][pole_type]" value="{{ $node['pole_type'] ?? '' }}" maxlength="100"></label>
-@foreach(['r','y','b'] as $phase)<label>HT phase {{ strtoupper($phase) }} conductor<select name="nodes[{{ $i }}][conductor_{{ $phase }}]"><option value="">Unknown / absent</option>@foreach(App\Services\Mdb\ApprovedWarehouse::conductors() as $conductor)<option value="{{ $conductor }}" @selected(($node['conductor_'.$phase] ?? '') === $conductor)>{{ $conductor }}</option>@endforeach</select></label>@endforeach
+@foreach(['r','y','b'] as $phase)<label>HT phase {{ strtoupper($phase) }} conductor<select name="nodes[{{ $i }}][conductor_{{ $phase }}]"><option value="">Unknown / absent</option>@foreach(App\Services\Mdb\ApprovedWarehouse::selectableConductors() as $conductor)<option value="{{ $conductor }}" @selected(App\Services\Mdb\ApprovedWarehouse::selectableCode($node['conductor_'.$phase] ?? null) === $conductor)>{{ $conductor }}</option>@endforeach</select></label>@endforeach
 </div></details>
 <button type="button" data-ht-remove class="btn btn-light ht-remove" @if($endpoint ?? false) hidden @endif>Remove intermediate pole</button>
 </fieldset>

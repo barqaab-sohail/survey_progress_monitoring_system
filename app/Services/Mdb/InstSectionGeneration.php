@@ -122,7 +122,7 @@ class InstSectionGeneration
                         // Resolve the stored Node rather than manufacturing an endpoint from the workbook.
                         $customer = $this->node($nodes, $to['NodeId'].'.'.$suffix, $label);
                         $customerId = $this->id($rules, $code, $entry, $suffix);
-                        $cableCode = $recordedCable['conductor_code'] ?? $options['ConsumerConductor'];
+                        $cableCode = EntryLookups::libraryCode($recordedCable['conductor_code'] ?? $options['ConsumerConductor']);
                         $cableConductors = $this->conductors($cableCode, $cableCode, str_split($connection['phase'].'N'));
                         $this->put($sections, $this->row($old, $customerId, $feeder, $to['NodeId'], $customer['NodeId'],
                             $connection['phase'].'N', 'Secondary Pole', $cable, $cableConductors));
@@ -205,6 +205,7 @@ class InstSectionGeneration
     private function withSourceConductors(array $section, array $entries): array
     {
         $section['conductors'] = is_array($section['conductors'] ?? null) ? $section['conductors'] : [];
+        $section['conductors'] = array_map(EntryLookups::libraryCode(...), $section['conductors']);
         $starts = array_values(array_filter($entries, fn ($r) => ($r['designation'] ?? '') === 'S' && $this->belongs($section, $r)));
         if (count($starts) === 1) {
             foreach ($starts[0]['conductors'] ?? [] as $phase => $value) {

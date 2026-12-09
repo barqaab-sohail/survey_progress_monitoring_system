@@ -49,6 +49,18 @@ class MdbInstSectionGenerationTest extends TestCase
         return app(ExportPayloadBuilder::class)->build($revision, $template, $transformerId, str_repeat('b', 64));
     }
 
+    public function test_mdb_sections_resolve_saved_unspaced_pvc_code(): void
+    {
+        $snapshot = self::snapshot();
+        $snapshot['transformers'][0]['sections'][1]['conductors']['R'] = 'PVC19/0.083';
+        $snapshot['transformers'][0]['entry_rows'][2]['conductors']['R'] = 'PVC19/0.083';
+
+        $sections = array_column($this->build($snapshot)['tables']['InstSection'], 'PhaseConductorId');
+        $this->assertContains('PVC 19/0.083', $sections);
+        $this->assertNotContains('PVC19/0.083', $sections);
+        $this->assertSame('PVC19/0.083', $snapshot['transformers'][0]['sections'][1]['conductors']['R']);
+    }
+
     public static function multipleTransformersSnapshot(): array
     {
         $s = self::snapshot();

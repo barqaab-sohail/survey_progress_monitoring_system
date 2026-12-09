@@ -300,6 +300,37 @@ class DataEntryMdbExportTest extends TestCase
             'revision_sha256' => $batch->approvedRevision->sha256]))->assertOk()->assertDownload()->streamedContent();
     }
 
+    public function test_transformer_json_resolves_duplicate_pvc_codes_without_changing_approved_observations(): void
+    {
+        $batch = $this->batch();
+        $snapshot = $batch->approvedRevision->snapshot;
+        $transformer = &$snapshot['transformers'][0];
+        $transformer['entry_rows'][0]['conductors']['R'] = 'PVC19/0.083';
+        $transformer['sections'] = [['original_entry' => ['entry_rows_managed' => true], 'conductors' => ['R' => 'PVC19/0.083']]];
+        $transformer['service_cables'] = [['conductor_code' => 'PVC19/0.083']];
+        unset($transformer);
+        DB::table('mdb_workflow_revisions')->where('id', $batch->approved_revision_id)->update([
+            'snapshot' => json_encode($snapshot, JSON_PRESERVE_ZERO_FRACTION),
+            'sha256' => app(SnapshotService::class)->hash($snapshot),
+        ]);
+        $batch = $batch->fresh();
+
+        $converted = app(TransformerTransfer::class)->read($this->transferJson($batch));
+        $package = $converted['package'];
+        $exported = $package['snapshot']['transformers'][0];
+        $this->assertSame('PVC 19/0.083', $exported['entry_rows'][0]['conductors']['R']);
+        $this->assertSame('PVC 19/0.083', $exported['sections'][0]['conductors']['R']);
+        $this->assertSame('PVC 19/0.083', $exported['service_cables'][0]['conductor_code']);
+        $this->assertSame('PVC 19/0.083', $converted['payload']['rows'][0]['Con_Size_A']);
+        $this->assertSame('PVC19/0.083', $batch->approvedRevision->snapshot['transformers'][0]['entry_rows'][0]['conductors']['R']);
+
+        $package['snapshot']['transformers'][0]['entry_rows'][0]['conductors']['R'] = 'PVC19/0.083';
+        unset($package['sha256']);
+        $package['sha256'] = app(SnapshotService::class)->hash($package);
+        $olderJson = app(TransformerTransfer::class)->read(json_encode($package, JSON_THROW_ON_ERROR));
+        $this->assertSame('PVC 19/0.083', $olderJson['payload']['rows'][0]['Con_Size_A']);
+    }
+
     public function test_transformer_json_export_preserves_only_selected_snapshot_without_windows_or_workers(): void
     {
         $batch = $this->batch();

@@ -676,7 +676,12 @@ class MdbOperatorEntryTest extends TestCase
         $codes = ['ANT', 'WASP', 'GNAT', 'PVC 7/0.052', 'PVC 19/0.052', 'PVC 19/0.083', 'PVC 37/0.083'];
         $response = $this->getJson(route('mdb-workflow.entry.data', $this->batch))->assertOk();
         $options = $response->json('lookups.conductors');
-        $this->assertSame(\App\Services\Mdb\ApprovedWarehouse::conductors(), array_keys($options));
+        $this->assertSame(\App\Services\Mdb\ApprovedWarehouse::selectableConductors(), array_keys($options));
+        foreach (['PVC7/0.052', 'PVC19/0.052', 'PVC19/0.083', 'PVC37/0.083'] as $duplicate) {
+            $this->assertArrayNotHasKey($duplicate, $options);
+            $this->assertContains($duplicate, \App\Services\Mdb\ApprovedWarehouse::conductors());
+            $this->assertArrayHasKey(\App\Services\Mdb\ApprovedWarehouse::selectableCode($duplicate), $options);
+        }
         foreach ($codes as $code) {
             $this->assertArrayHasKey($code, $options);
         }

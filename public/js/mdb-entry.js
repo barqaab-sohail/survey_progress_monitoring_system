@@ -243,7 +243,7 @@ function initialize(boot) {
         if (element.type === 'checkbox') element.checked = !!value;
         else {
             if (element.tagName === 'SELECT' && !element.hasAttribute('data-entry-conductor') && value !== null && value !== undefined && value !== '' && !Array.from(element.options).some(o => o.value === String(value))) element.add(new Option(`${value} — saved value; verify`, String(value)));
-            element.value = name === 'row_date' ? displayDate(value) : value ?? '';
+            element.value = name === 'row_date' ? displayDate(value) : element.hasAttribute('data-entry-conductor') ? String(value ?? '').replace(/^PVC(?=\d)/, 'PVC ') : value ?? '';
         }
     };
     const val = (form, name) => field(form, name)?.value ?? '';
@@ -348,7 +348,8 @@ function initialize(boot) {
         if (!select) return;
         select.replaceChildren(new Option(empty, ''));
         for (const [value,label] of entries) select.add(new Option(label, String(value)));
-        select.value = selected;
+        const canonical = typeof selected === 'string' ? selected.replace(/^PVC(?=\d)/, 'PVC ') : selected;
+        select.value = Array.from(select.options).some(option => option.value === canonical) ? canonical : selected;
     }
     function renderLists() {
         if($('entry-transformer-tabs')){

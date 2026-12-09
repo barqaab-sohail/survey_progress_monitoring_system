@@ -300,7 +300,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
                 if (!retained) {form.reset();control('entry_row_id').value=ends[0]?.id || '';seed();}
             }
             if (retained) {
-                for (const [name, value] of Object.entries(retained.values)) if (control(name) && name !== 'meter_waypoint_id') control(name).value = value;
+                for (const [name, value] of Object.entries(retained.values)) if (control(name) && name !== 'meter_waypoint_id') control(name).value = name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value;
                 identity();
                 if (retained.values.meter_waypoint_id) control('meter_waypoint_id').value = retained.values.meter_waypoint_id;
                 coordinates();
@@ -367,7 +367,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         if (isBusy()) return;
         const previous = [...(active()?.service_cables || [])].reverse().find(c => c.id !== cableId && c.entry_row_id === Number(control('entry_row_id').value) && c.category === control('category').value);
         if (!previous) {message('No previous cable for this pole and category.');return;}
-        control('conductor_code').value = previous.conductor_code || '';
+        control('conductor_code').value = (previous.conductor_code || '').replace(/^PVC(?=\d)/, 'PVC ');
         control('recorded_phase').value = previous.phase || '';
         dirty = true;message('Phase and cable type copied. Check these values before saving.');
         saveFeedback($('service-cable-save-status'),'Unsaved changes','dirty');
@@ -402,7 +402,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
             if (control('route_points')) control('route_points').value = routeText(cable.route_points);
             for (const [name,value] of Object.entries(cable)) {
                 const input = control(name === 'phase' ? 'recorded_phase' : name);
-                if (input) input.value = name === 'row_date' ? displayDate(value) : name === 'route_points' ? routeText(value) : value ?? '';
+                if (input) input.value = name === 'row_date' ? displayDate(value) : name === 'route_points' ? routeText(value) : name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value ?? '';
             }
             identity(); control('meter_waypoint_id').value = cable.meter_waypoint_id;coordinates();
             dirty = false;openEditor();message('Saved cable loaded for editing.');

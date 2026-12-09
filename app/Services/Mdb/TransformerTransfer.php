@@ -15,6 +15,28 @@ class TransformerTransfer
     {
         $prepared = $this->exporter->prepare($batch, $transformerId);
         $transformer = collect($batch->approvedRevision->snapshot['transformers'])->firstWhere('id', $transformerId);
+        if (isset($transformer['entry_rows'])) {
+            foreach ($transformer['entry_rows'] as &$row) {
+                foreach ($row['conductors'] ?? [] as $phase => $code) {
+                    $row['conductors'][$phase] = ApprovedWarehouse::selectableCode($code);
+                }
+            }
+            unset($row);
+        }
+        if (isset($transformer['sections'])) {
+            foreach ($transformer['sections'] as &$section) {
+                foreach ($section['conductors'] ?? [] as $phase => $code) {
+                    $section['conductors'][$phase] = ApprovedWarehouse::selectableCode($code);
+                }
+            }
+            unset($section);
+        }
+        if (isset($transformer['service_cables'])) {
+            foreach ($transformer['service_cables'] as &$cable) {
+                $cable['conductor_code'] = ApprovedWarehouse::selectableCode($cable['conductor_code'] ?? null);
+            }
+            unset($cable);
+        }
         $content = ['format' => 'hazeco-transformer-data', 'version' => 1,
             'source' => ['batch_id' => $batch->id, 'revision_number' => $prepared['revision_number'],
                 'revision_sha256' => $prepared['revision_sha256'], 'exported_at' => now()->utc()->toIso8601String()],
@@ -50,7 +72,7 @@ class TransformerTransfer
             'snapshot.transformers.0.entry_rows.*.manually_verified' => 'accepted',
             'snapshot.transformers.0.entry_rows.*.row_date' => 'nullable|date_format:Y-m-d',
             'snapshot.transformers.0.entry_rows.*.conductors' => 'nullable|array',
-            'snapshot.transformers.0.entry_rows.*.conductors.*' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::in(ApprovedWarehouse::conductors())],
+            'snapshot.transformers.0.entry_rows.*.conductors.*' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::in([...ApprovedWarehouse::conductors(), 'A', 'W', 'GN'])],
             'snapshot.transformers.0.entry_rows.*.consumers' => 'nullable|array',
             'snapshot.transformers.0.entry_rows.*.consumers.*' => 'nullable|integer|min:0|max:1000000',
             'snapshot.transformers.0.entry_rows.*.pole_height' => 'nullable|numeric|gt:0',

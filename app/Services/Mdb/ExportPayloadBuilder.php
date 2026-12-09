@@ -52,6 +52,9 @@ class ExportPayloadBuilder
             unset($transformer['service_cables'], $transformer['service_cables_enabled']);
             foreach ($transformer['sections'] as &$section) {
                 unset($section['service_cables']);
+                foreach ($section['conductors'] ?? [] as $phase => $code) {
+                    $section['conductors'][$phase] = EntryLookups::libraryCode($code);
+                }
             }
             unset($section);
             app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($transformer));

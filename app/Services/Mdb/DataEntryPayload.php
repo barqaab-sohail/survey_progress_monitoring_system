@@ -85,7 +85,7 @@ class DataEntryPayload
                 $conductors = $entry['conductors'] ?? [];
                 $phases = [];
                 foreach (['R' => 'A', 'Y' => 'B', 'B' => 'C', 'N' => 'N'] as $phase => $column) {
-                    $value = $conductors[$phase] ?? null;
+                    $value = ApprovedWarehouse::selectableCode($conductors[$phase] ?? null);
                     $row['Con_Size_'.$column] = match ($value) {
                         'A', 'ANT' => 'Ant', 'W', 'WASP' => 'Wasp', 'GN' => 'GNAT', default => $value
                     };
