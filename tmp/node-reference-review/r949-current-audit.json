@@ -1,0 +1,277 @@
+{
+  "current": {
+    "tables": 51,
+    "relationships": 42,
+    "populated": {
+      "InstFeeders": 1,
+      "InstMeterDmd": 96,
+      "InstMeterPoints": 2,
+      "InstMymLoads": 1025,
+      "InstMymMeter": 3,
+      "InstMymSwDevPos": 22,
+      "InstPrimaryTransformers": 1,
+      "InstSection": 514,
+      "Loads": 513,
+      "Node": 515,
+      "SAI_Control": 1
+    },
+    "section_classes": {
+      "pole": 40,
+      "service": 472,
+      "feeder": 1,
+      "secondary_link": 1
+    },
+    "load_coverage": {
+      "pole": 40,
+      "service": 472,
+      "feeder": 0,
+      "secondary_link": 1
+    },
+    "orphans": [],
+    "nonpositive_lengths": [],
+    "missing_conductors": [],
+    "missing_conductor_count": 0,
+    "poles_with_multiple_parents": 0,
+    "cable_codes": {
+      "PVC 7/0.052": 468,
+      "PVC 19/0.052": 4
+    },
+    "service_phase_codes": {
+      "YN": 148,
+      "RN": 176,
+      "BN": 144,
+      "RYBN": 4
+    },
+    "loads": {
+      "rows": 513,
+      "duplicate_ids": 0,
+      "orphan_ids": [],
+      "Customers": 473.0,
+      "Kva": 1429.0,
+      "Kw": 0,
+      "Kvar": 0
+    },
+    "transformer": {
+      "UniqueDeviceId": "T-1190117021",
+      "TransformerType": "200 KVA",
+      "ConnectedPhases": "RYB",
+      "SpecNomKv": 4.16,
+      "NomKvMode": "C",
+      "attachment": [
+        "CITY MANSEHRA",
+        "1190117021.1"
+      ]
+    },
+    "control": {
+      "Frequency": 50,
+      "LengthUnits": "Metric",
+      "Product": "Synergi Electric 6.29.0",
+      "ProjectionFile": "WGS 1984 UTM Zone 43N"
+    },
+    "feeder": [
+      {
+        "FeederId": "CITY MANSEHRA",
+        "SubstationId": "132kV Mansehra",
+        "NominalKvll": 11
+      }
+    ],
+    "meter_links": [
+      {
+        "link": [
+          "CITY MANSEHRA",
+          "1190117021.1"
+        ],
+        "role": "W",
+        "enabled": 0,
+        "first_reading": null
+      },
+      {
+        "link": [
+          "1190117021.1",
+          "1190117021.2"
+        ],
+        "role": "I",
+        "enabled": 1,
+        "first_reading": null
+      }
+    ],
+    "meter_related": {
+      "InstMymMeter": {
+        "per_section": {
+          "01280301190117021": 1,
+          "01280301190117021.1": 2
+        },
+        "without_meter": 0
+      },
+      "InstMeterDmd": {
+        "per_section": {
+          "01280301190117021": 48,
+          "01280301190117021.1": 48
+        },
+        "without_meter": 0
+      },
+      "InstMymSwDevPos": {
+        "per_section": {
+          "01280301190117021": 11,
+          "01280301190117021.1": 11
+        },
+        "without_meter": 0
+      }
+    },
+    "annual_loads": {
+      "0": {
+        "rows": 513,
+        "customers": 473.0,
+        "kva": 1429.0
+      },
+      "1": {
+        "rows": 512,
+        "customers": 473.0,
+        "kva": 1429.0
+      }
+    }
+  },
+  "approved": {
+    "tables": 62,
+    "relationships": 50,
+    "populated": {
+      "InstFeeders": 1,
+      "InstMeterDmd": 96,
+      "InstMeterPoints": 2,
+      "InstMymLoads": 57,
+      "InstMymMeter": 3,
+      "InstMymSwDevPos": 22,
+      "InstPrimaryTransformers": 1,
+      "InstSection": 37,
+      "Loads": 29,
+      "Node": 38,
+      "SAI_Control": 1
+    },
+    "section_classes": {
+      "feeder": 1,
+      "secondary_link": 1,
+      "pole": 35
+    },
+    "load_coverage": {
+      "feeder": 0,
+      "secondary_link": 1,
+      "pole": 28
+    },
+    "orphans": [],
+    "nonpositive_lengths": [],
+    "missing_conductors": [
+      [
+        "secondary_link",
+        "606041140518422.2",
+        "N"
+      ]
+    ],
+    "missing_conductor_count": 1,
+    "poles_with_multiple_parents": 0,
+    "cable_codes": {},
+    "service_phase_codes": {},
+    "loads": {
+      "rows": 29,
+      "duplicate_ids": 0,
+      "orphan_ids": [],
+      "Customers": 82.0,
+      "Kva": 248.0,
+      "Kw": 68.20664002,
+      "Kvar": 51.37808789
+    },
+    "transformer": {
+      "UniqueDeviceId": "T-1140518422",
+      "TransformerType": "50 KVA",
+      "ConnectedPhases": "RYB",
+      "SpecNomKv": 4.16,
+      "NomKvMode": "C",
+      "attachment": [
+        "Cholistan",
+        "1140518422.1"
+      ]
+    },
+    "control": {
+      "Frequency": 60,
+      "LengthUnits": "Metric",
+      "Product": "Synergi Electric 6.29.0",
+      "ProjectionFile": "WGS 1984 UTM Zone 43N"
+    },
+    "feeder": [
+      {
+        "FeederId": "Cholistan",
+        "SubstationId": "132 KV Maroot",
+        "NominalKvll": 11
+      }
+    ],
+    "meter_links": [
+      {
+        "link": [
+          "Cholistan",
+          "1140518422.1"
+        ],
+        "role": "W",
+        "enabled": 0,
+        "first_reading": 0
+      },
+      {
+        "link": [
+          "1140518422.1",
+          "1140518422.2"
+        ],
+        "role": "I",
+        "enabled": 1,
+        "first_reading": 93.84
+      }
+    ],
+    "meter_related": {
+      "InstMymMeter": {
+        "per_section": {
+          "606041140518422.1": 1,
+          "606041140518422.2": 2
+        },
+        "without_meter": 0
+      },
+      "InstMeterDmd": {
+        "per_section": {
+          "606041140518422.1": 48,
+          "606041140518422.2": 48
+        },
+        "without_meter": 0
+      },
+      "InstMymSwDevPos": {
+        "per_section": {
+          "606041140518422.1": 11,
+          "606041140518422.2": 11
+        },
+        "without_meter": 0
+      }
+    },
+    "annual_loads": {
+      "0": {
+        "rows": 29,
+        "customers": 82.0,
+        "kva": 248.0
+      },
+      "1": {
+        "rows": 28,
+        "customers": 81.0,
+        "kva": 245.0
+      }
+    }
+  },
+  "field_differences": [],
+  "approved_only_tables": [
+    "InstCustomers",
+    "InstDashboards",
+    "InstDevices",
+    "InstDistSubs",
+    "InstMicroSource",
+    "InstMymCustomers",
+    "InstMymGenerators",
+    "InstPins",
+    "InstStory",
+    "InstStoryItem",
+    "InstSwGroups"
+  ],
+  "only_current_tables": []
+}

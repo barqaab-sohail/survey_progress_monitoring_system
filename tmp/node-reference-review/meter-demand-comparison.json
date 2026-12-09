@@ -1,0 +1,302 @@
+{
+    "column_count": 100,
+    "schema_matches": true,
+    "cholistan": {
+        "profile_groups": {
+            "W": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            },
+            "I": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            }
+        },
+        "duplicates": 0,
+        "orphans": []
+    },
+    "customer_waypoints": {
+        "profile_groups": {
+            "W": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            },
+            "I": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            }
+        },
+        "duplicates": 0,
+        "orphans": [],
+        "differences": {
+            "W": {
+                "missing_keys": [],
+                "extra_keys": [],
+                "changed_rows": 0,
+                "changed_groups": []
+            },
+            "I": {
+                "missing_keys": [],
+                "extra_keys": [],
+                "changed_rows": 0,
+                "changed_groups": []
+            }
+        }
+    },
+    "poles": {
+        "profile_groups": {
+            "W": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            },
+            "I": {
+                "count": 48,
+                "months": [
+                    "April",
+                    "August",
+                    "December",
+                    "February",
+                    "January",
+                    "July",
+                    "June",
+                    "March",
+                    "May",
+                    "November",
+                    "October",
+                    "September"
+                ],
+                "days": [
+                    "Minday",
+                    "Peakday",
+                    "Weekday",
+                    "Weekend"
+                ],
+                "distinct_values": {
+                    "PctKwLoad": [
+                        100
+                    ],
+                    "PctKvarLoad": [
+                        100
+                    ],
+                    "PctPf": [
+                        95
+                    ],
+                    "PctKwDmd": [
+                        100
+                    ],
+                    "PctKvarDmd": [
+                        100
+                    ]
+                }
+            }
+        },
+        "duplicates": 0,
+        "orphans": [],
+        "differences": {
+            "W": {
+                "missing_keys": [],
+                "extra_keys": [],
+                "changed_rows": 0,
+                "changed_groups": []
+            },
+            "I": {
+                "missing_keys": [],
+                "extra_keys": [],
+                "changed_rows": 0,
+                "changed_groups": []
+            }
+        }
+    },
+    "mepco_reference_tables": {
+        "Alipur City 2T-11301214359.mdb": "table absent",
+        "Banday ShahT-11280115272.mdb": "table absent",
+        "City 2T-11291214281.mdb": "table absent",
+        "Faqeer ShahT-9270420041.mdb": "table absent",
+        "Kallar WaliT-6170315098.mdb": "table absent",
+        "Latti-IIT-11120315628.mdb": "table absent",
+        "Latti-IIT-11120315632.mdb": "table absent",
+        "LattiT-11040315206.mdb": "table absent",
+        "LattiT-11100315420.mdb": "table absent",
+        "PanjnadT-11070115261.mdb": "table absent"
+    }
+}

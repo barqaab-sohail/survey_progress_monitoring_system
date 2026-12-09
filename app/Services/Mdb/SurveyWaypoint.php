@@ -40,7 +40,7 @@ class SurveyWaypoint
             && ($elevation === null || (is_numeric($elevation) && is_finite((float) $elevation)));
     }
 
-    private function isFirstPairSection(array $section, array $pair): bool
+    public function isFirstPairSection(array $section, array $pair): bool
     {
         if (! $pair['start'] || ! $pair['end']) {
             return false;

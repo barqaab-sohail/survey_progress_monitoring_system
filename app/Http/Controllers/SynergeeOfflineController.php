@@ -20,7 +20,8 @@ class SynergeeOfflineController extends Controller
         if ($batch->staged_workflow) {
             $access->authorize($request->user(), $batch, 'generate');
         }
-        $data = $request->validate(['transformer_id' => 'nullable|integer|min:1', 'revision_sha256' => 'required|regex:/^[a-f0-9]{64}$/D']);
+        $data = $request->validate(['transformer_id' => 'nullable|integer|min:1', 'revision_sha256' => 'required|regex:/^[a-f0-9]{64}$/D',
+            'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
         $package = DB::transaction(function () use ($request, $batch, $access, $transfer, $data) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
             $access->authorize($request->user(), $locked, 'export');
@@ -28,7 +29,7 @@ class SynergeeOfflineController extends Controller
                 $access->authorize($request->user(), $locked, 'generate');
             }
             abort_unless($locked->approvedRevision && hash_equals($locked->approvedRevision->sha256, $data['revision_sha256']), 409, 'Survey approval changed. Reload and export its current verified revision.');
-            $package = $transfer->export($locked, isset($data['transformer_id']) ? (int) $data['transformer_id'] : null);
+            $package = $transfer->export($locked, isset($data['transformer_id']) ? (int) $data['transformer_id'] : null, $data['survey_node_mode'] ?? null);
             app(AuditService::class)->record($request->user(), 'mdb.synergee_json_exported', $locked, [], [
                 'revision_sha256' => $package['source']['revision_sha256'], 'scope' => $package['scope'], 'package_sha256' => $package['sha256']]);
 

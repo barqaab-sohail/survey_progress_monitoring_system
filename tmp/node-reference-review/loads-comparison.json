@@ -1,0 +1,1306 @@
+{
+    "approved": {
+        "rows": 29,
+        "duplicates": 0,
+        "orphans": [],
+        "sections_without_load": 8,
+        "groups": {
+            "other_link": {
+                "rows": 1,
+                "positive_customers": 1,
+                "positive_kva": 1,
+                "customers": 1,
+                "kva": 3,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "pole": {
+                "rows": 28,
+                "positive_customers": 28,
+                "positive_kva": 28,
+                "customers": 81,
+                "kva": 245,
+                "kw": 68.20664001538356,
+                "kvar": 51.378087894917144,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            }
+        },
+        "sample": {
+            "other_link": {
+                "SectionId": "606041140518422.2",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0.3333333333333333,
+                "Phase2Customers": 0.3333333333333333,
+                "Phase3Customers": 0.3333333333333333,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 1,
+                "Phase2Kva": 1,
+                "Phase3Kva": 1,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "pole": {
+                "SectionId": "606042170226793",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0.6666666666666666,
+                "Phase2Customers": 0.6666666666666666,
+                "Phase3Customers": 0.6666666666666666,
+                "Phase1Kw": 0.6306427648102256,
+                "Phase2Kw": 0.6306427648102256,
+                "Phase3Kw": 0.6306427648102256,
+                "Phase1Kvar": 0.4749929579113192,
+                "Phase2Kvar": 0.4749929579113192,
+                "Phase3Kvar": 0.4749929579113192,
+                "Phase1Kva": 2,
+                "Phase2Kva": 2,
+                "Phase3Kva": 2,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            }
+        }
+    },
+    "attached": {
+        "rows": 513,
+        "duplicates": 0,
+        "orphans": [],
+        "sections_without_load": 1,
+        "groups": {
+            "pole": {
+                "rows": 40,
+                "positive_customers": 1,
+                "positive_kva": 1,
+                "customers": 1,
+                "kva": 4.999999999999999,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "other_link": {
+                "rows": 1,
+                "positive_customers": 0,
+                "positive_kva": 0,
+                "customers": 0,
+                "kva": 0,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "service": {
+                "rows": 472,
+                "positive_customers": 472,
+                "positive_kva": 472,
+                "customers": 472,
+                "kva": 1424,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            }
+        },
+        "sample": {
+            "pole": {
+                "SectionId": "01280303081126290",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0.3333333333333333,
+                "Phase2Customers": 0.3333333333333333,
+                "Phase3Customers": 0.3333333333333333,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 1.6666666666666663,
+                "Phase2Kva": 1.6666666666666663,
+                "Phase3Kva": 1.6666666666666663,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "other_link": {
+                "SectionId": "01280301190117021.1",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0,
+                "Phase2Customers": 0,
+                "Phase3Customers": 0,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 0,
+                "Phase2Kva": 0,
+                "Phase3Kva": 0,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "service": {
+                "SectionId": "01280303081126225.1",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 1,
+                "Phase2Customers": 0,
+                "Phase3Customers": 0,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 3,
+                "Phase2Kva": 0,
+                "Phase3Kva": 0,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            }
+        }
+    },
+    "customer_waypoints": {
+        "rows": 513,
+        "duplicates": 0,
+        "orphans": [],
+        "sections_without_load": 1,
+        "groups": {
+            "pole": {
+                "rows": 40,
+                "positive_customers": 1,
+                "positive_kva": 1,
+                "customers": 1,
+                "kva": 5,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "other_link": {
+                "rows": 1,
+                "positive_customers": 0,
+                "positive_kva": 0,
+                "customers": 0,
+                "kva": 0,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "service": {
+                "rows": 472,
+                "positive_customers": 472,
+                "positive_kva": 472,
+                "customers": 472,
+                "kva": 1424,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            }
+        },
+        "sample": {
+            "pole": {
+                "SectionId": "01280303081126290",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0.3333333333333333,
+                "Phase2Customers": 0.3333333333333333,
+                "Phase3Customers": 0.3333333333333333,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 1.6666666666666665,
+                "Phase2Kva": 1.6666666666666665,
+                "Phase3Kva": 1.6666666666666665,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "other_link": {
+                "SectionId": "01280301190117021.1",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0,
+                "Phase2Customers": 0,
+                "Phase3Customers": 0,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 0,
+                "Phase2Kva": 0,
+                "Phase3Kva": 0,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "service": {
+                "SectionId": "01280303081126225.1",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 1,
+                "Phase2Customers": 0,
+                "Phase3Customers": 0,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 3,
+                "Phase2Kva": 0,
+                "Phase3Kva": 0,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            }
+        },
+        "issues": []
+    },
+    "poles": {
+        "rows": 41,
+        "duplicates": 0,
+        "orphans": [],
+        "sections_without_load": 1,
+        "groups": {
+            "pole": {
+                "rows": 40,
+                "positive_customers": 38,
+                "positive_kva": 38,
+                "customers": 472.99999999,
+                "kva": 1429,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            },
+            "other_link": {
+                "rows": 1,
+                "positive_customers": 0,
+                "positive_kva": 0,
+                "customers": 0,
+                "kva": 0,
+                "kw": 0,
+                "kvar": 0,
+                "kwh": 0,
+                "null_by_quantity": {
+                    "Customers": 0,
+                    "Kva": 0,
+                    "Kw": 0,
+                    "Kvar": 0,
+                    "Kwh": 0
+                },
+                "rows_missing_customer_kva": 0,
+                "field_values": {
+                    "IsSpotLoad": [
+                        0
+                    ],
+                    "LocationToModelSpotLoads": [
+                        "\"C\""
+                    ],
+                    "CapacityFactor": [
+                        1
+                    ],
+                    "Description": [
+                        "\"\""
+                    ]
+                }
+            }
+        },
+        "sample": {
+            "pole": {
+                "SectionId": "01280303081126225",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 1,
+                "Phase2Customers": 4,
+                "Phase3Customers": 2,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 3,
+                "Phase2Kva": 12,
+                "Phase3Kva": 6,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            },
+            "other_link": {
+                "SectionId": "01280301190117021.1",
+                "IsSpotLoad": 0,
+                "Phase1Customers": 0,
+                "Phase2Customers": 0,
+                "Phase3Customers": 0,
+                "Phase1Kw": 0,
+                "Phase2Kw": 0,
+                "Phase3Kw": 0,
+                "Phase1Kvar": 0,
+                "Phase2Kvar": 0,
+                "Phase3Kvar": 0,
+                "Phase1Kva": 0,
+                "Phase2Kva": 0,
+                "Phase3Kva": 0,
+                "Phase1Kwh": 0,
+                "Phase2Kwh": 0,
+                "Phase3Kwh": 0,
+                "LocationToModelSpotLoads": "C",
+                "CapacityFactor": 1,
+                "Description": ""
+            }
+        },
+        "issues": []
+    },
+    "mepco": {
+        "Alipur City 2T-11301214359.json": {
+            "rows": 17,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 16,
+                    "positive_customers": 15,
+                    "positive_kva": 15,
+                    "customers": 282,
+                    "kva": 853.05,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 13,
+                        "Kva": 13,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 48
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "Banday ShahT-11280115272.json": {
+            "rows": 22,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 21,
+                    "positive_customers": 19,
+                    "positive_kva": 19,
+                    "customers": 135,
+                    "kva": 405,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 29,
+                        "Kva": 29,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 63
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "City 2T-11291214281.json": {
+            "rows": 17,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 16,
+                    "positive_customers": 15,
+                    "positive_kva": 15,
+                    "customers": 240,
+                    "kva": 720,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 22,
+                        "Kva": 22,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 48
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "Faqeer ShahT-9270420041.json": {
+            "rows": 16,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 15,
+                    "positive_customers": 12,
+                    "positive_kva": 12,
+                    "customers": 61,
+                    "kva": 183,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 7,
+                        "Kva": 7,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 45
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "Kallar WaliT-6170315098.json": {
+            "rows": 16,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 15,
+                    "positive_customers": 8,
+                    "positive_kva": 8,
+                    "customers": 68,
+                    "kva": 204,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 5,
+                        "Kva": 5,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 45
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "Latti-IIT-11120315628.json": {
+            "rows": 18,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 17,
+                    "positive_customers": 15,
+                    "positive_kva": 15,
+                    "customers": 208,
+                    "kva": 624,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 21,
+                        "Kva": 21,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 51
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "Latti-IIT-11120315632.json": {
+            "rows": 28,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 27,
+                    "positive_customers": 26,
+                    "positive_kva": 26,
+                    "customers": 147,
+                    "kva": 441,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 41,
+                        "Kva": 41,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 81
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "LattiT-11040315206.json": {
+            "rows": 10,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 9,
+                    "positive_customers": 8,
+                    "positive_kva": 8,
+                    "customers": 144,
+                    "kva": 432,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 6,
+                        "Kva": 6,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 27
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "LattiT-11100315420.json": {
+            "rows": 10,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 9,
+                    "positive_customers": 9,
+                    "positive_kva": 9,
+                    "customers": 118,
+                    "kva": 356,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 8,
+                        "Kva": 8,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 27
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        },
+        "PanjnadT-11070115261.json": {
+            "rows": 16,
+            "duplicates": 0,
+            "orphans": [],
+            "sections_without_load": 1,
+            "groups": {
+                "other_link": {
+                    "rows": 1,
+                    "positive_customers": 0,
+                    "positive_kva": 0,
+                    "customers": 0,
+                    "kva": 0,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 0,
+                        "Kva": 0,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 3
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                },
+                "pole": {
+                    "rows": 15,
+                    "positive_customers": 14,
+                    "positive_kva": 14,
+                    "customers": 73,
+                    "kva": 219,
+                    "kw": 0,
+                    "kvar": 0,
+                    "kwh": 0,
+                    "null_by_quantity": {
+                        "Customers": 14,
+                        "Kva": 14,
+                        "Kw": 0,
+                        "Kvar": 0,
+                        "Kwh": 45
+                    },
+                    "rows_missing_customer_kva": 0,
+                    "field_values": {
+                        "IsSpotLoad": [
+                            0
+                        ],
+                        "LocationToModelSpotLoads": [
+                            "\"C\""
+                        ],
+                        "CapacityFactor": [
+                            1
+                        ],
+                        "Description": [
+                            "null"
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

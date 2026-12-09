@@ -1,0 +1,201 @@
+{
+    "source": {
+        "batch_id": 65,
+        "project_id": 1,
+        "feeder_id": 72,
+        "feeder_code": "12803",
+        "feeder_name": "CITY MANSEHRA",
+        "revision_id": 89,
+        "revision_number": 949,
+        "revision_sha256": "506fef58eedbbad028506cc10c393aa55fb8ac70c6659ec47a91e4a36430adb6",
+        "exported_at": "2026-12-09T07:38:25+00:00"
+    },
+    "mode": "customer_waypoints",
+    "approved_capacity": 200,
+    "method": "category_rates",
+    "configured_rates": {
+        "rs": {
+            "kva": 3
+        },
+        "rl": {
+            "kva": 5
+        },
+        "sc": {
+            "kva": 3
+        },
+        "lc": {
+            "kva": 5
+        },
+        "si": {
+            "kva": 5
+        },
+        "li": {
+            "kva": 5
+        },
+        "pb": {
+            "kva": 5
+        },
+        "ag": {
+            "kva": 5
+        },
+        "st": {
+            "kva": 3
+        }
+    },
+    "matched_service_kva": 472,
+    "rates_in_generated_cables": {
+        "rs:3:1": 394,
+        "sc:3:1": 74,
+        "rl:5:1": 4
+    },
+    "phase_matches": 440,
+    "unrecorded_phase": 32,
+    "cable_findings": [],
+    "source_original_poles": 40,
+    "source_cables": 472,
+    "measured_cable_lengths": 0,
+    "mapped_cable_routes": 0,
+    "section_phase_values": {
+        "RYBN": 40,
+        "YN": 148,
+        "RN": 176,
+        "BN": 144,
+        "RYB": 1,
+        "RY N": 5
+    },
+    "warnings": [
+        "Project electrical settings and coordinate projection require engineering approval.",
+        "Approved conductor_library_revision is required.",
+        "Approved transformer_library_revision is required.",
+        "A reviewed SynerGEE schema mapping is required.",
+        "Review source supply nodes, feeder\/transformer connection and transformer equipment fields.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Section length is unusual and requires engineering review.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Section length is unusual and requires engineering review.",
+        "Conductor PVC 7\/0.052 is absent from the approved equipment library.",
+        "Conductor PVC 7\/0.052 is absent from the approved equipment library.",
+        "Conductor PVC 7\/0.052 is absent from the approved equipment library.",
+        "Conductor PVC 7\/0.052 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Section length is unusual and requires engineering review.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Conductor WASP is absent from the approved equipment library.",
+        "Section length is unusual and requires engineering review.",
+        "Section length is unusual and requires engineering review.",
+        "Section length is unusual and requires engineering review.",
+        "Section length is unusual and requires engineering review.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 19\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "Conductor PVC 37\/0.083 is absent from the approved equipment library.",
+        "T-1190117021: the first S uses the captured registered transformer coordinates; the first E and later pairs retain their own GPX coordinates.",
+        "Section #1698 uses a horizontal base span: elevation is missing or invalid at one or more route points."
+    ],
+    "readback_comparison": {
+        "Node": {
+            "actual": 515,
+            "expected": 515,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstSection": {
+            "actual": 514,
+            "expected": 514,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstFeeders": {
+            "actual": 1,
+            "expected": 1,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstPrimaryTransformers": {
+            "actual": 1,
+            "expected": 1,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "Loads": {
+            "actual": 513,
+            "expected": 513,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstMymLoads": {
+            "actual": 1025,
+            "expected": 1025,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstMeterPoints": {
+            "actual": 2,
+            "expected": 2,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstMymMeter": {
+            "actual": 3,
+            "expected": 3,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstMeterDmd": {
+            "actual": 96,
+            "expected": 96,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "InstMymSwDevPos": {
+            "actual": 22,
+            "expected": 22,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        },
+        "SAI_Control": {
+            "actual": 1,
+            "expected": 1,
+            "missing": 0,
+            "extra": 0,
+            "differing_fields": []
+        }
+    }
+}

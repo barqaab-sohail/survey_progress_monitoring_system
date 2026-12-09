@@ -1,0 +1,357 @@
+﻿{
+    "file":  "CholistanT-1140518422",
+    "fields":  [
+                   {
+                       "name":  "SectionId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "UniqueDeviceId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "ConnectedPhases",
+                       "type":  10,
+                       "size":  3
+                   },
+                   {
+                       "name":  "TransformerType",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "TapSetting",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "NearFromNode",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "HighSideNearFromNode",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "HighSideGroundingResistance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LowSideGroundingResistance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "HighSideGroundingReactance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LowSideGroundingReactance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "HighSideConnectionCode",
+                       "type":  10,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LowSideConnectionCode",
+                       "type":  10,
+                       "size":  8
+                   },
+                   {
+                       "name":  "SustFailuresPrYear",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "TempFailuresPrYear",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "SustFailRepairTime_Hr",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "SustFailRepairCost_MU",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCIsGangOperated",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "GangOperatingPhase",
+                       "type":  10,
+                       "size":  1
+                   },
+                   {
+                       "name":  "LTCInManualMode",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCTapPosPh1",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCTapPosPh2",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCTapPosPh3",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCFwdVoltSettingPh1",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdVoltSettingPh2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdVoltSettingPh3",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdBWSettingPh1",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdBWSettingPh2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdBWSettingPh3",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdRDialPhase1",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdXDialPhase1",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdRDialPhase2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdXDialPhase2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdRDialPhase3",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCFwdXDialPhase3",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LTCTapLimActive",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCTapLimHigh",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "LTCTapLimLow",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "TertIncidentSectId1",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "TertIncidentSectId2",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "TertIncidentSectId3",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "TertConnectCode",
+                       "type":  10,
+                       "size":  8
+                   },
+                   {
+                       "name":  "EnergizeYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "RetireYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "FirstHouseActive",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "FirstHouseHighVoltage",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "FirstHouseLowVoltage",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "LocationLink",
+                       "type":  10,
+                       "size":  200
+                   },
+                   {
+                       "name":  "NetProtEnabled",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "NetProtIsAuto",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "NetProtIsOpen",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Note_",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "AMSLink",
+                       "type":  10,
+                       "size":  125
+                   },
+                   {
+                       "name":  "UseInstanceImpedance",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "PercentImpedance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "PercentResistance",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "NomKvMode",
+                       "type":  10,
+                       "size":  2
+                   },
+                   {
+                       "name":  "SpecNomKv",
+                       "type":  7,
+                       "size":  8
+                   }
+               ],
+    "rows":  [
+                 {
+                     "SectionId":  "606041140518422.1",
+                     "UniqueDeviceId":  "T-1140518422",
+                     "ConnectedPhases":  "RYB",
+                     "TransformerType":  "50 KVA",
+                     "TapSetting":  1,
+                     "NearFromNode":  0,
+                     "HighSideNearFromNode":  1,
+                     "HighSideGroundingResistance":  0,
+                     "LowSideGroundingResistance":  0,
+                     "HighSideGroundingReactance":  0,
+                     "LowSideGroundingReactance":  0,
+                     "HighSideConnectionCode":  "YG",
+                     "LowSideConnectionCode":  "YG",
+                     "SustFailuresPrYear":  0,
+                     "TempFailuresPrYear":  0,
+                     "SustFailRepairTime_Hr":  6,
+                     "SustFailRepairCost_MU":  5000,
+                     "LTCIsGangOperated":  1,
+                     "GangOperatingPhase":  "R",
+                     "LTCInManualMode":  0,
+                     "LTCTapPosPh1":  0,
+                     "LTCTapPosPh2":  0,
+                     "LTCTapPosPh3":  0,
+                     "LTCFwdVoltSettingPh1":  122,
+                     "LTCFwdVoltSettingPh2":  122,
+                     "LTCFwdVoltSettingPh3":  122,
+                     "LTCFwdBWSettingPh1":  0.75,
+                     "LTCFwdBWSettingPh2":  0.75,
+                     "LTCFwdBWSettingPh3":  0.75,
+                     "LTCFwdRDialPhase1":  0,
+                     "LTCFwdXDialPhase1":  0,
+                     "LTCFwdRDialPhase2":  0,
+                     "LTCFwdXDialPhase2":  0,
+                     "LTCFwdRDialPhase3":  0,
+                     "LTCFwdXDialPhase3":  0,
+                     "LTCTapLimActive":  0,
+                     "LTCTapLimHigh":  6,
+                     "LTCTapLimLow":  -4,
+                     "TertIncidentSectId1":  "*",
+                     "TertIncidentSectId2":  "*",
+                     "TertIncidentSectId3":  "*",
+                     "TertConnectCode":  "YG",
+                     "EnergizeYear":  0,
+                     "RetireYear":  100,
+                     "FirstHouseActive":  0,
+                     "FirstHouseHighVoltage":  124,
+                     "FirstHouseLowVoltage":  124,
+                     "LocationLink":  "*",
+                     "NetProtEnabled":  0,
+                     "NetProtIsAuto":  0,
+                     "NetProtIsOpen":  0,
+                     "Note_":  " ",
+                     "AMSLink":  " ",
+                     "UseInstanceImpedance":  0,
+                     "PercentImpedance":  0,
+                     "PercentResistance":  0,
+                     "NomKvMode":  "C",
+                     "SpecNomKv":  4.16
+                 }
+             ]
+}

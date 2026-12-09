@@ -50,12 +50,12 @@ class MdbNodeTableGenerationTest extends TestCase
         return $snapshot;
     }
 
-    private function build(array $snapshot): array
+    private function build(array $snapshot, ?string $mode = null): array
     {
         $template = new Template($snapshot['template'] + ['active' => true]);
         $revision = new Revision(['batch_id' => 1, 'number' => 1, 'sha256' => str_repeat('a', 64), 'snapshot' => $snapshot]);
 
-        return app(ExportPayloadBuilder::class)->build($revision, $template, 1, str_repeat('b', 64));
+        return app(ExportPayloadBuilder::class)->build($revision, $template, 1, str_repeat('b', 64), $mode);
     }
 
     public function test_frozen_export_rejects_customer_phase_conflict_even_in_simple_mode(): void
@@ -249,7 +249,8 @@ class MdbNodeTableGenerationTest extends TestCase
             foreach (['Single Pole', 'Double Pole', 'Pad'] as $index => $mounting) {
                 $snapshot = self::snapshot();
                 $snapshot['transformers'][0]['header']['mounting'] = $mounting;
-                $payload = $this->build($snapshot);
+                $poleOnly = $mounting === 'Double Pole';
+                $payload = $this->build($snapshot, $poleOnly ? \App\Services\Mdb\SurveyNodeMode::POLES : null);
                 $input = $directory.'/'.$index.'.json';
                 $output = $directory.'/'.$index.'.mdb';
                 file_put_contents($input, json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
@@ -263,7 +264,7 @@ class MdbNodeTableGenerationTest extends TestCase
                 $this->assertTrue($readback['schema_verified']);
                 $this->assertTrue($readback['references_verified']);
                 $this->assertTrue($readback['mapped_values_verified']);
-                $this->assertSame(22, $readback['counts']['Node']);
+                $this->assertSame($poleOnly ? 5 : 22, $readback['counts']['Node']);
                 $this->assertSame($hash, hash_file('sha256', $templatePath));
             }
         } finally {

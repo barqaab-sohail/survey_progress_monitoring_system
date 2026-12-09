@@ -839,12 +839,16 @@ class MdbWorkflowController extends Controller
     public function export(Request $request, SurveyBatch $batch)
     {
         $this->access->authorize($request->user(), $batch, 'export');
-        $request->validate(['revision' => 'required|integer', 'transformer_id' => 'nullable|integer', 'template_id' => 'nullable|integer']);
+        $request->validate(['revision' => 'required|integer', 'transformer_id' => 'nullable|integer', 'template_id' => 'nullable|integer',
+            'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
         $this->assertRevision($batch, (int) $request->input('revision'));
         if ($request->filled('template_id') && (int) $request->input('template_id') !== ($batch->approvedRevision?->snapshot['template']['id'] ?? null)) {
             throw ValidationException::withMessages(['template_id' => 'Use the template frozen in the approved revision; changing templates requires a new approval.']);
         }
-        $export = app(ExportService::class)->request($batch, $request->user(), $request->filled('transformer_id') ? (int) $request->input('transformer_id') : null);
+        $transformerId = $request->filled('transformer_id') ? (int) $request->input('transformer_id') : null;
+        $surveyNodeMode = $request->input('survey_node_mode') ?? \App\Services\Mdb\SurveyNodeMode::defaultFor(
+            $batch->approvedRevision?->snapshot['transformers'] ?? [], $transformerId);
+        $export = app(ExportService::class)->request($batch, $request->user(), $transformerId, $surveyNodeMode);
 
         return back()->with('success', $export->status === 'worker_not_configured' ? 'MDB export worker not configured. The intermediate payload is recorded; no MDB was generated.' : 'Export request recorded: '.$export->status.'.');
     }

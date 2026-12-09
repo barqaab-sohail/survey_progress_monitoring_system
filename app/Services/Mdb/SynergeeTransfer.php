@@ -19,7 +19,7 @@ class SynergeeTransfer
 
     public function __construct(private SnapshotService $snapshots, private ExportPayloadBuilder $builder) {}
 
-    public function export(SurveyBatch $batch, ?int $transformerId): array
+    public function export(SurveyBatch $batch, ?int $transformerId, ?string $surveyNodeMode = null): array
     {
         // The package carries the saved survey and waypoints, plus source metadata for provenance.
         $revision = app(ExportService::class)->assertApprovedSnapshot($batch);
@@ -27,6 +27,7 @@ class SynergeeTransfer
         // Independently enforce integrity even if another export path has relaxed checks.
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The frozen revision checksum differs. Reverify the survey before export.');
         $selected = $this->selected($revision->snapshot, $transformerId);
+        $surveyNodeMode ??= SurveyNodeMode::defaultFor($selected);
         foreach ($selected as $transformer) {
             $this->require(! empty($transformer['header']['manually_verified']), 'Verify the transformer header before exporting '.$transformer['code'].'.');
             foreach ($transformer['entry_rows'] ?? [] as $row) {
@@ -51,7 +52,8 @@ class SynergeeTransfer
                 'feeder_code' => $batch->feeder?->feeder_code, 'feeder_name' => $batch->feeder?->feeder_name,
                 'revision_id' => $revision->id, 'revision_number' => $revision->number, 'revision_sha256' => $revision->sha256,
                 'exported_at' => now()->utc()->toIso8601String()],
-            'scope' => ['transformer_id' => $transformerId, 'transformer_codes' => array_column($selected, 'code')],
+            'scope' => ['transformer_id' => $transformerId, 'transformer_codes' => array_column($selected, 'code'),
+                'survey_node_mode' => $surveyNodeMode],
             'snapshot' => $revision->snapshot,
             'header_team_group_fallbacks' => array_values(array_filter(array_map($this->secondPairTeamGroup(...), $selected))),
             'template_base64' => base64_encode($bytes),
@@ -77,6 +79,7 @@ class SynergeeTransfer
             'source.revision_sha256' => 'required|regex:/^[a-f0-9]{64}$/D', 'source.exported_at' => 'required|date',
             'scope' => 'required|array', 'scope.transformer_id' => 'present|nullable|integer|min:1',
             'scope.transformer_codes' => 'required|array|list|min:1', 'scope.transformer_codes.*' => 'required|string',
+            'scope.survey_node_mode' => SurveyNodeMode::RULE,
             'snapshot' => 'required|array', 'snapshot.batch' => 'required|array', 'snapshot.batch.id' => 'required|integer|min:1',
             'snapshot.configuration' => 'present|nullable|array', 'snapshot.configuration.settings' => 'sometimes|array',
             'snapshot.template' => 'required|array', 'snapshot.template.metadata' => 'required|array',
@@ -199,7 +202,8 @@ class SynergeeTransfer
                     'snapshot' => $snapshot, 'sha256' => $package['source']['revision_sha256']]);
                 $revision->id = $package['source']['revision_id'];
                 $template = new Template($snapshot['template'] + ['active' => true]);
-                $payload = $this->builder->build($revision, $template, $package['scope']['transformer_id'], $package['sha256']);
+                $payload = $this->builder->build($revision, $template, $package['scope']['transformer_id'], $package['sha256'],
+                    $package['scope']['survey_node_mode'] ?? SurveyNodeMode::POLES);
                 $this->require(count($payload['tables']['InstPrimaryTransformers']) === count($snapshot['transformers']), 'The mapper omitted a selected transformer.');
                 $expectedSections = array_sum(array_map(fn ($t) => count($t['sections']), $snapshot['transformers']));
                 $this->require(count($payload['provenance']) === $expectedSections, 'The mapper omitted a verified survey section.');

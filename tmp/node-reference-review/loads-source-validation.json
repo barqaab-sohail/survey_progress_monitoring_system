@@ -1,0 +1,221 @@
+{
+    "references": [
+        {
+            "model": "Alipur City 2T-11301214359",
+            "source": "C0608",
+            "poles": 16,
+            "missing": 0,
+            "count_matched": 16,
+            "kva_matched": 14,
+            "populated_poles": 15,
+            "equal_customers": 15,
+            "equal_kva": 15,
+            "source_total": 282,
+            "approved_total": 282,
+            "approved_kva": 853.05
+        },
+        {
+            "model": "Latti-IIT-11120315632",
+            "source": "C0608",
+            "poles": 27,
+            "missing": 0,
+            "count_matched": 27,
+            "kva_matched": 27,
+            "populated_poles": 26,
+            "equal_customers": 26,
+            "equal_kva": 26,
+            "source_total": 147,
+            "approved_total": 147,
+            "approved_kva": 441
+        },
+        {
+            "model": "PanjnadT-11070115261",
+            "source": "C0808",
+            "poles": 15,
+            "missing": 0,
+            "count_matched": 15,
+            "kva_matched": 15,
+            "populated_poles": 14,
+            "equal_customers": 14,
+            "equal_kva": 14,
+            "source_total": 73,
+            "approved_total": 73,
+            "approved_kva": 219
+        },
+        {
+            "model": "Latti-IIT-11120315628",
+            "source": "D0608",
+            "poles": 17,
+            "missing": 0,
+            "count_matched": 17,
+            "kva_matched": 17,
+            "populated_poles": 15,
+            "equal_customers": 15,
+            "equal_kva": 15,
+            "source_total": 208,
+            "approved_total": 208,
+            "approved_kva": 624
+        },
+        {
+            "model": "LattiT-11040315206",
+            "source": "D0608",
+            "poles": 9,
+            "missing": 0,
+            "count_matched": 9,
+            "kva_matched": 9,
+            "populated_poles": 8,
+            "equal_customers": 8,
+            "equal_kva": 8,
+            "source_total": 144,
+            "approved_total": 144,
+            "approved_kva": 432
+        },
+        {
+            "model": "Faqeer ShahT-9270420041",
+            "source": "D0608",
+            "poles": 15,
+            "missing": 0,
+            "count_matched": 15,
+            "kva_matched": 15,
+            "populated_poles": 12,
+            "equal_customers": 12,
+            "equal_kva": 12,
+            "source_total": 61,
+            "approved_total": 61,
+            "approved_kva": 183
+        },
+        {
+            "model": "Kallar WaliT-6170315098",
+            "source": "D0608",
+            "poles": 15,
+            "missing": 0,
+            "count_matched": 15,
+            "kva_matched": 15,
+            "populated_poles": 8,
+            "equal_customers": 8,
+            "equal_kva": 8,
+            "source_total": 68,
+            "approved_total": 68,
+            "approved_kva": 204
+        },
+        {
+            "model": "LattiT-11100315420",
+            "source": "E0608",
+            "poles": 9,
+            "missing": 0,
+            "count_matched": 9,
+            "kva_matched": 9,
+            "populated_poles": 9,
+            "equal_customers": 9,
+            "equal_kva": 9,
+            "source_total": 118,
+            "approved_total": 118,
+            "approved_kva": 356
+        },
+        {
+            "model": "Banday ShahT-11280115272",
+            "source": "E0608",
+            "poles": 21,
+            "missing": 0,
+            "count_matched": 21,
+            "kva_matched": 21,
+            "populated_poles": 19,
+            "equal_customers": 19,
+            "equal_kva": 19,
+            "source_total": 135,
+            "approved_total": 135,
+            "approved_kva": 405
+        },
+        {
+            "model": "City 2T-11291214281",
+            "source": "E0608",
+            "poles": 16,
+            "missing": 0,
+            "count_matched": 16,
+            "kva_matched": 16,
+            "populated_poles": 15,
+            "equal_customers": 15,
+            "equal_kva": 15,
+            "source_total": 240,
+            "approved_total": 240,
+            "approved_kva": 720
+        }
+    ],
+    "rate_exceptions": [
+        {
+            "code": "T-11301214359",
+            "pole": "3060825417",
+            "categories": {
+                "RS_Con1": 10,
+                "SC_Con": 4,
+                "PV_Con": 1
+            },
+            "pv_size": 8,
+            "source_customers": 15,
+            "approved_customers": 15,
+            "current_rates_kva": 47,
+            "approved_kva": 47.099999999999994
+        },
+        {
+            "code": "T-11301214359",
+            "pole": "3060825421",
+            "categories": {
+                "RS_Con1": 54,
+                "PV_Con": 1
+            },
+            "pv_size": 10,
+            "source_customers": 55,
+            "approved_customers": 55,
+            "current_rates_kva": 167,
+            "approved_kva": 167.95
+        }
+    ],
+    "city_mansehra": {
+        "customer_waypoints": {
+            "issues": [],
+            "rows": 513,
+            "customer_rows": 472,
+            "customers": 473,
+            "kva": 1429,
+            "nonzero_pole_loads": 1,
+            "equal_customer_allocations": 1,
+            "equal_kva_allocations": 1,
+            "attached_phase_total_differences": 0,
+            "phase_example": null
+        },
+        "poles": {
+            "issues": [],
+            "rows": 41,
+            "customer_rows": 0,
+            "customers": 473,
+            "kva": 1429,
+            "nonzero_pole_loads": 38,
+            "equal_customer_allocations": 11,
+            "equal_kva_allocations": 11,
+            "attached_phase_total_differences": null,
+            "phase_example": {
+                "pole": "3081126225",
+                "customers": [
+                    1,
+                    4,
+                    2
+                ],
+                "equal_share_customers": [
+                    2.3333333333333335,
+                    2.3333333333333335,
+                    2.3333333333333335
+                ],
+                "kva": [
+                    3,
+                    12,
+                    6
+                ],
+                "equal_share_kva": [
+                    7,
+                    7,
+                    7
+                ]
+            }
+        }
+    }
+}

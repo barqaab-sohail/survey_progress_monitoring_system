@@ -15,6 +15,7 @@ class NodeTableGeneration
         $replacements = $extra = [];
         foreach ($contexts as $context) {
             ['transformer' => $transformer, 'waypoints' => $points, 'network' => $network, 'aliases' => $aliases] = $context;
+            $mode = $context['survey_node_mode'] ?? null;
             $rows = $transformer['entry_rows'] ?? [];
             // Historical networks without complete survey identities keep their established mapping.
             if (! collect($rows)->contains(fn ($row) => isset($row['composite_identifier']))) {
@@ -27,12 +28,13 @@ class NodeTableGeneration
             $this->check($pair['start'] && $pair['end'], $label.': a unique first S/E pair is required.');
             $firstSection = $this->section($transformer, $pair['end']);
             $firstEnd = $this->xy($points[(string) $firstSection['end_waypoint_id']]);
-            $startId = $this->identifier($pair['start'], $label);
+            $root = $mode !== null ? $this->xy($points[(string) $firstSection['start_waypoint_id']]) : $firstEnd;
+            $startId = $this->identifier($pair['start'], $label, $mode !== null);
             $feeder = trim((string) ($transformer['header']['feeder_name'] ?? ''));
             $this->check($feeder !== '' && mb_strlen($feeder) <= 32, $label.': the verified feeder name must fit NodeId Text(32).');
             $feederOld = $aliases[$network['feeder_node']] ?? null;
             $this->check(isset($original[$feederOld]), $label.': feeder node is unresolved.');
-            $this->replace($replacements, $feederOld, $this->row($feeder, $firstEnd, -0.02, $original[$feederOld]['Description'], $pad));
+            $this->replace($replacements, $feederOld, $this->row($feeder, $root, $mode === null ? -0.02 : 0.0, $original[$feederOld]['Description'], $pad));
 
             // Locate the transformer terminal from the existing supply topology, not sorted waypoint names.
             $link = collect($network['source_sections'])->firstWhere('key', $network['transformer_section']);
@@ -44,13 +46,16 @@ class NodeTableGeneration
                     break;
                 }
             }
+            $terminalXY = $mode === null ? $root : ['x' => $root['x'] + 2.0, 'y' => $root['y']];
+            $terminalId = $startId.($mode === null ? '.1' : '.2');
+            $terminalOffset = $mode === null ? -0.01 : 0.0;
             if ($terminal !== null) {
-                $this->replace($replacements, $terminal, $this->row($startId.'.1', $firstEnd, -0.01, $original[$terminal]['Description'], $pad));
+                $this->replace($replacements, $terminal, $this->row($terminalId, $terminalXY, $terminalOffset, $original[$terminal]['Description'], $pad));
             } else {
-                $extra[] = $this->row($startId.'.1', $firstEnd, -0.01, '', $pad);
+                $extra[] = $this->row($terminalId, $terminalXY, $terminalOffset, '', $pad);
             }
             foreach ($rows as $entry) {
-                $id = $this->identifier($entry, $label);
+                $id = $this->identifier($entry, $label, $mode !== null);
                 $section = $this->section($transformer, $entry);
                 $end = match ($entry['designation'] ?? '') {
                     'S' => 'start', 'E' => 'end', default => null,
@@ -63,15 +68,23 @@ class NodeTableGeneration
                 $this->check(! is_string($identity) || preg_match('/^\d{11}$/D', $identity) !== 1 || $identity === $entry['composite_identifier'],
                     $label.': row identity conflicts with its mapped waypoint.');
                 $firstStart = $entry['designation'] === 'S' && $entry['pair_number'] == $pair['number'];
-                $xy = $firstStart ? $firstEnd : $this->xy($points[$pointId]);
-                $this->replace($replacements, $old, $this->row($id, $xy, $firstStart ? -0.02 : 0.0, $original[$old]['Description'], $pad));
-                if ($end === 'end') {
-                    $connections = (new ConsumerPhaseConnections)->build($section, $rows, $transformer['pv_records'] ?? [], $label.', E '.$entry['waypoint_reference']);
+                $xy = $firstStart ? $root : $this->xy($points[$pointId]);
+                if ($firstStart && $mode !== null) {
+                    $id = $startId.'.1';
+                    $xy['x'] += 1.0;
+                }
+                $this->replace($replacements, $old, $this->row($id, $xy, $firstStart && $mode === null ? -0.02 : 0.0, $original[$old]['Description'], $pad));
+                if ($end === 'end' && $mode !== SurveyNodeMode::POLES) {
+                    $connections = SurveyNodeMode::connections($section, $transformer, $label.', E '.$entry['waypoint_reference'], $mode);
                     foreach ($connections as $connection) {
+                        if ($mode === SurveyNodeMode::CUSTOMERS && $connection['kind'] === 'pv') {
+                            continue;
+                        }
                         // Decimal suffixes are text: .1 and .10 are distinct identifiers.
-                        $cable = app(ServiceCableService::class)->forConnection($section, $connection);
+                        $cable = $connection['cable'] ?? app(ServiceCableService::class)->forConnection($section, $connection);
                         $meterXY = $cable ? $this->xy(app(ServiceCableService::class)->point($cable, $snapshot['waypoints'] ?? [])) : $xy;
-                        $extra[] = $this->row($id.'.'.$connection['suffix'], $meterXY, $cable ? 0.0 : 0.01, '', $pad);
+                        $description = $connection['cable']['composite_identifier'] ?? '';
+                        $extra[] = $this->row($id.'.'.$connection['suffix'], $meterXY, $cable ? 0.0 : 0.01, $description, $pad);
                     }
                 }
             }
@@ -110,7 +123,7 @@ class NodeTableGeneration
         return $tables;
     }
 
-    private function identifier(array $row, string $label): string
+    private function identifier(array $row, string $label, bool $includeGroup): string
     {
         $date = $row['row_date'] ?? null;
         $gps = $row['waypoint_reference'] ?? null;
@@ -121,7 +134,8 @@ class NodeTableGeneration
         $expected = (new SurveyWaypoint)->compose($row['group_number'] ?? null, $date, $gps);
         $this->check($expected !== null && $expected === ($row['composite_identifier'] ?? null), $label.': incomplete or conflicting survey identity for '.$gps.'.');
 
-        return $parsed->format('jmy').$gps;
+        // Approved pole IDs keep the group, date and waypoint digits without leading zero padding.
+        return $includeGroup ? ltrim($expected, '0') : $parsed->format('jmy').$gps;
     }
 
     private function section(array $transformer, array $row): array

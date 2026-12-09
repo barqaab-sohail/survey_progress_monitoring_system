@@ -7,7 +7,7 @@ use Illuminate\Validation\ValidationException;
 /** One source-derived plan shared by Node and InstSection generation. */
 class ConsumerPhaseConnections
 {
-    public function build(array $section, array $entries, array $pvRecords, string $label): array
+    public function build(array $section, array $entries, array $pvRecords, string $label, bool $honorRecordedPhases = false): array
     {
         $rows = array_values(array_filter($entries, fn ($row) => isset($row['section_id'])
             ? $row['section_id'] == $section['id']
@@ -66,27 +66,30 @@ class ConsumerPhaseConnections
                 // When all three phase-neutral combinations are available, distribute
                 // single-phase customer sections across them in a stable repeating order.
                 // Partial phase availability continues to honor the recorded allocation.
-                if ($recorded !== null && $available !== ['R', 'Y', 'B']) {
+                if ($recorded !== null && ($honorRecordedPhases || $available !== ['R', 'Y', 'B'])) {
                     $this->check(array_sum($recorded) === $consumer['count'], $label.': recorded phase counts differ from the '.$category.' total.');
                     foreach ($recorded as $phase => $count) {
                         $this->check($count === 0 || in_array($phase, $available, true), $label.': recorded '.$phase.' customers have no corresponding PDF conductor.');
                         array_push($allocated, ...array_fill(0, $count, $phase));
                     }
                 } else {
+                    $cablePhases = $honorRecordedPhases && $recorded === null
+                        ? array_column(array_filter($section['service_cables'] ?? [], fn ($cable) => $cable['category'] === $category && ! empty($cable['phase'])), 'phase', 'consumer_number')
+                        : [];
                     for ($i = 0; $i < $consumer['count']; $i++) {
-                        $allocated[] = $available[$cursor++ % count($available)];
+                        $allocated[] = $cablePhases[$i + 1] ?? $available[$cursor++ % count($available)];
                     }
                 }
                 $allocated = app(ServiceCableService::class)->allocatePhases($allocated, $recorded, $category, $section);
                 foreach ($allocated as $index => $phase) {
                     $plan[] = ['suffix' => ++$physical, 'phase' => $phase, 'kind' => 'consumer', 'category' => $category]
-                        + (! empty($section['service_cables']) ? ['consumer_number' => $index + 1] : []);
+                        + ['consumer_number' => $index + 1];
                 }
             } else {
                 for ($i = 0; $i < $consumer['count']; $i++) {
                     foreach ($this->threePhaseLegs($available) as $leg => $phase) {
                         $plan[] = ['suffix' => $leg === 0 ? ++$physical : $extra++, 'phase' => $phase, 'kind' => 'consumer', 'category' => $category]
-                            + (! empty($section['service_cables']) ? ['consumer_number' => $i + 1] : []);
+                            + ['consumer_number' => $i + 1];
                     }
                 }
             }

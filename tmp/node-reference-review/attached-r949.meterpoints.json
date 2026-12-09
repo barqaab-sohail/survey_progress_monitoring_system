@@ -1,0 +1,213 @@
+﻿{
+    "file":  "attached-r949",
+    "fields":  [
+                   {
+                       "name":  "SectionId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "Phase1Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase2Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase3Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase1Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase2Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase3Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibSAIFI",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibSAIDI_Hr",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibMAIFI",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "ContinuousCurrentRating",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "EmergencyCurrentRating",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "MeterIsOpen",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "UseDemandAsLoad",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Description",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "Enabled",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "EnableReliCalibration",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "NearFromNode",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Type",
+                       "type":  10,
+                       "size":  1
+                   },
+                   {
+                       "name":  "OverriddenUpstream",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "EnergizeYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "RetireYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Note_",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "UseGrowthCurve",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "GrowthCurveId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "UseDefDistCustZone",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "DefDistCustZone",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "UseDefSpotCustZone",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "DefSpotCustZone",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "IsColorBy",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "RGBColor",
+                       "type":  10,
+                       "size":  11
+                   },
+                   {
+                       "name":  "LocationLink",
+                       "type":  10,
+                       "size":  200
+                   },
+                   {
+                       "name":  "AMSLink",
+                       "type":  10,
+                       "size":  125
+                   },
+                   {
+                       "name":  "LockFedLoad",
+                       "type":  4,
+                       "size":  4
+                   }
+               ],
+    "rows":  [
+                 {
+                     "SectionId":  "01280303081126224",
+                     "Phase1Value":  10.3,
+                     "Phase2Value":  10.3,
+                     "Phase3Value":  10.3,
+                     "Phase1Value2":  85,
+                     "Phase2Value2":  85,
+                     "Phase3Value2":  85,
+                     "CalibSAIFI":  1,
+                     "CalibSAIDI_Hr":  4,
+                     "CalibMAIFI":  3,
+                     "ContinuousCurrentRating":  0,
+                     "EmergencyCurrentRating":  0,
+                     "MeterIsOpen":  0,
+                     "UseDemandAsLoad":  0,
+                     "Description":  "132 KVA Abotabad",
+                     "Enabled":  1,
+                     "EnableReliCalibration":  0,
+                     "NearFromNode":  1,
+                     "Type":  "I",
+                     "OverriddenUpstream":  1,
+                     "EnergizeYear":  0,
+                     "RetireYear":  100,
+                     "Note_":  null,
+                     "UseGrowthCurve":  0,
+                     "GrowthCurveId":  null,
+                     "UseDefDistCustZone":  0,
+                     "DefDistCustZone":  "Unknown",
+                     "UseDefSpotCustZone":  0,
+                     "DefSpotCustZone":  "Unknown",
+                     "IsColorBy":  0,
+                     "RGBColor":  "125,125",
+                     "LocationLink":  "*",
+                     "AMSLink":  null,
+                     "LockFedLoad":  0
+                 }
+             ]
+}

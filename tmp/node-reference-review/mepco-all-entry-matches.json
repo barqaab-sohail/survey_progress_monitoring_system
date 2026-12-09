@@ -1,0 +1,506 @@
+﻿{
+    "Files":  [
+                  {
+                      "File":  "A0808.mdb",
+                      "RowsScanned":  124,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "2010618078",
+                                           "8160421110",
+                                           "8160421145",
+                                           "8300421574"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1308.mdb",
+                      "RowsScanned":  172,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2211117034",
+                                           "2241017145",
+                                           "2301017107",
+                                           "4020119745",
+                                           "9291118087"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1408.mdb",
+                      "RowsScanned":  108,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "4060116233",
+                                           "4060821223",
+                                           "4120623648",
+                                           "4130116282",
+                                           "4130116284"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1508.mdb",
+                      "RowsScanned":  124,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2080719800",
+                                           "3190718164",
+                                           "3240920256",
+                                           "3251017458",
+                                           "5051022823"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1608.mdb",
+                      "RowsScanned":  158,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2220216720",
+                                           "3070819309",
+                                           "3181018577",
+                                           "3181018664",
+                                           "3220819575"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "B0208.mdb",
+                      "RowsScanned":  292,
+                      "DistinctEquipNumbers":  14,
+                      "EquipNumbers":  [
+                                           "4070520816",
+                                           "4080520865",
+                                           "4080520927",
+                                           "4170420314",
+                                           "4170420342",
+                                           "4210420531",
+                                           "4210420538",
+                                           "4230420075",
+                                           "4240420191",
+                                           "5190116073",
+                                           "5200116097",
+                                           "5200116105",
+                                           "5220116157",
+                                           "5250116202"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "B1408.mdb",
+                      "RowsScanned":  166,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "4030823103",
+                                           "4030823104",
+                                           "4030823105",
+                                           "4140116336",
+                                           "4140116345"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "B1608.mdb",
+                      "RowsScanned":  212,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2070520439",
+                                           "4220314528",
+                                           "4280314384",
+                                           "4290314442",
+                                           "5180116884"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "B2308.mdb",
+                      "RowsScanned":  340,
+                      "DistinctEquipNumbers":  10,
+                      "EquipNumbers":  [
+                                           "3030216724",
+                                           "3030216727",
+                                           "3150216178",
+                                           "3311215417",
+                                           "4070621060",
+                                           "4101220409",
+                                           "4151220461",
+                                           "4171220510",
+                                           "4171220531",
+                                           "4221215879"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "C0309.mdb",
+                      "RowsScanned":  164,
+                      "DistinctEquipNumbers":  6,
+                      "EquipNumbers":  [
+                                           "1070116248",
+                                           "1110520207",
+                                           "4121214268",
+                                           "4151214325",
+                                           "4151214330",
+                                           "4161214432"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "C0408.mdb",
+                      "RowsScanned":  90,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "2120716671",
+                                           "5020916065",
+                                           "5020916073",
+                                           "5120421603"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "C0608.mdb",
+                      "RowsScanned":  90,
+                      "DistinctEquipNumbers":  3,
+                      "EquipNumbers":  [
+                                           "11120315632",
+                                           "11301214359",
+                                           "1210521576"
+                                       ],
+                      "Matches":  [
+                                      {
+                                          "Approved":  "Alipur City 2T-11301214359.mdb",
+                                          "Transformer":  "T-11301214359",
+                                          "Equip_Number":  [
+                                                               "T-11301214359"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Alipur City 2"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "30/12/2014"
+                                                          ],
+                                          "Rows":  32,
+                                          "Start":  16,
+                                          "End":  16
+                                      },
+                                      {
+                                          "Approved":  "Latti-IIT-11120315632.mdb",
+                                          "Transformer":  "T-11120315632",
+                                          "Equip_Number":  [
+                                                               "T-11120315632"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Latti-II"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "12/03/2015"
+                                                          ],
+                                          "Rows":  54,
+                                          "Start":  27,
+                                          "End":  27
+                                      }
+                                  ]
+                  },
+                  {
+                      "File":  "C0808.mdb",
+                      "RowsScanned":  372,
+                      "DistinctEquipNumbers":  8,
+                      "EquipNumbers":  [
+                                           "11070115261",
+                                           "11100715174",
+                                           "11110715183",
+                                           "11130715341",
+                                           "11130715347",
+                                           "11130715361",
+                                           "3240619049",
+                                           "6090524067"
+                                       ],
+                      "Matches":  [
+                                      {
+                                          "Approved":  "PanjnadT-11070115261.mdb",
+                                          "Transformer":  "T-11070115261",
+                                          "Equip_Number":  [
+                                                               "T-11070115261"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Panjnad"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "07/01/2015",
+                                                              "08/08/2025"
+                                                          ],
+                                          "Rows":  30,
+                                          "Start":  15,
+                                          "End":  15
+                                      }
+                                  ]
+                  },
+                  {
+                      "File":  "C1208.mdb",
+                      "RowsScanned":  174,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "13090115322",
+                                           "13090115327",
+                                           "4261214316",
+                                           "4261214378"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "C1908.mdb",
+                      "RowsScanned":  148,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "10021215116",
+                                           "10031215199",
+                                           "10211215305",
+                                           "10250615552",
+                                           "6020514881"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "C2308.mdb",
+                      "RowsScanned":  184,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "1260421148",
+                                           "1280421228",
+                                           "1280421235",
+                                           "1290421257",
+                                           "1290421267"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "D0608.mdb",
+                      "RowsScanned":  112,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "11040315206",
+                                           "11120315628",
+                                           "6170315098",
+                                           "9270420041"
+                                       ],
+                      "Matches":  [
+                                      {
+                                          "Approved":  "Latti-IIT-11120315628.mdb",
+                                          "Transformer":  "T-11120315628",
+                                          "Equip_Number":  [
+                                                               "T-11120315628"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Latti-II"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "12/03/2015"
+                                                          ],
+                                          "Rows":  34,
+                                          "Start":  17,
+                                          "End":  17
+                                      },
+                                      {
+                                          "Approved":  "LattiT-11040315206.mdb",
+                                          "Transformer":  "T-11040315206",
+                                          "Equip_Number":  [
+                                                               "T-11040315206"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Latti"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "04/03/2015",
+                                                              "06/08/2025"
+                                                          ],
+                                          "Rows":  18,
+                                          "Start":  9,
+                                          "End":  9
+                                      },
+                                      {
+                                          "Approved":  "Faqeer ShahT-9270420041.mdb",
+                                          "Transformer":  "T-9270420041",
+                                          "Equip_Number":  [
+                                                               "T-9270420041"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Faqeer Shah"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "27/04/2020"
+                                                          ],
+                                          "Rows":  30,
+                                          "Start":  15,
+                                          "End":  15
+                                      },
+                                      {
+                                          "Approved":  "Kallar WaliT-6170315098.mdb",
+                                          "Transformer":  "T-6170315098",
+                                          "Equip_Number":  [
+                                                               "T-6170315098"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Kallar Wali"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "17/03/2015"
+                                                          ],
+                                          "Rows":  30,
+                                          "Start":  15,
+                                          "End":  15
+                                      }
+                                  ]
+                  },
+                  {
+                      "File":  "E0208.mdb",
+                      "RowsScanned":  314,
+                      "DistinctEquipNumbers":  13,
+                      "EquipNumbers":  [
+                                           "1191296040",
+                                           "12160315887",
+                                           "13040215150",
+                                           "2060117257",
+                                           "2090117337",
+                                           "3081016049",
+                                           "3100215953",
+                                           "3170217340",
+                                           "3180215018",
+                                           "5080217253",
+                                           "5151216131",
+                                           "6060415055",
+                                           "9200520426"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "E0408.mdb",
+                      "RowsScanned":  144,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "11020615101",
+                                           "1190221178",
+                                           "5071216445",
+                                           "5260916714"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "E0608.mdb",
+                      "RowsScanned":  132,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "11100315420",
+                                           "11280115272",
+                                           "11291214281",
+                                           "1200522038",
+                                           "1221216688"
+                                       ],
+                      "Matches":  [
+                                      {
+                                          "Approved":  "LattiT-11100315420.mdb",
+                                          "Transformer":  "T-11100315420",
+                                          "Equip_Number":  [
+                                                               "T-11100315420"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Latti"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "10/03/2015"
+                                                          ],
+                                          "Rows":  18,
+                                          "Start":  9,
+                                          "End":  9
+                                      },
+                                      {
+                                          "Approved":  "Banday ShahT-11280115272.mdb",
+                                          "Transformer":  "T-11280115272",
+                                          "Equip_Number":  [
+                                                               "T-11280115272"
+                                                           ],
+                                          "Feeder":  [
+                                                         "Banday Shah"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "28/01/2015"
+                                                          ],
+                                          "Rows":  42,
+                                          "Start":  21,
+                                          "End":  21
+                                      },
+                                      {
+                                          "Approved":  "City 2T-11291214281.mdb",
+                                          "Transformer":  "T-11291214281",
+                                          "Equip_Number":  [
+                                                               "T-11291214281"
+                                                           ],
+                                          "Feeder":  [
+                                                         "City 2"
+                                                     ],
+                                          "Survey_Date":  [
+                                                              "06/08/2025",
+                                                              "29/12/2014"
+                                                          ],
+                                          "Rows":  32,
+                                          "Start":  16,
+                                          "End":  16
+                                      }
+                                  ]
+                  },
+                  {
+                      "File":  "E0808.mdb",
+                      "RowsScanned":  104,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "11120715200",
+                                           "11120715260",
+                                           "3040719114",
+                                           "6100524125"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  }
+              ],
+    "Unmatched":  [
+
+                  ]
+}

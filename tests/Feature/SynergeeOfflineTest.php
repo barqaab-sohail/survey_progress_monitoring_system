@@ -194,6 +194,7 @@ class SynergeeOfflineTest extends TestCase
         $response = $this->get($url)->assertOk()->assertHeader('Content-Type', 'application/json');
         $package = app(SynergeeTransfer::class)->read($response->streamedContent());
         $this->assertSame(['T-SYNTHETIC'], $package['scope']['transformer_codes']);
+        $this->assertSame('poles', $package['scope']['survey_node_mode']);
         $this->assertSame('F1', $package['source']['feeder_code']);
         $this->assertSame(array_column($batch->approvedRevision->snapshot['sources'], 'sha256'), array_column($package['snapshot']['sources'], 'sha256'));
         $this->assertSame($batch->approvedRevision->snapshot['waypoints'], $package['snapshot']['waypoints']);
@@ -204,6 +205,34 @@ class SynergeeOfflineTest extends TestCase
         $this->get($url)->assertForbidden();
         $batch->update(['survey_status' => 'approved']);
         $this->actingAs(User::factory()->create(['role' => UserRole::Surveyor]))->get($url)->assertForbidden();
+    }
+
+    public function test_json_defaults_to_customer_waypoints_in_scope_and_honors_an_explicit_override(): void
+    {
+        $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
+            $second = $snapshot['transformers'][0];
+            $second['id'] = 2;
+            $second['code'] = 'T-WITH-CABLES';
+            $second['service_cables'] = [['id' => 1]];
+            $snapshot['transformers'][] = $second;
+
+            return $snapshot;
+        });
+        $url = route('mdb-workflow.synergee-json.download-post', $batch);
+        $input = ['revision_sha256' => $batch->approvedRevision->sha256];
+        foreach ([
+            [['transformer_id' => 1], 'poles'],
+            [['transformer_id' => 2], 'customer_waypoints'],
+            [[], 'customer_waypoints'],
+            [['transformer_id' => 2, 'survey_node_mode' => 'poles'], 'poles'],
+        ] as [$scope, $expected]) {
+            $response = $this->post($url, $input + $scope)->assertOk();
+            $package = app(SynergeeTransfer::class)->read($response->streamedContent());
+            $this->assertSame($expected, $package['scope']['survey_node_mode']);
+        }
+
+        $html = view('mdb-workflow.partials.survey-node-mode', ['batch' => $batch, 'surveyScope' => 2])->render();
+        $this->assertMatchesRegularExpression('/<option value="customer_waypoints"\s+selected/', $html);
     }
 
     public function test_json_uses_verified_second_start_group_when_header_group_is_blank(): void

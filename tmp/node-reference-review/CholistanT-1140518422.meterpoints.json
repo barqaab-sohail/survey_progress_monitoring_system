@@ -1,0 +1,249 @@
+﻿{
+    "file":  "CholistanT-1140518422",
+    "fields":  [
+                   {
+                       "name":  "SectionId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "Phase1Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase2Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase3Value",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase1Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase2Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Phase3Value2",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibSAIFI",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibSAIDI_Hr",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "CalibMAIFI",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "ContinuousCurrentRating",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "EmergencyCurrentRating",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "MeterIsOpen",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "UseDemandAsLoad",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Description",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "Enabled",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "EnableReliCalibration",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "NearFromNode",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Type",
+                       "type":  10,
+                       "size":  1
+                   },
+                   {
+                       "name":  "OverriddenUpstream",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "EnergizeYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "RetireYear",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "Note_",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "UseGrowthCurve",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "GrowthCurveId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "UseDefDistCustZone",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "DefDistCustZone",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "UseDefSpotCustZone",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "DefSpotCustZone",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "IsColorBy",
+                       "type":  4,
+                       "size":  4
+                   },
+                   {
+                       "name":  "RGBColor",
+                       "type":  10,
+                       "size":  11
+                   },
+                   {
+                       "name":  "LocationLink",
+                       "type":  10,
+                       "size":  200
+                   },
+                   {
+                       "name":  "AMSLink",
+                       "type":  10,
+                       "size":  125
+                   },
+                   {
+                       "name":  "LockFedLoad",
+                       "type":  4,
+                       "size":  4
+                   }
+               ],
+    "rows":  [
+                 {
+                     "SectionId":  "606041140518422.1",
+                     "Phase1Value":  0,
+                     "Phase2Value":  0,
+                     "Phase3Value":  0,
+                     "Phase1Value2":  100,
+                     "Phase2Value2":  100,
+                     "Phase3Value2":  100,
+                     "CalibSAIFI":  1,
+                     "CalibSAIDI_Hr":  4,
+                     "CalibMAIFI":  3,
+                     "ContinuousCurrentRating":  0,
+                     "EmergencyCurrentRating":  0,
+                     "MeterIsOpen":  0,
+                     "UseDemandAsLoad":  0,
+                     "Description":  "Cholistan",
+                     "Enabled":  0,
+                     "EnableReliCalibration":  0,
+                     "NearFromNode":  1,
+                     "Type":  "W",
+                     "OverriddenUpstream":  1,
+                     "EnergizeYear":  0,
+                     "RetireYear":  100,
+                     "Note_":  " ",
+                     "UseGrowthCurve":  0,
+                     "GrowthCurveId":  "",
+                     "UseDefDistCustZone":  0,
+                     "DefDistCustZone":  "",
+                     "UseDefSpotCustZone":  0,
+                     "DefSpotCustZone":  "",
+                     "IsColorBy":  0,
+                     "RGBColor":  "125,125,0",
+                     "LocationLink":  "*",
+                     "AMSLink":  " ",
+                     "LockFedLoad":  0
+                 },
+                 {
+                     "SectionId":  "606041140518422.2",
+                     "Phase1Value":  93.84,
+                     "Phase2Value":  169.44,
+                     "Phase3Value":  93.84,
+                     "Phase1Value2":  80,
+                     "Phase2Value2":  80,
+                     "Phase3Value2":  80,
+                     "CalibSAIFI":  2,
+                     "CalibSAIDI_Hr":  4,
+                     "CalibMAIFI":  5,
+                     "ContinuousCurrentRating":  0,
+                     "EmergencyCurrentRating":  0,
+                     "MeterIsOpen":  0,
+                     "UseDemandAsLoad":  0,
+                     "Description":  "",
+                     "Enabled":  1,
+                     "EnableReliCalibration":  0,
+                     "NearFromNode":  0,
+                     "Type":  "I",
+                     "OverriddenUpstream":  0,
+                     "EnergizeYear":  0,
+                     "RetireYear":  100,
+                     "Note_":  " ",
+                     "UseGrowthCurve":  0,
+                     "GrowthCurveId":  "",
+                     "UseDefDistCustZone":  0,
+                     "DefDistCustZone":  "Unknown",
+                     "UseDefSpotCustZone":  0,
+                     "DefSpotCustZone":  "Unknown",
+                     "IsColorBy":  0,
+                     "RGBColor":  "102,205,170",
+                     "LocationLink":  "*",
+                     "AMSLink":  " ",
+                     "LockFedLoad":  0
+                 }
+             ]
+}

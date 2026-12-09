@@ -1,0 +1,230 @@
+{
+    "schema_matches_approved": true,
+    "approved": {
+        "W:0": {
+            "section": "606041140518422.1",
+            "from": "Cholistan",
+            "to": "1140518422.1",
+            "linked": true,
+            "values": {
+                "Phase1Value": 0,
+                "Phase2Value": 0,
+                "Phase3Value": 0,
+                "Phase1Value2": 100,
+                "Phase2Value2": 100,
+                "Phase3Value2": 100,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        },
+        "I:0": {
+            "section": "606041140518422.2",
+            "from": "1140518422.1",
+            "to": "1140518422.2",
+            "linked": true,
+            "values": {
+                "Phase1Value": 93.84,
+                "Phase2Value": 169.44,
+                "Phase3Value": 93.84,
+                "Phase1Value2": 80,
+                "Phase2Value2": 80,
+                "Phase3Value2": 80,
+                "CalibSAIFI": 2,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 5,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        },
+        "I:1": {
+            "section": "606041140518422.2",
+            "from": "1140518422.1",
+            "to": "1140518422.2",
+            "linked": true,
+            "values": {
+                "Phase1Value": 93.84,
+                "Phase2Value": 169.44,
+                "Phase3Value": 93.84,
+                "Phase1Value2": 80,
+                "Phase2Value2": 80,
+                "Phase3Value2": 80,
+                "CalibSAIFI": 2,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 5,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        }
+    },
+    "type1": {
+        "W:0": {
+            "section": "01280301190117021",
+            "from": "CITY MANSEHRA",
+            "to": "1190117021.1",
+            "linked": true,
+            "values": {
+                "Phase1Value": null,
+                "Phase2Value": null,
+                "Phase3Value": null,
+                "Phase1Value2": null,
+                "Phase2Value2": null,
+                "Phase3Value2": null,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        },
+        "I:0": {
+            "section": "01280301190117021.1",
+            "from": "1190117021.1",
+            "to": "1190117021.2",
+            "linked": true,
+            "values": {
+                "Phase1Value": null,
+                "Phase2Value": null,
+                "Phase3Value": null,
+                "Phase1Value2": null,
+                "Phase2Value2": null,
+                "Phase3Value2": null,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        },
+        "I:1": {
+            "section": "01280301190117021.1",
+            "from": "1190117021.1",
+            "to": "1190117021.2",
+            "linked": true,
+            "values": {
+                "Phase1Value": null,
+                "Phase2Value": null,
+                "Phase3Value": null,
+                "Phase1Value2": null,
+                "Phase2Value2": null,
+                "Phase3Value2": null,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0
+            }
+        }
+    },
+    "type2_matches_type1": true,
+    "differences": {
+        "W:0": {
+            "Phase1Value": [
+                0,
+                null
+            ],
+            "Phase2Value": [
+                0,
+                null
+            ],
+            "Phase3Value": [
+                0,
+                null
+            ],
+            "Phase1Value2": [
+                100,
+                null
+            ],
+            "Phase2Value2": [
+                100,
+                null
+            ],
+            "Phase3Value2": [
+                100,
+                null
+            ]
+        },
+        "I:0": {
+            "Phase1Value": [
+                93.84,
+                null
+            ],
+            "Phase2Value": [
+                169.44,
+                null
+            ],
+            "Phase3Value": [
+                93.84,
+                null
+            ],
+            "Phase1Value2": [
+                80,
+                null
+            ],
+            "Phase2Value2": [
+                80,
+                null
+            ],
+            "Phase3Value2": [
+                80,
+                null
+            ],
+            "CalibSAIFI": [
+                2,
+                1
+            ],
+            "CalibMAIFI": [
+                5,
+                3
+            ]
+        },
+        "I:1": {
+            "Phase1Value": [
+                93.84,
+                null
+            ],
+            "Phase2Value": [
+                169.44,
+                null
+            ],
+            "Phase3Value": [
+                93.84,
+                null
+            ],
+            "Phase1Value2": [
+                80,
+                null
+            ],
+            "Phase2Value2": [
+                80,
+                null
+            ],
+            "Phase3Value2": [
+                80,
+                null
+            ],
+            "CalibSAIFI": [
+                2,
+                1
+            ],
+            "CalibMAIFI": [
+                5,
+                3
+            ]
+        }
+    }
+}

@@ -1,0 +1,348 @@
+{
+    "models": [
+        {
+            "source": "C0608",
+            "model": "Alipur City 2T-11301214359.mdb",
+            "transformer": "T-11301214359",
+            "source_capacity": "200",
+            "approved_capacity": "200 KVA",
+            "pairs": 16,
+            "exact_edges": 14,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "3060825415",
+                        "3060825416"
+                    ],
+                    "actual": "11301214359.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "3060825415",
+                        "3060825424"
+                    ],
+                    "actual": "11301214359.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 265,
+                "SC_Con": 14,
+                "LC_Con": 1,
+                "PV_Con": 2
+            },
+            "source_customers": 282,
+            "approved_customers": 282,
+            "approved_total_kva": 853.05,
+            "balanced_nonzero_pole_loads": 15,
+            "count_rate_or_pv_details": [
+                {
+                    "pole": "3060825417",
+                    "categories": {
+                        "RS_Con1": 10,
+                        "SC_Con": 4,
+                        "PV_Con": 1
+                    },
+                    "entry_count": 15,
+                    "approved_phase_counts": [
+                        5,
+                        5,
+                        5
+                    ],
+                    "approved_kva": 47.099999999999994,
+                    "current_rate_estimate": 47,
+                    "pv_size": 8,
+                    "generator_row": true
+                },
+                {
+                    "pole": "3060825421",
+                    "categories": {
+                        "RS_Con1": 54,
+                        "PV_Con": 1
+                    },
+                    "entry_count": 55,
+                    "approved_phase_counts": [
+                        18.333333333333332,
+                        18.333333333333332,
+                        18.333333333333332
+                    ],
+                    "approved_kva": 167.95,
+                    "current_rate_estimate": 167,
+                    "pv_size": 10,
+                    "generator_row": true
+                }
+            ]
+        },
+        {
+            "source": "D0608",
+            "model": "Faqeer ShahT-9270420041.mdb",
+            "transformer": "T-9270420041",
+            "source_capacity": "50",
+            "approved_capacity": "50 KVA",
+            "pairs": 15,
+            "exact_edges": 12,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "4060825486",
+                        "4060825487"
+                    ],
+                    "actual": "9270420041.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "4060825486",
+                        "4060825496"
+                    ],
+                    "actual": "9270420041.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "4060825486",
+                        "4060825498"
+                    ],
+                    "actual": "9270420041.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 61
+            },
+            "source_customers": 61,
+            "approved_customers": 61,
+            "approved_total_kva": 183,
+            "balanced_nonzero_pole_loads": 12,
+            "count_rate_or_pv_details": []
+        },
+        {
+            "source": "D0608",
+            "model": "Kallar WaliT-6170315098.mdb",
+            "transformer": "T-6170315098",
+            "source_capacity": "25",
+            "approved_capacity": "25 KVA",
+            "pairs": 15,
+            "exact_edges": 13,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "4060825501",
+                        "4060825502"
+                    ],
+                    "actual": "6170315098.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "4060825501",
+                        "4060825510"
+                    ],
+                    "actual": "6170315098.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 68
+            },
+            "source_customers": 68,
+            "approved_customers": 68,
+            "approved_total_kva": 204,
+            "balanced_nonzero_pole_loads": 8,
+            "count_rate_or_pv_details": []
+        },
+        {
+            "source": "D0608",
+            "model": "Latti-IIT-11120315628.mdb",
+            "transformer": "T-11120315628",
+            "source_capacity": "100",
+            "approved_capacity": "100 KVA",
+            "pairs": 17,
+            "exact_edges": 16,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "4060825460",
+                        "4060825461"
+                    ],
+                    "actual": "11120315628.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 206,
+                "SC_Con": 2
+            },
+            "source_customers": 208,
+            "approved_customers": 208,
+            "approved_total_kva": 624,
+            "balanced_nonzero_pole_loads": 15,
+            "count_rate_or_pv_details": []
+        },
+        {
+            "source": "C0608",
+            "model": "Latti-IIT-11120315632.mdb",
+            "transformer": "T-11120315632",
+            "source_capacity": "100",
+            "approved_capacity": "100 KVA",
+            "pairs": 27,
+            "exact_edges": 26,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "3060825433",
+                        "3060825434"
+                    ],
+                    "actual": "11120315632.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 146,
+                "SC_Con": 1
+            },
+            "source_customers": 147,
+            "approved_customers": 147,
+            "approved_total_kva": 441,
+            "balanced_nonzero_pole_loads": 26,
+            "count_rate_or_pv_details": []
+        },
+        {
+            "source": "D0608",
+            "model": "LattiT-11040315206.mdb",
+            "transformer": "T-11040315206",
+            "source_capacity": "100",
+            "approved_capacity": "100 KVA",
+            "pairs": 9,
+            "exact_edges": 7,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "4060825477",
+                        "4060825478"
+                    ],
+                    "actual": "11040315206.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "4060825477",
+                        "4060825482"
+                    ],
+                    "actual": "11040315206.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 144
+            },
+            "source_customers": 144,
+            "approved_customers": 144,
+            "approved_total_kva": 432,
+            "balanced_nonzero_pole_loads": 8,
+            "count_rate_or_pv_details": []
+        },
+        {
+            "source": "C0808",
+            "model": "PanjnadT-11070115261.mdb",
+            "transformer": "T-11070115261",
+            "source_capacity": "50",
+            "approved_capacity": "50 KVA",
+            "pairs": 15,
+            "exact_edges": 13,
+            "topology_differences": [
+                {
+                    "expected": [
+                        "3080825143",
+                        "3080825144"
+                    ],
+                    "actual": "11070115261.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                },
+                {
+                    "expected": [
+                        "3080825143",
+                        "3080825153"
+                    ],
+                    "actual": "11070115261.2",
+                    "s_e": [
+                        "S",
+                        "E"
+                    ]
+                }
+            ],
+            "source_coordinate_rows": 0,
+            "source_customer_counts_on_S": 0,
+            "missing_loads": 0,
+            "source_customer_categories": {
+                "RS_Con1": 60,
+                "SC_Con": 13
+            },
+            "source_customers": 73,
+            "approved_customers": 73,
+            "approved_total_kva": 219,
+            "balanced_nonzero_pole_loads": 14,
+            "count_rate_or_pv_details": []
+        }
+    ],
+    "single_category_rates_observed": {
+        "RS_Con1": {
+            "3": 87
+        }
+    }
+}

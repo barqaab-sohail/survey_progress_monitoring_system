@@ -15,7 +15,7 @@ class InstMymLoadsGeneration
         'Phase1Kwh', 'Phase2Kwh', 'Phase3Kwh',
     ];
 
-    public function apply(array $loads, array $sections, ?array $profile = null): array
+    public function apply(array $loads, array $sections, ?array $profile = null, bool $useCholistanPattern = false): array
     {
         $profile ??= (new MdbTableDefaults)->table('InstMymLoads');
         $loadDefaults = (new MdbTableDefaults)->table('Loads')['values'];
@@ -30,7 +30,7 @@ class InstMymLoadsGeneration
             $capacityFactor = $this->zeroIfBlank(array_key_exists('CapacityFactor', $load) ? $load['CapacityFactor'] : $loadDefaults['CapacityFactor']);
             $record = ['SectionId' => $id, 'IsSpotLoad' => $spot];
             foreach (self::PHASE_FIELDS as $field) {
-                $value = $this->zeroIfBlank($load[$field] ?? null);
+                $value = $useCholistanPattern ? ($load[$field] ?? null) : $this->zeroIfBlank($load[$field] ?? null);
                 if (str_ends_with($field, 'Customers')) {
                     // PV customers may carry fractional shares on the available phases.
                     $this->check($value === null || (is_numeric($value) && is_finite((float) $value) && $value >= 0),
@@ -50,20 +50,30 @@ class InstMymLoadsGeneration
         foreach ($loadsByKey as $load) {
             $id = $load['SectionId'];
             $section = $sectionsById[$id];
-            // In the reference pattern pole aggregate records begin at year 1.
-            // A load on an individual phase-specific connection exists in years 0 and 1.
-            $connectionLoad = ($section['Description'] ?? null) === 'Secondary Pole'
+            // Older exports populated the base year only for individual service connections.
+            $connectionLoad = in_array($section['Description'] ?? null, ['Secondary Pole', InstSectionGeneration::SERVICE_CABLE_DESCRIPTION], true)
                 && str_contains((string) ($section['ToNodeId'] ?? ''), '.');
+            $from = (string) ($section['FromNodeId'] ?? '');
+            $baseYearOnly = $useCholistanPattern && ($section['Description'] ?? null) === 'Transformer'
+                && str_ends_with($from, '.1') && ($section['ToNodeId'] ?? null) === substr($from, 0, -2).'.2';
             $spot = $load['IsSpotLoad'];
             $capacityFactor = $load['CapacityFactor'];
             foreach (range($profile['first_year'], $profile['last_year']) as $year) {
+                if ($baseYearOnly && $year !== 0) {
+                    continue;
+                }
                 $key = json_encode([$id, $year], JSON_THROW_ON_ERROR);
                 $this->check(! isset($keys[$key]), 'InstMymLoads: duplicate SectionId / YearNumber key.');
                 $keys[$key] = true;
                 $row = ['SectionId' => $id, 'IsSpotLoad' => $spot];
                 foreach (self::PHASE_FIELDS as $field) {
                     $value = $load[$field] ?? null;
-                    $row[$field] = $year === 0 && ! $connectionLoad && $value !== null ? 0.0 : $value;
+                    if ($useCholistanPattern) {
+                        // The approved model carries forward customer counts and kVA, with no subsequent-year kW or kvar.
+                        $row[$field] = $year > 0 && (str_ends_with($field, 'Kw') || str_ends_with($field, 'Kvar')) ? 0.0 : $value;
+                    } else {
+                        $row[$field] = $year === 0 && ! $connectionLoad && $value !== null ? 0.0 : $value;
+                    }
                 }
                 $row['CapacityFactor'] = $capacityFactor;
                 $row['YearNumber'] = $year;

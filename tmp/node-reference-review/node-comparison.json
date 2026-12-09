@@ -1,0 +1,106 @@
+﻿[
+    {
+        "role":  "approved",
+        "file":  "CholistanT-1140518422.mdb",
+        "sha256":  "3265b84b2b4a0a665951405aff6179fcd3bfcbf9f85678e27793956cd8987034",
+        "nodeCount":  38,
+        "integerNodeIds":  35,
+        "dottedNodeIds":  2,
+        "populatedDescriptions":  0,
+        "rootNodes":  [
+                          {
+                              "NodeId":  "Cholistan",
+                              "X":  244033.000029,
+                              "Y":  3232582.00039,
+                              "Description":  "",
+                              "IsPadMountGear":  0
+                          },
+                          {
+                              "NodeId":  "1140518422.1",
+                              "X":  244034.000029,
+                              "Y":  3232582.00039,
+                              "Description":  "",
+                              "IsPadMountGear":  0
+                          },
+                          {
+                              "NodeId":  "1140518422.2",
+                              "X":  244035.000029,
+                              "Y":  3232582.00039,
+                              "Description":  "",
+                              "IsPadMountGear":  0
+                          }
+                      ],
+        "rootConnections":  [
+                                {
+                                    "SectionId":  "606041140518422.1",
+                                    "FromNodeId":  "Cholistan",
+                                    "ToNodeId":  "1140518422.1",
+                                    "Description":  "606041140518422.1"
+                                },
+                                {
+                                    "SectionId":  "606041140518422.2",
+                                    "FromNodeId":  "1140518422.1",
+                                    "ToNodeId":  "1140518422.2",
+                                    "Description":  "Secondary Pole"
+                                },
+                                {
+                                    "SectionId":  "606042170226793",
+                                    "FromNodeId":  "1140518422.2",
+                                    "ToNodeId":  "2170226793",
+                                    "Description":  "Secondary Distribution"
+                                }
+                            ]
+    },
+    {
+        "role":  "application-generated",
+        "file":  "12803_t-1140217398_batch-60_r754.mdb",
+        "sha256":  "bb89fac66e0f463f6ac7ae37e91366b594551680752cb0c649c063842545fa85",
+        "nodeCount":  293,
+        "integerNodeIds":  24,
+        "dottedNodeIds":  268,
+        "populatedDescriptions":  26,
+        "rootNodes":  [
+                          {
+                              "NodeId":  "CITY MANSEHRA",
+                              "X":  333781.58736157056,
+                              "Y":  3802153.7143440074,
+                              "Description":  "transformer-terminal-93",
+                              "IsPadMountGear":  0
+                          },
+                          {
+                              "NodeId":  "140217398.1",
+                              "X":  333781.59736157057,
+                              "Y":  3802153.7243440081,
+                              "Description":  "transformer-secondary-93",
+                              "IsPadMountGear":  0
+                          },
+                          {
+                              "NodeId":  "140217398",
+                              "X":  333781.58736157056,
+                              "Y":  3802153.7143440074,
+                              "Description":  "01140217398",
+                              "IsPadMountGear":  0
+                          }
+                      ],
+        "rootConnections":  [
+                                {
+                                    "SectionId":  "01280301140217398",
+                                    "FromNodeId":  "CITY MANSEHRA",
+                                    "ToNodeId":  "140217398",
+                                    "Description":  "Feeder"
+                                },
+                                {
+                                    "SectionId":  "01280301140217398.1",
+                                    "FromNodeId":  "140217398",
+                                    "ToNodeId":  "140217398.1",
+                                    "Description":  "Transformer"
+                                },
+                                {
+                                    "SectionId":  "01280303121126001",
+                                    "FromNodeId":  "140217398.1",
+                                    "ToNodeId":  "121126001",
+                                    "Description":  "Secondary Pole"
+                                }
+                            ]
+    }
+]

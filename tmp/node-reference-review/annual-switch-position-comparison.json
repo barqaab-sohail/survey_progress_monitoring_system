@@ -1,0 +1,202 @@
+{
+    "schema_matches": true,
+    "fields": [
+        [
+            "SectionId",
+            10,
+            32
+        ],
+        [
+            "DeviceCode",
+            10,
+            32
+        ],
+        [
+            "YearNumber",
+            4,
+            4
+        ],
+        [
+            "IsOpen",
+            4,
+            4
+        ]
+    ],
+    "approved_cholistan": {
+        "count": 22,
+        "groups": [
+            {
+                "section_id": "606041140518422.1",
+                "feeder": "Cholistan",
+                "from": "Cholistan",
+                "to": "1140518422.1",
+                "description": "606041140518422.1",
+                "has_primary_transformer": true,
+                "by_device": {
+                    "M": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            },
+            {
+                "section_id": "606041140518422.2",
+                "feeder": "Cholistan",
+                "from": "1140518422.1",
+                "to": "1140518422.2",
+                "description": "Secondary Pole",
+                "has_primary_transformer": false,
+                "by_device": {
+                    "M": [
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            }
+        ],
+        "duplicate_keys": 0,
+        "orphan_sections": []
+    },
+    "city_mansehra": {
+        "customer_waypoints": {
+            "count": 11,
+            "groups": [
+                {
+                    "section_id": "01280301190117021",
+                    "feeder": "CITY MANSEHRA",
+                    "from": "CITY MANSEHRA",
+                    "to": "1190117021.1",
+                    "description": "Feeder",
+                    "has_primary_transformer": true,
+                    "by_device": {
+                        "M": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ]
+                    }
+                }
+            ],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "poles": {
+            "count": 11,
+            "groups": [
+                {
+                    "section_id": "01280301190117021",
+                    "feeder": "CITY MANSEHRA",
+                    "from": "CITY MANSEHRA",
+                    "to": "1190117021.1",
+                    "description": "Feeder",
+                    "has_primary_transformer": true,
+                    "by_device": {
+                        "M": [
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0
+                        ]
+                    }
+                }
+            ],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        }
+    },
+    "approved_mepco": {
+        "Alipur City 2T-11301214359.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "Banday ShahT-11280115272.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "City 2T-11291214281.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "Faqeer ShahT-9270420041.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "Kallar WaliT-6170315098.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "Latti-IIT-11120315628.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "Latti-IIT-11120315632.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "LattiT-11040315206.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "LattiT-11100315420.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        },
+        "PanjnadT-11070115261.mdb": {
+            "count": 0,
+            "groups": [],
+            "duplicate_keys": 0,
+            "orphan_sections": []
+        }
+    }
+}

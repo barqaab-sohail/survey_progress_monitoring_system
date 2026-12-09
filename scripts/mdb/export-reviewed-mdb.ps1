@@ -304,12 +304,19 @@ try {
         }
         $referenceQueries += 'SELECT COUNT(*) FROM InstMymMeter AS Y LEFT JOIN InstMeterPoints AS M ON Y.SectionId=M.SectionId WHERE M.SectionId IS NULL'
     }
-    if ($payload.settings.meter_points_at_first_e -eq $true) {
+    if ($payload.settings.meter_points_at_first_e -eq $true -or $payload.settings.meter_points_at_transformer_links -eq $true) {
         $referenceQueries += 'SELECT COUNT(*) FROM InstMeterPoints AS M WHERE M.SectionId IN (SELECT SectionId FROM InstMeterPoints GROUP BY SectionId HAVING COUNT(*) > 1)'
         $referenceQueries += 'SELECT COUNT(*) FROM InstMymMeter AS Y LEFT JOIN InstMeterPoints AS M ON Y.SectionId=M.SectionId WHERE M.SectionId IS NULL'
     }
     if ($payload.tables.PSObject.Properties.Name -contains 'InstMymSwDevPos') {
-        $referenceQueries += 'SELECT COUNT(*) FROM InstMymSwDevPos AS P LEFT JOIN InstPrimaryTransformers AS T ON P.SectionId=T.SectionId WHERE T.SectionId IS NULL'
+        if ($payload.settings.switch_positions_at_meter_points -eq $true) {
+            $referenceQueries += @(
+                'SELECT COUNT(*) FROM InstMymSwDevPos AS P LEFT JOIN InstMeterPoints AS M ON P.SectionId=M.SectionId WHERE M.SectionId IS NULL',
+                'SELECT COUNT(*) FROM InstMeterPoints AS M LEFT JOIN InstMymSwDevPos AS P ON M.SectionId=P.SectionId WHERE P.SectionId IS NULL'
+            )
+        } else {
+            $referenceQueries += 'SELECT COUNT(*) FROM InstMymSwDevPos AS P LEFT JOIN InstPrimaryTransformers AS T ON P.SectionId=T.SectionId WHERE T.SectionId IS NULL'
+        }
     }
     if ($payload.tables.PSObject.Properties.Name -contains 'InstMeterDmd') {
         $referenceQueries += @(

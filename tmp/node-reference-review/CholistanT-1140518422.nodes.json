@@ -1,0 +1,298 @@
+﻿{
+    "file":  "CholistanT-1140518422",
+    "fields":  [
+                   {
+                       "name":  "NodeId",
+                       "type":  10,
+                       "size":  32
+                   },
+                   {
+                       "name":  "X",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Y",
+                       "type":  7,
+                       "size":  8
+                   },
+                   {
+                       "name":  "Description",
+                       "type":  10,
+                       "size":  100
+                   },
+                   {
+                       "name":  "IsPadMountGear",
+                       "type":  4,
+                       "size":  4
+                   }
+               ],
+    "rows":  [
+                 {
+                     "NodeId":  "Cholistan",
+                     "X":  244033.000029,
+                     "Y":  3232582.00039,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "1140518422.1",
+                     "X":  244034.000029,
+                     "Y":  3232582.00039,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "1140518422.2",
+                     "X":  244035.000029,
+                     "Y":  3232582.00039,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226793",
+                     "X":  244033.393,
+                     "Y":  3232583.041,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226794",
+                     "X":  244075.962,
+                     "Y":  3232580.534,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226795",
+                     "X":  244114.561,
+                     "Y":  3232578.892,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226796",
+                     "X":  244117.1,
+                     "Y":  3232613.994,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226797",
+                     "X":  244115.337,
+                     "Y":  3232570.113,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226798",
+                     "X":  244174.522,
+                     "Y":  3232566.457,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226799",
+                     "X":  244178.546,
+                     "Y":  3232594.871,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226800",
+                     "X":  244176.257,
+                     "Y":  3232526.634,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226801",
+                     "X":  244215.688,
+                     "Y":  3232562.096,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226802",
+                     "X":  244217.504,
+                     "Y":  3232590.615,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226803",
+                     "X":  244215.965,
+                     "Y":  3232525.821,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226804",
+                     "X":  244254.024,
+                     "Y":  3232561.791,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226805",
+                     "X":  244254.791,
+                     "Y":  3232591.21,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226806",
+                     "X":  244253.399,
+                     "Y":  3232529.13,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226807",
+                     "X":  244311.08,
+                     "Y":  3232563.862,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226808",
+                     "X":  244313.137,
+                     "Y":  3232511.444,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226809",
+                     "X":  244118.536,
+                     "Y":  3232526.12,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226810",
+                     "X":  244123.299,
+                     "Y":  3232485.109,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226811",
+                     "X":  244036.519,
+                     "Y":  3232635.655,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226812",
+                     "X":  244019.063,
+                     "Y":  3232668.765,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226813",
+                     "X":  243961.002,
+                     "Y":  3232666.075,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226814",
+                     "X":  243925.441,
+                     "Y":  3232668.647,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226815",
+                     "X":  243978.803,
+                     "Y":  3232583.323,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226816",
+                     "X":  243923.635,
+                     "Y":  3232588.166,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226817",
+                     "X":  243858.16,
+                     "Y":  3232587.783,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226818",
+                     "X":  243788.909,
+                     "Y":  3232590.857,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226819",
+                     "X":  244030.784,
+                     "Y":  3232553.486,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226820",
+                     "X":  244030.048,
+                     "Y":  3232512.022,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226821",
+                     "X":  244068.343,
+                     "Y":  3232511.584,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226822",
+                     "X":  244029.268,
+                     "Y":  3232477.679,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226823",
+                     "X":  243985.95,
+                     "Y":  3232511.458,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226824",
+                     "X":  243941.405,
+                     "Y":  3232512.679,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226825",
+                     "X":  243894.845,
+                     "Y":  3232510.84,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226826",
+                     "X":  243848.904,
+                     "Y":  3232510.54,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 },
+                 {
+                     "NodeId":  "2170226827",
+                     "X":  243807.876,
+                     "Y":  3232512.348,
+                     "Description":  "",
+                     "IsPadMountGear":  0
+                 }
+             ]
+}

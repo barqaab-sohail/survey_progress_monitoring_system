@@ -1,0 +1,369 @@
+{
+    "fields": [
+        "SectionId",
+        "Phase1Value",
+        "Phase2Value",
+        "Phase3Value",
+        "Phase1Value2",
+        "Phase2Value2",
+        "Phase3Value2",
+        "CalibSAIFI",
+        "CalibSAIDI_Hr",
+        "CalibMAIFI",
+        "ContinuousCurrentRating",
+        "EmergencyCurrentRating",
+        "MeterIsOpen",
+        "UseDemandAsLoad",
+        "Description",
+        "Enabled",
+        "EnableReliCalibration",
+        "NearFromNode",
+        "Type",
+        "OverriddenUpstream",
+        "EnergizeYear",
+        "RetireYear",
+        "Note_",
+        "UseGrowthCurve",
+        "GrowthCurveId",
+        "UseDefDistCustZone",
+        "DefDistCustZone",
+        "UseDefSpotCustZone",
+        "DefSpotCustZone",
+        "IsColorBy",
+        "RGBColor",
+        "LocationLink",
+        "AMSLink",
+        "LockFedLoad"
+    ],
+    "same_schema": true,
+    "approved_cholistan": [
+        {
+            "section": "606041140518422.1",
+            "from": "Cholistan",
+            "to": "1140518422.1",
+            "feeder": "Cholistan",
+            "description": "606041140518422.1",
+            "populated_fields": {
+                "Phase1Value": 0,
+                "Phase2Value": 0,
+                "Phase3Value": 0,
+                "Phase1Value2": 100,
+                "Phase2Value2": 100,
+                "Phase3Value2": 100,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0,
+                "Description": "Cholistan",
+                "Enabled": 0,
+                "EnableReliCalibration": 0,
+                "NearFromNode": 1,
+                "Type": "W",
+                "OverriddenUpstream": 1,
+                "EnergizeYear": 0,
+                "RetireYear": 100,
+                "Note_": " ",
+                "UseGrowthCurve": 0,
+                "UseDefDistCustZone": 0,
+                "UseDefSpotCustZone": 0,
+                "IsColorBy": 0,
+                "RGBColor": "125,125,0",
+                "LocationLink": "*",
+                "AMSLink": " ",
+                "LockFedLoad": 0
+            },
+            "empty_strings": [
+                "GrowthCurveId",
+                "DefDistCustZone",
+                "DefSpotCustZone"
+            ]
+        },
+        {
+            "section": "606041140518422.2",
+            "from": "1140518422.1",
+            "to": "1140518422.2",
+            "feeder": "Cholistan",
+            "description": "Secondary Pole",
+            "populated_fields": {
+                "Phase1Value": 93.84,
+                "Phase2Value": 169.44,
+                "Phase3Value": 93.84,
+                "Phase1Value2": 80,
+                "Phase2Value2": 80,
+                "Phase3Value2": 80,
+                "CalibSAIFI": 2,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 5,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0,
+                "Enabled": 1,
+                "EnableReliCalibration": 0,
+                "NearFromNode": 0,
+                "Type": "I",
+                "OverriddenUpstream": 0,
+                "EnergizeYear": 0,
+                "RetireYear": 100,
+                "Note_": " ",
+                "UseGrowthCurve": 0,
+                "UseDefDistCustZone": 0,
+                "DefDistCustZone": "Unknown",
+                "UseDefSpotCustZone": 0,
+                "DefSpotCustZone": "Unknown",
+                "IsColorBy": 0,
+                "RGBColor": "102,205,170",
+                "LocationLink": "*",
+                "AMSLink": " ",
+                "LockFedLoad": 0
+            },
+            "empty_strings": [
+                "Description",
+                "GrowthCurveId"
+            ]
+        }
+    ],
+    "attached_city_mansehra": [
+        {
+            "section": "01280303081126224",
+            "from": "1190117021.2",
+            "to": "3081126224",
+            "feeder": "CITY MANSEHRA",
+            "description": "Secondary Pole",
+            "populated_fields": {
+                "Phase1Value": 10.3,
+                "Phase2Value": 10.3,
+                "Phase3Value": 10.3,
+                "Phase1Value2": 85,
+                "Phase2Value2": 85,
+                "Phase3Value2": 85,
+                "CalibSAIFI": 1,
+                "CalibSAIDI_Hr": 4,
+                "CalibMAIFI": 3,
+                "ContinuousCurrentRating": 0,
+                "EmergencyCurrentRating": 0,
+                "MeterIsOpen": 0,
+                "UseDemandAsLoad": 0,
+                "Description": "132 KVA Abotabad",
+                "Enabled": 1,
+                "EnableReliCalibration": 0,
+                "NearFromNode": 1,
+                "Type": "I",
+                "OverriddenUpstream": 1,
+                "EnergizeYear": 0,
+                "RetireYear": 100,
+                "UseGrowthCurve": 0,
+                "UseDefDistCustZone": 0,
+                "DefDistCustZone": "Unknown",
+                "UseDefSpotCustZone": 0,
+                "DefSpotCustZone": "Unknown",
+                "IsColorBy": 0,
+                "RGBColor": "125,125",
+                "LocationLink": "*",
+                "LockFedLoad": 0
+            },
+            "empty_strings": []
+        }
+    ],
+    "approved_mepco": {
+        "Alipur City 2T-11301214359.mdb": [
+            {
+                "section": "2290711301214359.2",
+                "from": "11301214359.1",
+                "to": "11301214359.2",
+                "feeder": "Alipur City 2",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "Banday ShahT-11280115272.mdb": [
+            {
+                "section": "2290211280115272.2",
+                "from": "11280115272.1",
+                "to": "11280115272.2",
+                "feeder": "Banday Shah",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "City 2T-11291214281.mdb": [
+            {
+                "section": "2290711291214281.2",
+                "from": "11291214281.1",
+                "to": "11291214281.2",
+                "feeder": "City 2",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "Faqeer ShahT-9270420041.mdb": [
+            {
+                "section": "229119270420041.2",
+                "from": "9270420041.1",
+                "to": "9270420041.2",
+                "feeder": "Faqeer Shah",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "Kallar WaliT-6170315098.mdb": [
+            {
+                "section": "36016170315098.2",
+                "from": "6170315098.1",
+                "to": "6170315098.2",
+                "feeder": "Kallar Wali",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "Latti-IIT-11120315628.mdb": [
+            {
+                "section": "2290911120315628.2",
+                "from": "11120315628.1",
+                "to": "11120315628.2",
+                "feeder": "Latti-II",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "Latti-IIT-11120315632.mdb": [
+            {
+                "section": "2290911120315632.2",
+                "from": "11120315632.1",
+                "to": "11120315632.2",
+                "feeder": "Latti-II",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "LattiT-11040315206.mdb": [
+            {
+                "section": "2290411040315206.2",
+                "from": "11040315206.1",
+                "to": "11040315206.2",
+                "feeder": "Latti",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "LattiT-11100315420.mdb": [
+            {
+                "section": "2290411100315420.2",
+                "from": "11100315420.1",
+                "to": "11100315420.2",
+                "feeder": "Latti",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ],
+        "PanjnadT-11070115261.mdb": [
+            {
+                "section": "2290511070115261.2",
+                "from": "11070115261.1",
+                "to": "11070115261.2",
+                "feeder": "Panjnad",
+                "description": "Secondary Pole",
+                "populated_fields": [],
+                "empty_strings": []
+            }
+        ]
+    },
+    "current_city_mansehra": {
+        "customer_waypoints": [
+            {
+                "section": "01280303081126224",
+                "from": "1190117021.2",
+                "to": "3081126224",
+                "feeder": "CITY MANSEHRA",
+                "description": "Secondary Distribution",
+                "populated_fields": {
+                    "Phase1Value": 10.3,
+                    "Phase2Value": 10.3,
+                    "Phase3Value": 10.3,
+                    "Phase1Value2": 85,
+                    "Phase2Value2": 85,
+                    "Phase3Value2": 85,
+                    "CalibSAIFI": 1,
+                    "CalibSAIDI_Hr": 4,
+                    "CalibMAIFI": 3,
+                    "ContinuousCurrentRating": 0,
+                    "EmergencyCurrentRating": 0,
+                    "MeterIsOpen": 0,
+                    "UseDemandAsLoad": 0,
+                    "Description": "132 KVA Abotabad",
+                    "Enabled": 1,
+                    "EnableReliCalibration": 0,
+                    "NearFromNode": 1,
+                    "Type": "I",
+                    "OverriddenUpstream": 1,
+                    "EnergizeYear": 0,
+                    "RetireYear": 100,
+                    "UseGrowthCurve": 0,
+                    "UseDefDistCustZone": 0,
+                    "DefDistCustZone": "Unknown",
+                    "UseDefSpotCustZone": 0,
+                    "DefSpotCustZone": "Unknown",
+                    "IsColorBy": 0,
+                    "RGBColor": "125,125",
+                    "LocationLink": "*",
+                    "LockFedLoad": 0
+                },
+                "empty_strings": []
+            }
+        ],
+        "poles": [
+            {
+                "section": "01280303081126224",
+                "from": "1190117021.2",
+                "to": "3081126224",
+                "feeder": "CITY MANSEHRA",
+                "description": "Secondary Distribution",
+                "populated_fields": {
+                    "Phase1Value": 10.3,
+                    "Phase2Value": 10.3,
+                    "Phase3Value": 10.3,
+                    "Phase1Value2": 85,
+                    "Phase2Value2": 85,
+                    "Phase3Value2": 85,
+                    "CalibSAIFI": 1,
+                    "CalibSAIDI_Hr": 4,
+                    "CalibMAIFI": 3,
+                    "ContinuousCurrentRating": 0,
+                    "EmergencyCurrentRating": 0,
+                    "MeterIsOpen": 0,
+                    "UseDemandAsLoad": 0,
+                    "Description": "132 KVA Abotabad",
+                    "Enabled": 1,
+                    "EnableReliCalibration": 0,
+                    "NearFromNode": 1,
+                    "Type": "I",
+                    "OverriddenUpstream": 1,
+                    "EnergizeYear": 0,
+                    "RetireYear": 100,
+                    "UseGrowthCurve": 0,
+                    "UseDefDistCustZone": 0,
+                    "DefDistCustZone": "Unknown",
+                    "UseDefSpotCustZone": 0,
+                    "DefSpotCustZone": "Unknown",
+                    "IsColorBy": 0,
+                    "RGBColor": "125,125",
+                    "LocationLink": "*",
+                    "LockFedLoad": 0
+                },
+                "empty_strings": []
+            }
+        ]
+    }
+}

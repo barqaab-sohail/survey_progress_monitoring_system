@@ -15,6 +15,7 @@
     @isset($package)
     <section class="card"><h2>2. Review before generation</h2>
         @php($simpleMode = \App\Services\Mdb\GenerationMode::simple($package['snapshot']['configuration'] ?? null))
+        <p><strong>Survey type</strong> {{ ($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints' ? 'Type 1 · Pole and customer waypoints' : 'Type 2 · Pole waypoints with customer counts' }}</p>
         <p><strong>Mode in uploaded JSON: {{ $simpleMode ? 'ON — Simple MDB Generation' : 'OFF — Full engineering validation' }}</strong></p>
         <p>{{ $simpleMode ? 'Missing engineering settings appear as optional review notes. Only the mandatory corrections below block generation.' : 'This file uses full engineering validation. To use Simple mode, enable it in the source project, verify and approve the updated survey, and download a fresh SynerGEE JSON.' }}</p>
         <p><strong>{{ implode(', ', $package['scope']['transformer_codes']) }}</strong> &middot; Batch {{ $package['source']['batch_id'] }} &middot; Revision {{ $package['source']['revision_number'] }}</p>
@@ -54,7 +55,12 @@
                 @endif
                 <p>{{ $modelReadiness['acceptance'] }} @unless($modelReadiness['complete'])Simple mode can download this draft, but missing inputs must be completed before using it for electrical analysis.@endunless</p>
             @endif
-            <p>Consumer categories are combined into one load record per survey section. Category details remain in the export provenance. An automatically created meter point marks the logical transformer-secondary link; it contains no measured readings.</p>
+            @if(($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints')
+                <p>Customer loads are assigned to their surveyed service connections.</p>
+            @else
+                <p>Consumer categories are combined into one load record per survey section.</p>
+            @endif
+            <p>Meter points mark the feeder-side and transformer secondary links. Survey-specific readings are left blank.</p>
             @if(count($payload['pv_records'] ?? []))
                 <p><strong>PV review:</strong> Recorded PV requires a generator mapping and base-year phase outputs. PV customer consumption must be supplied separately through the approved load inputs; installed solar capacity is not a consumption estimate.</p>
             @endif

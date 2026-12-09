@@ -3,9 +3,9 @@
   "tables": {
     "InstMymSwDevPos": {
       "title": "Switch-device status by year",
-      "description": "Creates one status record for each transformer and selected year. The transformer link is assigned automatically.",
+      "description": "Type 1 and Type 2 create a status record for each meter link and selected year.",
       "generated": [
-        "SectionId comes from the transformer section.",
+        "SectionId comes from the feeder-side and transformer secondary meter links.",
         "YearNumber is generated from the year range."
       ],
       "defaults": {
@@ -732,9 +732,9 @@
     },
     "InstMeterPoints": {
       "title": "Transformer meter settings",
-      "description": "Creates one meter record for each transformer. Values are model defaults from your meter reference.",
+      "description": "Type 1 and Type 2 create a feeder-side meter and a transformer secondary meter. Survey-specific readings are left blank.",
       "generated": [
-        "SectionId comes from the transformer section."
+        "SectionId comes from the final feeder-side and transformer secondary links."
       ],
       "defaults": {
         "values": {
@@ -1341,7 +1341,7 @@
     },
     "InstMymLoads": {
       "title": "Load records by year",
-      "description": "Copies generated load values into the selected modelling years. The base-year aggregate keeps the established zero-load rule.",
+      "description": "Type 1 and Type 2 copy Loads into Year 0. Later years carry customer counts and kVA with zero kW and kvar. The transformer secondary link has a Year 0 row only.",
       "generated": [
         "SectionId, customer counts, demand and capacity factor come from Loads.",
         "YearNumber is generated from the year range."

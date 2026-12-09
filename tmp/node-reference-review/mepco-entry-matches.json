@@ -1,0 +1,120 @@
+﻿{
+    "Files":  [
+                  {
+                      "File":  "A0808.mdb",
+                      "RowsScanned":  124,
+                      "DistinctEquipNumbers":  4,
+                      "EquipNumbers":  [
+                                           "2010618078",
+                                           "8160421110",
+                                           "8160421145",
+                                           "8300421574"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1308.mdb",
+                      "RowsScanned":  172,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2211117034",
+                                           "2241017145",
+                                           "2301017107",
+                                           "4020119745",
+                                           "9291118087"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1408.mdb",
+                      "RowsScanned":  108,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "4060116233",
+                                           "4060821223",
+                                           "4120623648",
+                                           "4130116282",
+                                           "4130116284"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1508.mdb",
+                      "RowsScanned":  124,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2080719800",
+                                           "3190718164",
+                                           "3240920256",
+                                           "3251017458",
+                                           "5051022823"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  },
+                  {
+                      "File":  "A1608.mdb",
+                      "RowsScanned":  158,
+                      "DistinctEquipNumbers":  5,
+                      "EquipNumbers":  [
+                                           "2220216720",
+                                           "3070819309",
+                                           "3181018577",
+                                           "3181018664",
+                                           "3220819575"
+                                       ],
+                      "Matches":  [
+
+                                  ]
+                  }
+              ],
+    "Unmatched":  [
+                      {
+                          "Model":  "Alipur City 2T-11301214359.mdb",
+                          "Code":  "T-11301214359"
+                      },
+                      {
+                          "Model":  "Banday ShahT-11280115272.mdb",
+                          "Code":  "T-11280115272"
+                      },
+                      {
+                          "Model":  "City 2T-11291214281.mdb",
+                          "Code":  "T-11291214281"
+                      },
+                      {
+                          "Model":  "Faqeer ShahT-9270420041.mdb",
+                          "Code":  "T-9270420041"
+                      },
+                      {
+                          "Model":  "Kallar WaliT-6170315098.mdb",
+                          "Code":  "T-6170315098"
+                      },
+                      {
+                          "Model":  "Latti-IIT-11120315628.mdb",
+                          "Code":  "T-11120315628"
+                      },
+                      {
+                          "Model":  "Latti-IIT-11120315632.mdb",
+                          "Code":  "T-11120315632"
+                      },
+                      {
+                          "Model":  "LattiT-11040315206.mdb",
+                          "Code":  "T-11040315206"
+                      },
+                      {
+                          "Model":  "LattiT-11100315420.mdb",
+                          "Code":  "T-11100315420"
+                      },
+                      {
+                          "Model":  "PanjnadT-11070115261.mdb",
+                          "Code":  "T-11070115261"
+                      }
+                  ]
+}

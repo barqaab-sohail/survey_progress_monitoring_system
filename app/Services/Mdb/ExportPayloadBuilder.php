@@ -23,7 +23,7 @@ class ExportPayloadBuilder
 
     public function __construct(private readonly ProjectionService $projection) {}
 
-    public function build(Revision $revision, Template $template, ?int $transformerId, string $idempotencyKey): array
+    public function build(Revision $revision, Template $template, ?int $transformerId, string $idempotencyKey, ?string $surveyNodeMode = null): array
     {
         $snapshot = $revision->snapshot;
         $configuration = $snapshot['configuration'] ?? [];
@@ -49,9 +49,19 @@ class ExportPayloadBuilder
             $this->require(! $referenceIssues, implode(' ', array_column($referenceIssues, 'message')));
             // Strip recorded meter cables from the modelling copy, including older
             // snapshots that already have cables attached to their pole sections.
-            unset($transformer['service_cables'], $transformer['service_cables_enabled']);
+            if ($surveyNodeMode === SurveyNodeMode::CUSTOMERS) {
+                $this->require(collect($transformer['entry_rows'] ?? [])->contains(fn ($row) => isset($row['composite_identifier'])),
+                    'Customer waypoint export requires verified S/E survey identities.');
+                $cables = app(ServiceCableService::class);
+                $cables->assertValid($transformer, $snapshot['waypoints'] ?? [], $snapshot['sources'] ?? [], $snapshot);
+                $transformer = $cables->attachSections($transformer);
+            } else {
+                unset($transformer['service_cables'], $transformer['service_cables_enabled']);
+            }
             foreach ($transformer['sections'] as &$section) {
-                unset($section['service_cables']);
+                if ($surveyNodeMode !== SurveyNodeMode::CUSTOMERS) {
+                    unset($section['service_cables']);
+                }
                 foreach ($section['conductors'] ?? [] as $phase => $code) {
                     $section['conductors'][$phase] = EntryLookups::libraryCode($code);
                 }
@@ -258,6 +268,8 @@ class ExportPayloadBuilder
                 $this->engineering((float) ($primary['PercentImpedance'] ?? 0) > 0 && isset($primary['PercentResistance']), 'Approved instance transformer impedance and resistance are required.');
             }
             $tables['InstPrimaryTransformers'][] = $primary;
+            $surveyWaypoints = app(SurveyWaypoint::class);
+            $firstPair = $surveyWaypoints->firstPair($transformer);
             foreach ($transformer['sections'] ?? [] as $section) {
                 $sectionPhases = $this->simple && empty($section['phases']) ? null : $this->surveyPhaseCode($section['phases']);
                 $from = $aliases['wp:'.$section['start_waypoint_id']];
@@ -268,14 +280,29 @@ class ExportPayloadBuilder
                     $points[] = $point;
                 }
                 $points[] = $this->point($waypoints, $section['end_waypoint_id']);
+                $firstSurveySpan = $surveyNodeMode !== null && $surveyWaypoints->isFirstPairSection($section, $firstPair);
+                $invalidFirstSpanElevation = $firstSurveySpan
+                    && collect($points)->contains(fn ($point) => is_numeric($point['elevation'] ?? null)
+                        && ($point['elevation'] < -500 || $point['elevation'] > 9000));
+                if ($invalidFirstSpanElevation) {
+                    // Use the surveyed horizontal route when elevation is outside the terrestrial range for pole surveys.
+                    $points = array_map(fn ($point) => array_replace($point, ['elevation' => null]), $points);
+                }
                 $length = $this->length($points, $epsg);
                 $sag = SagAllowance::apply($length, $settings['engineering']['sag_allowance_percent'] ?? null);
                 $length = $sag['length_m'];
                 $sagStatus = $sag['sag_allowance_percent'] === null ? 'not_configured' : ($length === null ? 'unresolved' : 'applied');
-                $elevationStatus = ProjectionService::elevationStatus($points);
+                $elevationStatus = $invalidFirstSpanElevation ? 'horizontal_invalid_elevation' : ProjectionService::elevationStatus($points);
                 $lengthSource = count($points) > 2 ? 'survey_geometry' : 'endpoint_estimate';
                 if (($section['measured_length_m'] ?? null) !== null) {
-                    $this->engineering(! empty($section['length_approved_by']) && ! empty($section['measured_length_reason']), 'Measured length override needs verifier approval and a reason.');
+                    $approvedMeasurement = ! empty($section['length_approved_by']) && ! empty($section['measured_length_reason']);
+                    if ($firstSurveySpan) {
+                        $this->require($approvedMeasurement && is_numeric($section['measured_length_m'])
+                            && is_finite((float) $section['measured_length_m']) && $section['measured_length_m'] > 0,
+                            'The first pole span needs a positive measured length, verifier approval and a reason.');
+                    } else {
+                        $this->engineering($approvedMeasurement, 'Measured length override needs verifier approval and a reason.');
+                    }
                     $length = (float) $section['measured_length_m'];
                     $lengthSource = 'approved_measured';
                     $sag['sag_allowance_percent'] = null;
@@ -353,7 +380,7 @@ class ExportPayloadBuilder
             foreach ($aliases as $nodeId) {
                 $this->require(isset($reachable[$nodeId]), 'A mapped node is disconnected from its feeder.');
             }
-            $nodeContexts[] = ['transformer' => $transformer, 'waypoints' => $waypoints, 'network' => $network, 'aliases' => $aliases, 'source_section_ids' => $sourceSectionIds];
+            $nodeContexts[] = ['transformer' => $transformer, 'waypoints' => $waypoints, 'network' => $network, 'aliases' => $aliases, 'source_section_ids' => $sourceSectionIds, 'survey_node_mode' => $surveyNodeMode];
         }
         $tables['Node'] = array_values($nodes);
         $tables['InstFeeders'] = array_values($feeders);
@@ -384,25 +411,35 @@ class ExportPayloadBuilder
         $generated = (new InstSectionGeneration)->apply($tables, $nodeContexts, $provenance, $loadProvenance, isset($settings['mdb_table_defaults']) ? $profiles['InstSection'] : null, $snapshot['waypoints'] ?? []);
         $tables = $generated['tables'];
         $provenance = $generated['provenance'];
+        if ($surveyNodeMode !== null) {
+            foreach ($provenance as $span) {
+                if ($span['length_source'] === 'workbook_static') {
+                    $this->omissions[] = 'First pole span '.$span['section_id'].' uses the configured length of '.$span['model_length_m'].' m because a positive surveyed or approved measured length is unavailable.';
+                }
+            }
+        }
         $loadProvenance = $generated['loadProvenance'];
         // Yearly meter rows require their InstMeterPoints parent, including in older v1 JSON.
         $meterPoints = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints'], $nodeContexts, $provenance);
         $tables['InstMeterDmd'] = (new InstMeterDmdTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMeterDmd']);
         $tables['InstMeterPoints'] = $meterPoints;
-        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMymMeter']);
-        $tables['InstMymSwDevPos'] = (new InstMymSwDevPosTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymSwDevPos']);
-        // Annual records share the final phase allocations and apply
-        // their own numeric blank-to-zero defaults.
-        $annualLoads = (new LoadsTableGeneration)->apply($tables, $nodeContexts, $provenance, $configuration, false);
-        $tables['InstMymLoads'] = (new InstMymLoadsGeneration)->apply($annualLoads, $tables['InstSection'], $profiles['InstMymLoads']);
-        $tables['Loads'] = (new LoadsTableGeneration)->apply($tables, $nodeContexts, $provenance, $configuration);
+        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMymMeter'], $surveyNodeMode !== null);
+        $tables['InstMymSwDevPos'] = (new InstMymSwDevPosTableGeneration)->apply(
+            $tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymSwDevPos'], $surveyNodeMode !== null ? $meterPoints : null);
+        $loadGenerator = new LoadsTableGeneration;
+        $annualLoads = $surveyNodeMode === null ? $loadGenerator->apply($tables, $nodeContexts, $provenance, $configuration, false) : null;
+        $tables['Loads'] = $loadGenerator->apply($tables, $nodeContexts, $provenance, $configuration);
+        $tables['InstMymLoads'] = (new InstMymLoadsGeneration)->apply(
+            $annualLoads ?? $tables['Loads'], $tables['InstSection'], $profiles['InstMymLoads'], $surveyNodeMode !== null);
 
         return [
             'payload_version' => 1, 'mapping_version' => $version, 'idempotency_key' => $idempotencyKey,
             'revision' => ['id' => $revision->id, 'number' => $revision->number, 'sha256' => $revision->sha256],
             'template' => ['code' => $template->code, 'version' => $template->version, 'sha256' => $template->sha256, 'synergee_version' => $template->synergee_version, 'permitted_static_tables' => $template->metadata['permitted_static_tables'] ?? []],
             'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'export_revision' => self::EXPORT_REVISION,
-                'duplicate_transformer_meter_rows' => false, 'meter_points_at_first_e' => true],
+                'duplicate_transformer_meter_rows' => false, 'meter_points_at_first_e' => $surveyNodeMode === null,
+                'meter_points_at_transformer_links' => $surveyNodeMode !== null, 'switch_positions_at_meter_points' => $surveyNodeMode !== null]
+                + ($surveyNodeMode === null ? [] : ['survey_node_mode' => $surveyNodeMode]),
             'tables' => $tables, 'provenance' => $provenance, 'load_provenance' => $loadProvenance,
             'sources' => array_map(fn ($source) => array_intersect_key($source, array_flip(['id', 'kind', 'original_name', 'sha256', 'bytes', 'version', 'uploaded_by'])), $snapshot['sources'] ?? []),
             'pv_records' => array_merge(...array_map(fn ($t) => $t['pv_records'] ?? [], $transformers)),

@@ -29,14 +29,14 @@ class ExportService
         private readonly AuditService $audit,
     ) {}
 
-    public function request(SurveyBatch $batch, User $actor, ?int $transformerId = null): ExportJob
+    public function request(SurveyBatch $batch, User $actor, ?int $transformerId = null, ?string $surveyNodeMode = null): ExportJob
     {
         if ($batch->staged_workflow) {
             $this->access->authorize($actor, $batch, 'generate');
         }
         $this->access->authorize($actor, $batch, 'export');
 
-        return DB::transaction(function () use ($batch, $actor, $transformerId) {
+        return DB::transaction(function () use ($batch, $actor, $transformerId, $surveyNodeMode) {
             $locked = SurveyBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
             $this->access->authorize($actor, $locked, $locked->staged_workflow ? 'generate' : 'export');
             $revision = $this->assertApproved($locked);
@@ -52,6 +52,9 @@ class ExportService
             }
             $mappingVersion = $revision->snapshot['configuration']['settings']['mapping']['version'] ?? ($simple ? ExportPayloadBuilder::EXTENDED_VERSION : ExportPayloadBuilder::VERSION);
             $identity = [$revision->sha256, $transformerId ?? 'feeder', $template->sha256, $mappingVersion, ProjectionService::LENGTH_METHOD, ExportPayloadBuilder::EXPORT_REVISION];
+            if ($surveyNodeMode !== null) {
+                $identity[] = 'survey-layout-v10:'.$surveyNodeMode;
+            }
             if ($manifest) {
                 $identity[] = $this->snapshots->hash($manifest);
             }
@@ -60,7 +63,9 @@ class ExportService
             if ($existing) {
                 return $existing;
             }
-            $payload = $this->payloads->build($revision, $template, $transformerId, $key);
+            $payload = $surveyNodeMode === null
+                ? $this->payloads->build($revision, $template, $transformerId, $key)
+                : $this->payloads->build($revision, $template, $transformerId, $key, $surveyNodeMode);
             if ($manifest) {
                 $payload['generation_inputs'] = $manifest;
             }

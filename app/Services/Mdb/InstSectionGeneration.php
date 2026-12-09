@@ -7,6 +7,10 @@ use Illuminate\Validation\ValidationException;
 /** Rebuild only the section table, resolving every endpoint against the already generated Nodes. */
 class InstSectionGeneration
 {
+    public const SERVICE_CABLE_DESCRIPTION = 'Service Cable';
+
+    private const STARTING_LINK_LENGTH_M = 1.0;
+
     private array $profile;
 
     public function apply(array $tables, array $contexts, array $provenance, array $loadProvenance, ?array $profile = null, array $waypoints = []): array
@@ -26,6 +30,7 @@ class InstSectionGeneration
         $rules = new SectionGenerationRules;
         foreach ($contexts as $context) {
             $transformer = $context['transformer'];
+            $mode = $context['survey_node_mode'] ?? null;
             $entries = $transformer['entry_rows'] ?? [];
             $label = 'Transformer '.$transformer['code'];
             $sourceIds = $context['source_section_ids'];
@@ -67,12 +72,13 @@ class InstSectionGeneration
                 unset($sections[$old]);
             }
             $this->put($sections, $this->row($supply, $feederId, $feeder, $feeder, $s['NodeId'],
-                $this->phaseCode(array_values(array_diff($phaseSet, ['N']))), 'Feeder', null, $this->conductors($options['SupplyConductor'], null, $phaseSet)));
+                $this->phaseCode(array_values(array_diff($phaseSet, ['N']))), 'Feeder', $mode === null ? null : self::STARTING_LINK_LENGTH_M, $this->conductors($options['SupplyConductor'], null, $phaseSet)));
             $this->put($sections, $this->row($supply, $transformerId, $feeder, $s['NodeId'], $terminal['NodeId'],
-                $this->phaseCode($phaseSet), 'Transformer', $options['TransformerLengthM'], $this->conductors($options['TransformerConductor'], $options['TransformerConductor'], $phaseSet), $options['TransformerLoadConnection']));
+                $this->phaseCode($phaseSet), 'Transformer', $mode === null ? $options['TransformerLengthM'] : self::STARTING_LINK_LENGTH_M,
+                $this->conductors($options['TransformerConductor'], $options['TransformerConductor'], $phaseSet), $options['TransformerLoadConnection']));
             $remap[$primaryOld] = $transformerId;
-            // Reuse the section created for this relationship; never format a separate device ID.
-            $primarySections[$primaryOld]['SectionId'] = $transformerId;
+            // Approved surveys place the primary transformer on the feeder-side link.
+            $primarySections[$primaryOld]['SectionId'] = $mode === null ? $transformerId : $feederId;
             $remap[$otherSource] = $firstPoleId;
             foreach ($transformer['sections'] as $survey) {
                 $survey = $this->withSourceConductors($survey, $entries);
@@ -86,11 +92,16 @@ class InstSectionGeneration
                 $from = $this->node($nodes, $old['FromNodeId'], $label);
                 $id = $this->id($rules, $code, $entry);
                 $isFirst = $survey['id'] == $firstSection['id'];
-                $length = $isFirst ? $options['FirstPoleLengthM'] : ($old['SectionLength_MUL'] ?? null);
-                $elevation = collect($provenance)->firstWhere('section_id', $oldId)['elevation_status'] ?? null;
+                $length = $old['SectionLength_MUL'] ?? null;
+                $span = collect($provenance)->firstWhere('section_id', $oldId);
+                $elevation = $span['elevation_status'] ?? null;
+                if ($isFirst && ($mode === null || $length === null || $length <= 0)) {
+                    $length = $options['FirstPoleLengthM'];
+                    $staticLengths[$oldId] = $length;
+                }
                 $this->check($isFirst || ($length !== null && ($elevation === 'elevation_adjusted' || ($survey['measured_length_m'] ?? null) !== null)),
                     $label.', E '.$entry['waypoint_reference'].': pole span requires recorded elevation or an approved measured length.');
-                $assignments = (new ConsumerPhaseConnections)->build($survey, $entries, $transformer['pv_records'] ?? [], $label.', E '.$entry['waypoint_reference']);
+                $assignments = $mode === SurveyNodeMode::POLES ? [] : SurveyNodeMode::connections($survey, $transformer, $label.', E '.$entry['waypoint_reference'], $mode);
                 $phases = $this->phases($survey, $label);
                 $conductors = [];
                 foreach (['R' => 'PhaseConductorId', 'Y' => 'PhaseConductor2Id', 'B' => 'PhaseConductor3Id', 'N' => 'NeutralConductorId'] as $phase => $field) {
@@ -99,16 +110,16 @@ class InstSectionGeneration
                     $conductors[$field] = in_array($phase, $phases, true) ? $value : null;
                 }
                 $this->put($sections, $this->row($old, $id, $feeder, $isFirst ? $terminal['NodeId'] : $from['NodeId'], $to['NodeId'],
-                    $this->phaseCode($phases), 'Secondary Pole', $length, $conductors));
+                    $this->phaseCode($phases), $mode === null ? 'Secondary Pole' : 'Secondary Distribution', $length, $conductors));
                 $remap[$oldId] = $id;
-                if ($isFirst) {
-                    $staticLengths[$oldId] = $options['FirstPoleLengthM'];
-                }
                 if ($assignments !== []) {
                     $this->check(in_array('N', $phases, true), $label.': consumer sections require confirmed neutral availability.');
                     $defaultCableLength = null;
                     foreach ($assignments as $connection) {
-                        $recordedCable = app(ServiceCableService::class)->forConnection($survey, $connection);
+                        if ($mode === SurveyNodeMode::CUSTOMERS && $connection['kind'] === 'pv') {
+                            continue;
+                        }
+                        $recordedCable = $connection['cable'] ?? app(ServiceCableService::class)->forConnection($survey, $connection);
                         if ($recordedCable) {
                             $meter = app(ServiceCableService::class)->point($recordedCable, $waypoints);
                             $pole = $context['waypoints'][(string) $survey['end_waypoint_id']] ?? collect($waypoints)->firstWhere('id', $survey['end_waypoint_id']);
@@ -125,7 +136,7 @@ class InstSectionGeneration
                         $cableCode = EntryLookups::libraryCode($recordedCable['conductor_code'] ?? $options['ConsumerConductor']);
                         $cableConductors = $this->conductors($cableCode, $cableCode, str_split($connection['phase'].'N'));
                         $this->put($sections, $this->row($old, $customerId, $feeder, $to['NodeId'], $customer['NodeId'],
-                            $connection['phase'].'N', 'Secondary Pole', $cable, $cableConductors));
+                            $connection['phase'].'N', $mode === SurveyNodeMode::CUSTOMERS ? self::SERVICE_CABLE_DESCRIPTION : 'Secondary Pole', $cable, $cableConductors));
                         if ($recordedCable) {
                             $serviceCableProvenance[] = ['service_cable_id' => $recordedCable['id'], 'section_id' => $customerId,
                                 'from_node_id' => $to['NodeId'], 'to_node_id' => $customer['NodeId'], 'meter_identity' => $recordedCable['composite_identifier'],
