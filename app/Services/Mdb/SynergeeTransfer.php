@@ -137,8 +137,10 @@ class SynergeeTransfer
         return $package;
     }
 
-    public function inspect(array $package, ?string $gpx = null): array
+    public function inspect(array $package, ?string $gpx = null, ?string $surveyNodeMode = null): array
     {
+        Validator::make(['survey_node_mode' => $surveyNodeMode], ['survey_node_mode' => SurveyNodeMode::RULE])->validate();
+        $surveyNodeMode ??= $package['scope']['survey_node_mode'] ?? SurveyNodeMode::POLES;
         if ($gpx !== null) {
             $this->verifyGpx($package, $gpx);
         }
@@ -203,7 +205,7 @@ class SynergeeTransfer
                 $revision->id = $package['source']['revision_id'];
                 $template = new Template($snapshot['template'] + ['active' => true]);
                 $payload = $this->builder->build($revision, $template, $package['scope']['transformer_id'], $package['sha256'],
-                    $package['scope']['survey_node_mode'] ?? SurveyNodeMode::POLES);
+                    $surveyNodeMode);
                 $this->require(count($payload['tables']['InstPrimaryTransformers']) === count($snapshot['transformers']), 'The mapper omitted a selected transformer.');
                 $expectedSections = array_sum(array_map(fn ($t) => count($t['sections']), $snapshot['transformers']));
                 $this->require(count($payload['provenance']) === $expectedSections, 'The mapper omitted a verified survey section.');
@@ -226,7 +228,7 @@ class SynergeeTransfer
             }
         }
 
-        return ['package' => $package, 'payload' => $payload ?? null, 'issues' => $errors, 'warnings' => $warnings,
+        return ['package' => $package, 'surveyNodeMode' => $surveyNodeMode, 'payload' => $payload ?? null, 'issues' => $errors, 'warnings' => $warnings,
             'modelReadiness' => $payload ? app(ModelReadiness::class)->inspect($payload) : null];
     }
 
@@ -250,13 +252,13 @@ class SynergeeTransfer
         return null;
     }
 
-    public function generate(array $package): string
+    public function generate(array $package, ?string $surveyNodeMode = null): string
     {
         $this->require(PHP_OS_FAMILY === 'Windows', 'Local SynerGEE MDB generation requires Windows with Access DAO/ACE.');
         $timeout = max(1, (int) config('mdb_workflow.offline_timeout', 900));
         app(ExecutionTimeLimit::class)->extend($timeout);
         $package = $this->read(json_encode($package, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
-        $inspection = $this->inspect($package);
+        $inspection = $this->inspect($package, null, $surveyNodeMode);
         $this->require($inspection['issues'] === [], 'Correct these inputs in production, obtain verification and download new JSON: '.implode(' ', array_column($inspection['issues'], 'message')));
         $payload = $inspection['payload'];
         $directory = 'synergee-offline/'.Str::uuid();

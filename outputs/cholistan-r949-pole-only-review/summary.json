@@ -1,0 +1,82 @@
+{
+  "counts": {
+    "generated": {
+      "InstFeeders": 1,
+      "InstMeterDmd": 96,
+      "InstMeterPoints": 2,
+      "InstMymLoads": 81,
+      "InstMymMeter": 3,
+      "InstMymSwDevPos": 22,
+      "InstPrimaryTransformers": 1,
+      "InstSection": 42,
+      "Loads": 41,
+      "Node": 43,
+      "SAI_Control": 1
+    },
+    "approved": {
+      "InstFeeders": 1,
+      "InstMeterDmd": 96,
+      "InstMeterPoints": 2,
+      "InstMymLoads": 57,
+      "InstMymMeter": 3,
+      "InstMymSwDevPos": 22,
+      "InstPrimaryTransformers": 1,
+      "InstSection": 37,
+      "Loads": 29,
+      "Node": 38,
+      "SAI_Control": 1
+    },
+    "previous": {
+      "InstFeeders": 1,
+      "InstMeterDmd": 96,
+      "InstMeterPoints": 2,
+      "InstMymLoads": 1025,
+      "InstMymMeter": 3,
+      "InstMymSwDevPos": 22,
+      "InstPrimaryTransformers": 1,
+      "InstSection": 514,
+      "Loads": 513,
+      "Node": 515,
+      "SAI_Control": 1
+    }
+  },
+  "totals": {
+    "generated": {
+      "Customers": 473.0,
+      "Kva": 1429.0,
+      "Kw": 0,
+      "Kvar": 0
+    },
+    "approved": {
+      "Customers": 82.0,
+      "Kva": 248.0,
+      "Kw": 68.20664001538357,
+      "Kvar": 51.378087894917144
+    },
+    "previous": {
+      "Customers": 473.0,
+      "Kva": 1429.0,
+      "Kw": 0,
+      "Kvar": 0
+    }
+  },
+  "extra_empty_reference_tables": [
+    "InstCustomers",
+    "InstDashboards",
+    "InstDevices",
+    "InstDistSubs",
+    "InstMicroSource",
+    "InstMymCustomers",
+    "InstMymGenerators",
+    "InstPins",
+    "InstStory",
+    "InstStoryItem",
+    "InstSwGroups"
+  ],
+  "changed_tables_vs_previous": [
+    "InstMymLoads",
+    "InstSection",
+    "Loads",
+    "Node"
+  ]
+}

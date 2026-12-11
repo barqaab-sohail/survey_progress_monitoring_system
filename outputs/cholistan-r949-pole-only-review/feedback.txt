@@ -1,0 +1,60 @@
+﻿MDB COMPARISON FEEDBACK - 11 December 2026
+
+Reviewed: 12803_t-1190117021_batch-65_r949 (5).mdb
+Approved reference: CholistanT-1140518422.mdb
+Additional control: 12803_t-1190117021_batch-65_r949 (4).mdb
+
+VERDICT
+The requested pole-only export works in this file. No consumer service cable nodes or sections remain. Consumer and kVA totals are preserved against the previous export. This is a structural/data review, not a Synergi load-flow acceptance test. Resolve the source elevation/length issue and review phase allocation before relying on electrical results.
+
+ROW COUNTS (new / previous / Cholistan)
+Node: 43 / 515 / 38
+InstSection: 42 / 514 / 37
+Loads: 41 / 513 / 29
+InstMymLoads: 81 / 1025 / 57
+InstPrimaryTransformers: 1 / 1 / 1
+InstMeterPoints: 2 / 2 / 2
+InstMeterDmd: 96 / 96 / 96
+InstMymMeter: 3 / 3 / 3
+InstMymSwDevPos: 22 / 22 / 22
+Service Cable sections: 0 / 472 / 0
+
+PRESERVATION AND CONNECTIONS
+Only Node, InstSection, Loads and InstMymLoads data changed from the previous r949 MDB. Schema and relationships are unchanged from that file. All 42 retained sections match the previous records exactly. No duplicate node/section IDs, self-connections, missing section endpoints or orphan SectionId references were found among populated tables. All 43 nodes are connected in one tree. Transformer terminal .1/.2 nodes remain; they are not consumer service cables.
+New sections comprise 40 Secondary Distribution spans, one feeder link and one transformer link. Loads has 40 span records plus one zero-load transformer record. InstMymLoads contains 41 base-year and 40 year-1 records.
+
+CONSUMERS AND LOADS
+New and previous r949: 473 consumers, 1429 kVA.
+Cholistan: 82 consumers, 248 kVA; this is another survey/transformer and totals should not be forced to match.
+Matching r949 JSON contains RS 394, RL 4, SC 74 (472 non-PV consumers), plus one PV consumer. Category rates yield 1424 kVA plus the 5 kVA PV consumption allocation = 1429 kVA. MDB Loads combines categories into phase totals; it does not retain separate RS/RL/SC count columns.
+Both years in the new file retain 473 consumers and 1429 kVA. kW and kvar are zero, as in the prior r949 export. These category-derived kVA values do not establish measured/diversified operating demand or transformer overload.
+
+PHASE ALLOCATION IS DIFFERENT
+Previous R/Y/B customers: 177.666667 / 149.666667 / 145.666667
+New R/Y/B customers: 165.166667 / 166.166667 / 141.666667
+Previous R/Y/B kVA: 536.333333 / 452.333333 / 440.333333
+New R/Y/B kVA: 498.833333 / 501.833333 / 428.333333
+Existing pole-only rules use recorded pole phase counts where supplied and otherwise share totals across connected phases. The aggregate is preserved; the original service-connection phase distribution is not identical. Confirm whether this is the desired modelling policy.
+
+PRIORITY ISSUE: SOURCE ELEVATIONS / LENGTHS
+New total stored section length: 55137.838706 m, including two 1 m source links.
+Cholistan stored total: 1453.423485 m.
+New distribution spans' straight horizontal endpoint distances sum to approximately 1457.331831 m. This horizontal sum is a diagnostic, not an approved replacement for measured/elevation/sag-adjusted lengths.
+Examples (SectionId / stored length / horizontal endpoint distance):
+01280303081126417 / 18791.16 m / 36.21 m
+01280303081126287 / 11357.20 m / 5.95 m
+01280303081126257 / 7463.57 m / 58.39 m
+01280303081126233 / 6284.37 m / 55.81 m
+01280303081126254 / 4927.25 m / 104.37 m
+The r949 JSON records elevations 20000 m at waypoints 224/225, 13715.877 m at 233, 8789.7334 m at 254, 6252.5322 m at 257, 2358.6758 m at 287 and 1208.875 m at 417. These large vertical differences explain the inflated 3D lengths. All retained section lengths are identical to the previous MDB, so this is not introduced by suppressing service cables. Validate the source GPX elevations, correct/reverify the survey and regenerate; do not silently substitute unverified lengths.
+
+SCHEMA / DEFAULTS COMPARED WITH CHOLISTAN
+New: 51 tables, 42 relationships. Cholistan: 62 tables, 50 relationships.
+All populated Cholistan table names exist in the new file. The 11 tables present only in Cholistan are empty: InstCustomers, InstDashboards, InstDevices, InstDistSubs, InstMicroSource, InstMymCustomers, InstMymGenerators, InstPins, InstStory, InstStoryItem, InstSwGroups.
+All shared tables have the same column names/types/sizes. InstMeterDmd differs in AllowZeroLength for SectionId, Season and DayType. Index names and several relationships also differ; the new file is not an exact schema clone. These differences already exist in the previous r949 MDB and are unrelated to the new choice. Target-application testing remains necessary to establish full compatibility.
+Frequency is 50 in the new file and 60 in Cholistan. Both declare Metric units, Synergi Electric 6.29.0 and WGS 1984 UTM Zone 43N. Retain project-approved settings rather than copying a reference default solely to match it.
+New transformer equipment is 200 KVA; Cholistan is 50 KVA. Both show SpecNomKv 4.16 with NomKvMode C. Equipment voltage/connection suitability must be verified against the actual warehouse; matching a field alone does not validate it.
+Meter tables retain the same counts as Cholistan, but new meter readings are blank whereas Cholistan has readings. New blank readings are unchanged from the previous r949 export; no readings should be invented to match the reference.
+
+METHOD / LIMITS
+MDB tables were opened read-only via DAO; saved queries, macros and modules were not executed. The new file was open in another application, so separate review copies were inspected. A second copy had identical table data, schema and relationships to the first despite a binary hash change. No source MDB or application code was edited. Matching r949 JSON was used only to explain category totals and elevations. No load-flow or target Synergi import was performed.

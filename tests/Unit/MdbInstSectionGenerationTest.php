@@ -274,8 +274,8 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame('81026014.9', $row['ToNodeId']);
         $this->assertNull($row['PhaseConductorId']);
         $this->assertNull($row['PhaseConductor3Id']);
-        $this->assertSame('PVC 07/0.052', $row['PhaseConductor2Id']);
-        $this->assertSame('PVC 07/0.052', $row['NeutralConductorId']);
+        $this->assertSame('PVC 7/0.052', $row['PhaseConductor2Id']);
+        $this->assertSame('PVC 7/0.052', $row['NeutralConductorId']);
         $this->assertSame(14.62, $row['SectionLength_MUL']);
         $this->assertSame($nodes['81026014']['X'] + 0.01, $nodes[$row['ToNodeId']]['X']);
         $this->assertSame($nodes['81026014']['Y'] + 0.01, $nodes[$row['ToNodeId']]['Y']);
@@ -430,13 +430,13 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame(['00040711131222104', '00040711131222104.1', '00040701081026001'], array_column(array_slice($rows, 0, 3), 'SectionId'));
         $this->assertSame([null, 0.0, 10.0], array_column(array_slice($rows, 0, 3), 'SectionLength_MUL'));
         $this->assertSame(['Feeder', 'Transformer', 'Secondary Pole'], array_column(array_slice($rows, 0, 3), 'Description'));
-        $this->assertSame(['500 MCM', '07/.052', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
+        $this->assertSame(['500 MCM', 'PVC 7/0.052', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
         $this->assertSame(['RYB', 'RYBN', 'RYBN'], array_column(array_slice($rows, 0, 3), 'SectionPhases'));
         $this->assertSame(['RN', 'YN', 'BN'], array_column(array_slice($rows, 3, 3), 'SectionPhases'));
         $byId = array_column($rows, null, 'SectionId');
         $this->assertSame(14.62, $byId['00040701081026001.1']['SectionLength_MUL']);
         $this->assertSame(12.34, $byId['00040701081026002.1']['SectionLength_MUL']);
-        $this->assertSame('PVC 07/0.052', $byId['00040701081026002.10']['NeutralConductorId']);
+        $this->assertSame('PVC 7/0.052', $byId['00040701081026002.10']['NeutralConductorId']);
         $this->assertSame('81026002.10', $byId['00040701081026002.10']['ToNodeId']);
         $span = app(ProjectionService::class)->length($s['waypoints'], 32643);
         $this->assertEqualsWithDelta($span, $byId['00040701081026002']['SectionLength_MUL'], 1e-8);
@@ -452,18 +452,25 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame(10.0, $payload['provenance'][0]['model_length_m']);
     }
 
-    public function test_saved_old_transformer_conductor_uses_updated_id_in_future_generation(): void
+    public function test_legacy_conductor_ids_are_corrected_only_in_generated_sections(): void
     {
         $s = self::snapshot();
         $profile = (new \App\Services\Mdb\MdbTableDefaults)->legacy();
         $profile['tables']['InstSection']['options']['TransformerConductor'] = '4/C 07/.052';
+        $profile['tables']['InstSection']['options']['ConsumerConductor'] = 'PVC 07/0.052';
         $s['configuration']['settings']['mdb_table_defaults'] = $profile;
+        $before = $s;
 
         $rows = $this->build($s)['tables']['InstSection'];
         $transformer = collect($rows)->firstWhere('Description', 'Transformer');
         foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id', 'NeutralConductorId'] as $field) {
-            $this->assertSame('07/.052', $transformer[$field]);
+            $this->assertSame('PVC 7/0.052', $transformer[$field]);
         }
+        $consumer = collect($rows)->first(fn ($row) => str_ends_with($row['SectionId'], '.10'));
+        $this->assertSame('PVC 7/0.052', $consumer['NeutralConductorId']);
+        $this->assertSame($before, $s);
+        $this->assertSame('07/.052', (new \App\Services\Mdb\MdbTableDefaults)->table('InstSection')['options']['TransformerConductor']);
+        $this->assertSame('PVC 07/0.052', (new \App\Services\Mdb\MdbTableDefaults)->table('InstSection')['options']['ConsumerConductor']);
     }
 
     public function test_loads_cover_final_sections_with_text_ids_blank_descriptions_and_saved_settings(): void
@@ -652,9 +659,9 @@ class MdbInstSectionGenerationTest extends TestCase
         $s['transformers'][0]['sections'][1]['consumers'][] = ['category' => 'rl', 'count' => '0'];
         $rows = array_column($this->build($s)['tables']['InstSection'], null, 'SectionId');
         $this->assertSame('500 MCM', $rows['00040711131222104']['PhaseConductorId']);
-        $this->assertSame('07/.052', $rows['00040711131222104.1']['PhaseConductorId']);
+        $this->assertSame('PVC 7/0.052', $rows['00040711131222104.1']['PhaseConductorId']);
         $this->assertSame('GNAT', $rows['00040701081026002']['PhaseConductorId']);
-        $this->assertSame('PVC 07/0.052', $rows['00040701081026002.1']['PhaseConductorId']);
+        $this->assertSame('PVC 7/0.052', $rows['00040701081026002.1']['PhaseConductorId']);
     }
 
     public function test_optional_transformer_section_pointers_are_remapped_without_changing_placeholders(): void

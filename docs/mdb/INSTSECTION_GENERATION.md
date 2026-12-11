@@ -47,7 +47,7 @@ Consumer/PV cable length is `round(((height_in_feet - 4) * 0.3048) / 0.667, 2)`,
 
 Later pole spans retain the existing projected 3D polyline method, recorded elevation, explicit sag allowance and approved measured-length handling. Missing elevation is reported rather than silently accepted as a horizontal span. Node drawing offsets do not alter surveyed spans.
 
-Feeder conductors are 500 MCM; transformer conductors are 07/.052; connection conductors are PVC 07/0.052. Pole conductors remain the actual PDF mapping: A -> ANT, GN -> GNAT, W -> WASP, etc.; ANT is never used as an unrecorded fallback. Labels belong in Description; PositionCode stays integer 0. ExpFactRepair is 0 as requested. Other populated workbook configuration fields are applied to the described roles, while fields the workbook leaves unspecified retain existing mapped values. Application settings and schema defaults themselves are not edited.
+Feeder conductors are 500 MCM; transformer and connection conductors are written with the approved warehouse ID PVC 7/0.052 during Synergee MDB generation. Older conductor IDs in saved settings are translated for the generated rows only. Pole conductors remain the actual PDF mapping: A -> ANT, GN -> GNAT, W -> WASP, etc.; ANT is never used as an unrecorded fallback. Labels belong in Description; PositionCode stays integer 0. ExpFactRepair is 0 as requested. Other populated workbook configuration fields are applied to the described roles, while fields the workbook leaves unspecified retain existing mapped values. Application settings and schema defaults themselves are not edited.
 
 ## Verification and source review
 
@@ -74,8 +74,8 @@ Verification artifacts are retained under `tmp/instsection-step-review/`, includ
 | 4 | ToNodeId | Text(32) | Yes | Actual generated Node; consumer/PV endpoints come from the shared phase plan. |
 | 5 | SectionPhases | Text(5) | No | Verified available phases; recorded allocations first, then unallocated rotation. Fixed R/Y/B/N slots. |
 | 6 | Description | Text(100) | No | Feeder / Transformer / Secondary Pole, according to workbook role. |
-| 7 | PhaseConductorId | Text(32) | No | Feeder 500 MCM; transformer 07/.052; pole PDF R conductor; connection PVC 07/0.052; NULL for Y-only PV. |
-| 8 | NeutralConductorId | Text(32) | No | Feeder NULL; transformer 07/.052; pole PDF N conductor; connection PVC 07/0.052. |
+| 7 | PhaseConductorId | Text(32) | No | Feeder 500 MCM; transformer PVC 7/0.052; pole PDF R conductor; connection PVC 7/0.052; NULL for Y-only PV. |
+| 8 | NeutralConductorId | Text(32) | No | Feeder NULL; transformer PVC 7/0.052; pole PDF N conductor; connection PVC 7/0.052. |
 | 9 | PhaseToPhaseSpacing_MUL | Double | No | `121.9` (workbook) |
 | 10 | PhaseToNeutralSpacing_MUL | Double | No | `91.4` (workbook) |
 | 11 | AveHeightAboveGround_MUL | Double | No | `9.1` (workbook) |

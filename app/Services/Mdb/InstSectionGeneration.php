@@ -17,9 +17,11 @@ class InstSectionGeneration
     {
         $this->profile = $profile ?? (new MdbTableDefaults)->table('InstSection');
         $options = $this->profile['options'];
-        // Older saved profiles still carry the former transformer conductor ID.
-        if ($options['TransformerConductor'] === '4/C 07/.052') {
-            $options['TransformerConductor'] = '07/.052';
+        // Resolve conductor IDs used by older saved profiles to the approved library ID.
+        foreach (['TransformerConductor', 'ConsumerConductor'] as $key) {
+            if (in_array($options[$key], ['4/C 07/.052', '07/.052', 'PVC 07/0.052'], true)) {
+                $options[$key] = 'PVC 7/0.052';
+            }
         }
         $nodes = array_column($tables['Node'], null, 'NodeId');
         $original = array_column($tables['InstSection'], null, 'SectionId');

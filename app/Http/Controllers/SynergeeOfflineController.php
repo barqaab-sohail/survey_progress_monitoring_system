@@ -63,10 +63,11 @@ class SynergeeOfflineController extends Controller
     {
         $this->authorizeLocal();
         try {
-            $request->validate(['file' => 'required|file|extensions:json|max:30720', 'gpx' => 'nullable|file|extensions:gpx|max:10240']);
+            $request->validate(['file' => 'required|file|extensions:json|max:30720', 'gpx' => 'nullable|file|extensions:gpx|max:10240',
+                'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
             $json = $request->file('file')->get();
             $package = $transfer->read($json);
-            $inspection = $transfer->inspect($package, $request->file('gpx')?->get());
+            $inspection = $transfer->inspect($package, $request->file('gpx')?->get(), $request->input('survey_node_mode'));
         } catch (ValidationException $exception) {
             throw $exception->redirectTo(route('mdb-workflow.offline-synergee.index'));
         }
@@ -78,9 +79,10 @@ class SynergeeOfflineController extends Controller
     {
         $this->authorizeLocal();
         try {
-            $request->validate(['package' => 'required|string|max:31457280']);
+            $request->validate(['package' => 'required|string|max:31457280',
+                'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
             $package = $transfer->read($request->string('package')->toString());
-            $path = $transfer->generate($package);
+            $path = $transfer->generate($package, $request->input('survey_node_mode'));
         } catch (ValidationException $exception) {
             throw $exception->redirectTo(route('mdb-workflow.offline-synergee.index'));
         }

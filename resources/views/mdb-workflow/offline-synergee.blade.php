@@ -8,6 +8,14 @@
         <form method="POST" action="{{ route('mdb-workflow.offline-synergee.preview') }}" enctype="multipart/form-data">@csrf
             <div class="mdb-fields">
                 <label>SynerGEE JSON (up to 30 MB)<input type="file" name="file" accept=".json" required></label>
+                <label>Service cable entries in MDB
+                    <select name="survey_node_mode">
+                        <option value="" @selected(old('survey_node_mode', '') === '')>Use setting from JSON (current behavior)</option>
+                        <option value="poles" @selected(old('survey_node_mode', '') === 'poles')>Without service cable entries — consumers at poles</option>
+                        <option value="customer_waypoints" @selected(old('survey_node_mode', '') === 'customer_waypoints')>With service cable entries — separate consumer rows</option>
+                    </select>
+                    <small>Without service cables, all consumer categories and loads stay at their poles. No consumer service cable rows are added to any MDB table. With service cables requires the surveyed customer details used by the existing export.</small>
+                </label>
                 <label>Original GPX (optional, up to 10 MB)<input type="file" name="gpx" accept=".gpx"><small>Checks it against the frozen source. Embedded verified coordinates are always used.</small></label>
             </div><button class="btn btn-primary">Check survey and engineering inputs</button>
         </form>
@@ -15,7 +23,8 @@
     @isset($package)
     <section class="card"><h2>2. Review before generation</h2>
         @php($simpleMode = \App\Services\Mdb\GenerationMode::simple($package['snapshot']['configuration'] ?? null))
-        <p><strong>Survey type</strong> {{ ($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints' ? 'Type 1 · Pole and customer waypoints' : 'Type 2 · Pole waypoints with customer counts' }}</p>
+        <p><strong>MDB service cable entries:</strong> {{ $surveyNodeMode === 'customer_waypoints' ? 'With service cable entries — separate consumer rows' : 'Without service cable entries — consumers at poles' }}</p>
+        <p>Survey type saved in JSON: {{ ($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints' ? 'Type 1 · Pole and customer waypoints' : 'Type 2 · Pole waypoints with customer counts' }}. The conversion choice above applies to this MDB.</p>
         <p><strong>Mode in uploaded JSON: {{ $simpleMode ? 'ON — Simple MDB Generation' : 'OFF — Full engineering validation' }}</strong></p>
         <p>{{ $simpleMode ? 'Missing engineering settings appear as optional review notes. Only the mandatory corrections below block generation.' : 'This file uses full engineering validation. To use Simple mode, enable it in the source project, verify and approve the updated survey, and download a fresh SynerGEE JSON.' }}</p>
         <p><strong>{{ implode(', ', $package['scope']['transformer_codes']) }}</strong> &middot; Batch {{ $package['source']['batch_id'] }} &middot; Revision {{ $package['source']['revision_number'] }}</p>
@@ -55,7 +64,7 @@
                 @endif
                 <p>{{ $modelReadiness['acceptance'] }} @unless($modelReadiness['complete'])Simple mode can download this draft, but missing inputs must be completed before using it for electrical analysis.@endunless</p>
             @endif
-            @if(($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints')
+            @if($surveyNodeMode === 'customer_waypoints')
                 <p>Customer loads are assigned to their surveyed service connections.</p>
             @else
                 <p>Consumer categories are combined into one load record per survey section.</p>
@@ -67,6 +76,7 @@
             <ul>@foreach($payload['tables'] as $table=>$rows)<li>{{ $table }}: {{ count($rows) }} records</li>@endforeach</ul>
             <form method="POST" action="{{ route('mdb-workflow.offline-synergee.download') }}">@csrf
                 <input type="hidden" name="package" value="{{ $packageJson }}">
+                <input type="hidden" name="survey_node_mode" value="{{ $surveyNodeMode }}">
                 <button class="btn btn-primary">Generate and download SynerGEE MDB</button>
             </form>
         @endif
