@@ -7,7 +7,7 @@ use Illuminate\Validation\ValidationException;
 /** Generate base and forecast meter rows from the literal InstMymMeter.xlsx pattern. */
 class InstMymMeterTableGeneration
 {
-    public function apply(array $meterPoints, array $sections, ?array $profile = null, bool $useCholistanPattern = false): array
+    public function apply(array $meterPoints, array $sections, ?array $profile = null, bool $useCholistanPattern = false, array $meterInputs = []): array
     {
         $profile ??= (new MdbTableDefaults)->table('InstMymMeter');
         $sectionsById = array_column($sections, null, 'SectionId');
@@ -27,7 +27,7 @@ class InstMymMeterTableGeneration
             $secondaryMeter = $useCholistanPattern && str_ends_with($from, '.1')
                 && ($section['ToNodeId'] ?? null) === substr($from, 0, -2).'.2';
             $values = $profile['values'];
-            if ($feederMeter || $secondaryMeter) {
+            if ($feederMeter || $secondaryMeter || isset($meterInputs[$id])) {
                 $values = array_replace($values, array_intersect_key($meterPoint,
                     array_flip(InstMeterPointsTableGeneration::PHASE_READING_FIELDS)));
             }

@@ -67,6 +67,8 @@ class InstMeterPointsTableGeneration
 
         return [
             array_replace($defaults, ['SectionId' => $feederLink['SectionId'], 'Description' => $feederLink['FeederId'],
+                'Phase1Value' => 0, 'Phase2Value' => 0, 'Phase3Value' => 0,
+                'Phase1Value2' => 100, 'Phase2Value2' => 100, 'Phase3Value2' => 100,
                 'Type' => 'W', 'Enabled' => 0, 'NearFromNode' => 1, 'OverriddenUpstream' => 1, 'RGBColor' => '125,125,0']),
             array_replace($defaults, ['SectionId' => $secondary[0]['SectionId'], 'Description' => '',
                 'Type' => 'I', 'Enabled' => 1, 'NearFromNode' => 0, 'OverriddenUpstream' => 0, 'RGBColor' => '102,205,170']),

@@ -52,6 +52,10 @@ class SurveyNodeMode
         }
 
         foreach ($section['service_cables'] ?? [] as $cable) {
+            // PV observations use the separate generator mapping.
+            if ($cable['category'] === 'pv') {
+                continue;
+            }
             $id = $cable['composite_identifier'];
             if (! isset($customers[$id])) {
                 throw ValidationException::withMessages(['export' => $label.': customer waypoint '.$id.' has no matching customer count.']);

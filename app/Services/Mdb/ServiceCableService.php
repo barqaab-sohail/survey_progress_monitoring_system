@@ -12,7 +12,7 @@ class ServiceCableService
     public function rules(): array
     {
         return [
-            'entry_row_id' => 'required|integer', 'category' => 'required|in:rs,rl,sc,lc,si,li,pb,ag,st',
+            'entry_row_id' => 'required|integer', 'category' => 'required|in:rs,rl,sc,lc,si,li,pb,ag,st,pv',
             'consumer_number' => 'required|integer|min:1|max:1000000',
             'group_number' => ['required', 'string', 'regex:/^\d{2}$/D'], 'row_date' => 'required|date_format:Y-m-d',
             'waypoint_reference' => ['required', 'string', 'regex:/^\d{3}$/D'],
@@ -99,7 +99,7 @@ class ServiceCableService
             $phase = $cable['phase'] ?? null;
             if ($phase) {
                 $single = in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true);
-                if (($single && strlen($phase) !== 1) || (! $single && $phase !== 'RYB') || array_diff(str_split($phase), $available)) {
+                if (($single && strlen($phase) !== 1) || (! $single && $cable['category'] !== 'pv' && $phase !== 'RYB') || array_diff(str_split($phase), $available)) {
                     $add('Recorded meter phase does not match its consumer category or available pole phases.');
                 }
             }

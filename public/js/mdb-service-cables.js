@@ -115,7 +115,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
     }
     function cableDefault() {
         control('conductor_code').value = ['rs','sc','st'].includes(control('category').value) ? 'PVC 7/0.052' : 'PVC 19/0.052';
-        control('recorded_phase').value = ['rs','sc','st'].includes(control('category').value) ? '' : 'RYB';
+        control('recorded_phase').value = ['rs','sc','st','pv'].includes(control('category').value) ? '' : 'RYB';
     }
     function suggestWaypoint(e) {
         const cables = active()?.service_cables || [];
@@ -226,7 +226,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
             saved = true;
             if (clear && ['POST','PUT'].includes(method)) {
                 const row = active()?.rows?.find(r => r.id === Number(context.entry_row_id));
-                const counts = Object.entries(row?.consumers || {}).filter(([category]) => category !== 'pv');
+                const counts = Object.entries(row?.consumers || {});
                 const cables = (active()?.service_cables || []).filter(c => c.entry_row_id === row?.id);
                 completedPole = counts.some(([, count]) => Number(count) > 0) && counts.every(([category, count]) => {
                     const slots = new Set(cables.filter(c => c.category === category).map(c => Number(c.consumer_number)));
@@ -267,7 +267,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         const ends = (t.rows || []).filter(row => row.designation === 'E');
         const cables = t.service_cables || [];
         $('service-cable-coverage').innerHTML = ends.map(row => {
-            const total = Object.entries(row.consumers || {}).filter(([category]) => category !== 'pv').reduce((sum, [category,n]) => sum + (n == null || n === '' ? (t.service_cables || []).filter(c => c.entry_row_id === row.id && c.category === category).length : Number(n)), 0);
+            const total = Object.entries(row.consumers || {}).reduce((sum, [category,n]) => sum + (n == null || n === '' ? (t.service_cables || []).filter(c => c.entry_row_id === row.id && c.category === category).length : Number(n)), 0);
             const count = cables.filter(c => c.entry_row_id === row.id).length;
             return `<p>E ${esc(row.composite_identifier || row.waypoint_reference)}: ${total} consumers; ${count} meter waypoints recorded; ${Math.max(0,total-count)} without meter waypoints.</p>`;
         }).join('') || '<p>Save an S/E pair before adding meter connections. Leave consumer counts blank to determine them from service cables.</p>';

@@ -80,10 +80,22 @@ class SynergeeOfflineController extends Controller
         $this->authorizeLocal();
         try {
             $request->validate(['package' => 'required|string|max:31457280',
+                'meter_inputs' => 'sometimes|array',
+                'meter_inputs.*' => 'array:method,Phase1Value,Phase2Value,Phase3Value,Phase1Value2,Phase2Value2,Phase3Value2',
+                'meter_inputs.*.*' => 'nullable|string',
                 'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
             $package = $transfer->read($request->string('package')->toString());
-            $path = $transfer->generate($package, $request->input('survey_node_mode'));
+            $path = $transfer->generate($package, $request->input('survey_node_mode'), $request->input('meter_inputs', []));
         } catch (ValidationException $exception) {
+            if (isset($package) && $request->has('meter_inputs')) {
+                $inspection = $transfer->inspect($package, null, $request->input('survey_node_mode'));
+
+                return response()->view('mdb-workflow.offline-synergee', $inspection + [
+                    'packageJson' => $request->input('package'), 'gpxChecked' => false,
+                    'meterInputs' => $request->input('meter_inputs', []),
+                    'meterErrors' => array_merge(...array_values($exception->errors())),
+                ], 422);
+            }
             throw $exception->redirectTo(route('mdb-workflow.offline-synergee.index'));
         }
         $code = count($package['scope']['transformer_codes']) === 1 ? Str::slug($package['scope']['transformer_codes'][0]) : 'feeder';

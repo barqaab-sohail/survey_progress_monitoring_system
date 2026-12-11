@@ -67,8 +67,8 @@ class InstSectionGeneration
             $terminal = $this->node($nodes, $terminalIds[0], $label);
             $this->check(isset($nodes[$feeder]) && $terminal['NodeId'] !== $s['NodeId'], $label.': feeder or transformer Node is unresolved.');
             $phaseSet = $this->phases($firstSection, $label);
-            $feederId = $this->id($rules, $code, $pair['start']);
-            $transformerId = $this->id($rules, $code, $pair['start'], 1);
+            $feederId = $this->id($rules, $code, $pair['start'], $mode === null ? null : 1);
+            $transformerId = $this->id($rules, $code, $pair['start'], $mode === null ? 1 : 2);
             $firstPoleId = $this->id($rules, $code, $pair['end']);
             foreach (array_merge(array_values($sourceIds), array_values($surveyIds)) as $old) {
                 unset($sections[$old]);

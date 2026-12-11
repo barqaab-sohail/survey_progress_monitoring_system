@@ -14,7 +14,7 @@
         <form id="service-cable-form" autocomplete="off"><div class="actions"><h3 id="service-cable-editor-title">Add service cable</h3><button type="button" class="btn btn-light" id="service-cable-close">Close</button></div>
             <div class="entry-fields">
                 <label>Starting E pole<select name="entry_row_id" required></select></label>
-                <label>Consumer category<select name="category" required>@foreach(array_diff_key(\App\Services\Mdb\EntryLookups::CONSUMERS, ['pv' => true]) as $key => $label)<option value="{{ $key }}">{{ strtoupper($key) }} — {{ $label }}</option>@endforeach</select></label>
+                <label>Consumer category<select name="category" required>@foreach(\App\Services\Mdb\EntryLookups::CONSUMERS as $key => $label)<option value="{{ $key }}">{{ strtoupper($key) }} — {{ $label }}</option>@endforeach</select></label>
                 <label>Consumer number within category<input name="consumer_number" type="number" required min="1" step="1"><small>For example, RS consumer 1 of the five RS consumers recorded at this E pole.</small></label>
                 <label>Meter group (from E pole)<input name="group_number" readonly inputmode="numeric" pattern="[0-9]{2}" maxlength="2" placeholder="02"></label>
                 <label>Meter date (DDMMYY, from E pole)<input name="row_date" readonly inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="081026"></label>

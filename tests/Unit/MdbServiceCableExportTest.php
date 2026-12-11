@@ -28,10 +28,10 @@ class MdbServiceCableExportTest extends TestCase
             'phase' => null, 'measured_length_m' => null, 'length_evidence' => null], $changes);
     }
 
-    private function build(array $snapshot, ?string $mode = null): array
+    private function build(array $snapshot, ?string $mode = null, array $meterInputs = []): array
     {
         return app(ExportPayloadBuilder::class)->build(new Revision(['batch_id' => 1, 'number' => 1, 'sha256' => str_repeat('a', 64), 'snapshot' => $snapshot]),
-            new Template($snapshot['template'] + ['active' => true]), 1, str_repeat('b', 64), $mode);
+            new Template($snapshot['template'] + ['active' => true]), 1, str_repeat('b', 64), $mode, $meterInputs);
     }
 
     public function test_pole_only_export_matches_the_approved_root_chain_and_keeps_counts_on_pole_sections(): void
@@ -186,6 +186,8 @@ class MdbServiceCableExportTest extends TestCase
         $feederSide = $sections['11131222104.1']['SectionId'];
         $this->assertSame($feederSide, $tables['InstPrimaryTransformers'][0]['SectionId']);
         $secondary = $sections['11131222104.2']['SectionId'];
+        $this->assertSame('00040711131222104.1', $feederSide);
+        $this->assertSame('00040711131222104.2', $secondary);
         $meterPoints = array_column($tables['InstMeterPoints'], null, 'SectionId');
         $this->assertSame([$feederSide, $secondary], array_keys($meterPoints));
         $positions = collect($tables['InstMymSwDevPos'])->groupBy('SectionId');
@@ -197,6 +199,10 @@ class MdbServiceCableExportTest extends TestCase
         }
         $this->assertSame('W', $meterPoints[$feederSide]['Type']);
         $this->assertSame(0, $meterPoints[$feederSide]['Enabled']);
+        foreach ([1, 2, 3] as $phase) {
+            $this->assertSame(0, $meterPoints[$feederSide]['Phase'.$phase.'Value']);
+            $this->assertSame(100, $meterPoints[$feederSide]['Phase'.$phase.'Value2']);
+        }
         $this->assertSame(1, $meterPoints[$feederSide]['NearFromNode']);
         $this->assertSame('Synthetic feeder', $meterPoints[$feederSide]['Description']);
         $this->assertSame('I', $meterPoints[$secondary]['Type']);
@@ -209,6 +215,38 @@ class MdbServiceCableExportTest extends TestCase
         $this->assertNull($annual[$secondary]->first()['Phase1Value']);
         $demand = collect($tables['InstMeterDmd'])->countBy('SectionId');
         $this->assertSame([$feederSide => 48, $secondary => 48], $demand->all());
+    }
+
+    public function test_secondary_meter_records_receive_the_selected_currents_and_power_factors(): void
+    {
+        $id = '00040711131222104.2';
+        $measured = ['method' => 'measured', 'Phase1Value' => 9, 'Phase2Value' => 6, 'Phase3Value' => 3,
+            'Phase1Value2' => 90, 'Phase2Value2' => 85, 'Phase3Value2' => 80];
+        $snapshot = $this->snapshot();
+        foreach ($snapshot['transformers'][0]['sections'] as &$section) {
+            foreach ($section['consumers'] as &$consumer) {
+                $consumer['demand']['phase_values'] = array_fill_keys(['R', 'Y', 'B'], ['kva' => (float) $consumer['count']]);
+            }
+            unset($consumer);
+        }
+        unset($section);
+        foreach ([$measured, ['method' => 'calculated']] as $input) {
+            $tables = $this->build($snapshot, SurveyNodeMode::POLES, [$id => $input])['tables'];
+            $meter = collect($tables['InstMeterPoints'])->sole('SectionId', $id);
+            $annual = collect($tables['InstMymMeter'])->where('SectionId', $id);
+            $base = collect($tables['InstMymLoads'])->where('YearNumber', 0);
+            $this->assertSame([0, 1], $annual->pluck('YearNumber')->all());
+            foreach ([1, 2, 3] as $i) {
+                $amps = 'Phase'.$i.'Value';
+                $pf = $amps.'2';
+                $this->assertEquals($input[$amps] ?? round($base->sum('Phase'.$i.'Kva') * 1.44, 2), $meter[$amps]);
+                $this->assertEquals($input[$pf] ?? 80, $meter[$pf]);
+                foreach ($annual as $row) {
+                    $this->assertSame($meter[$amps], $row[$amps]);
+                    $this->assertSame($meter[$pf], $row[$pf]);
+                }
+            }
+        }
     }
 
     private function assertAnnualBaseYearMatchesLoads(array $tables): void

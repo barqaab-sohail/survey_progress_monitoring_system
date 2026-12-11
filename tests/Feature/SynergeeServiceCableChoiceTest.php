@@ -133,9 +133,10 @@ class SynergeeServiceCableChoiceTest extends TestCase
         file_put_contents($path, 'synthetic MDB response');
         $transfer = $this->mock(SynergeeTransfer::class);
         $transfer->shouldReceive('read')->once()->with($json)->andReturn($package);
-        $transfer->shouldReceive('generate')->once()->with($package, SurveyNodeMode::POLES)->andReturn($path);
+        $inputs = ['00040701091026001.2' => ['method' => 'calculated']];
+        $transfer->shouldReceive('generate')->once()->with($package, SurveyNodeMode::POLES, $inputs)->andReturn($path);
         try {
-            $this->post(route('mdb-workflow.offline-synergee.download'), ['package' => $json, 'survey_node_mode' => SurveyNodeMode::POLES])->assertDownload();
+            $this->post(route('mdb-workflow.offline-synergee.download'), ['package' => $json, 'survey_node_mode' => SurveyNodeMode::POLES, 'meter_inputs' => $inputs])->assertDownload();
         } finally {
             if (is_file($path)) unlink($path);
         }
@@ -148,5 +149,19 @@ class SynergeeServiceCableChoiceTest extends TestCase
             $this->postJson(route('mdb-workflow.offline-synergee.'.$action), ['survey_node_mode' => 'invalid'])
                 ->assertUnprocessable()->assertJsonValidationErrors('survey_node_mode');
         }
+    }
+
+    public function test_invalid_meter_readings_keep_the_package_and_readings_for_correction(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
+        $package = $this->package();
+        $report = app(SynergeeTransfer::class)->inspect($package, null, SurveyNodeMode::POLES);
+        $id = collect($report['payload']['tables']['InstMeterPoints'])->sole('Type', 'I')['SectionId'];
+        $inputs = [$id => ['method' => 'measured', 'Phase1Value' => '8', 'Phase1Value2' => '110']];
+        $this->post(route('mdb-workflow.offline-synergee.download'), [
+            'package' => json_encode($package, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
+            'survey_node_mode' => SurveyNodeMode::POLES, 'meter_inputs' => $inputs,
+        ])->assertUnprocessable()->assertViewHas('meterInputs', $inputs)->assertViewHas('package', $package)
+            ->assertSee('Check phase 1 on meter '.$id);
     }
 }

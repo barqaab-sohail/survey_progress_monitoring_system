@@ -69,7 +69,6 @@
             @else
                 <p>Consumer categories are combined into one load record per survey section.</p>
             @endif
-            <p>Meter points mark the feeder-side and transformer secondary links. Survey-specific readings are left blank.</p>
             @if(count($payload['pv_records'] ?? []))
                 <p><strong>PV review:</strong> Recorded PV requires a generator mapping and base-year phase outputs. PV customer consumption must be supplied separately through the approved load inputs; installed solar capacity is not a consumption estimate.</p>
             @endif
@@ -77,6 +76,33 @@
             <form method="POST" action="{{ route('mdb-workflow.offline-synergee.download') }}">@csrf
                 <input type="hidden" name="package" value="{{ $packageJson }}">
                 <input type="hidden" name="survey_node_mode" value="{{ $surveyNodeMode }}">
+                @foreach($payload['tables']['InstMeterPoints'] as $meter)
+                    @if($meter['Type'] === 'I' && $meter['Enabled'])
+                        @php($key = $meter['SectionId'])
+                        @php($input = $meterInputs[$key] ?? ['method' => 'calculated'])
+                        <fieldset class="card">
+                            <legend>Secondary meter {{ $key }}</legend>
+                            <label>Source for base and annual meter readings
+                                <select name="meter_inputs[{{ $key }}][method]" required>
+                                    <option value="">Choose a source</option>
+                                    <option value="measured" @selected(($input['method'] ?? '') === 'measured')>Use verified phase readings entered below</option>
+                                    <option value="calculated" @selected(($input['method'] ?? '') === 'calculated')>Use the Cholistan calculation (only if approved for this transformer)</option>
+                                    <option value="draft" @selected(($input['method'] ?? '') === 'draft')>Draft only — leave secondary readings blank</option>
+                                </select>
+                            </label>
+                            <p>The calculation uses this transformer's year 0 section kVA per phase × 1.44 A/kVA and 80% power factor. Drafts require meter readings before Load Allocation.</p>
+                            <details @if(($input['method'] ?? '') === 'measured') open @endif><summary>Enter verified readings</summary>
+                                <div class="mdb-fields">
+                                @foreach([1 => 'R', 2 => 'Y', 3 => 'B'] as $i => $phase)
+                                    <label>{{ $phase }} current (A)<input type="number" min="0" step="any" name="meter_inputs[{{ $key }}][Phase{{ $i }}Value]" value="{{ $input['Phase'.$i.'Value'] ?? '' }}"></label>
+                                    <label>{{ $phase }} power factor (%)<input type="number" min="0" max="100" step="any" name="meter_inputs[{{ $key }}][Phase{{ $i }}Value2]" value="{{ $input['Phase'.$i.'Value2'] ?? '' }}"></label>
+                                @endforeach
+                                </div>
+                            </details>
+                        </fieldset>
+                    @endif
+                @endforeach
+                @foreach($meterErrors ?? [] as $message)<p class="alert alert-danger">{{ $message }}</p>@endforeach
                 <button class="btn btn-primary">Generate and download SynerGEE MDB</button>
             </form>
         @endif

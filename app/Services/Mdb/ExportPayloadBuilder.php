@@ -17,13 +17,13 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'first-e-annual-meter-unique-v1';
+    public const EXPORT_REVISION = 'cholistan-meter-inputs-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
     public function __construct(private readonly ProjectionService $projection) {}
 
-    public function build(Revision $revision, Template $template, ?int $transformerId, string $idempotencyKey, ?string $surveyNodeMode = null): array
+    public function build(Revision $revision, Template $template, ?int $transformerId, string $idempotencyKey, ?string $surveyNodeMode = null, array $meterInputs = []): array
     {
         $snapshot = $revision->snapshot;
         $configuration = $snapshot['configuration'] ?? [];
@@ -422,8 +422,6 @@ class ExportPayloadBuilder
         // Yearly meter rows require their InstMeterPoints parent, including in older v1 JSON.
         $meterPoints = (new InstMeterPointsTableGeneration)->apply($tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMeterPoints'], $nodeContexts, $provenance);
         $tables['InstMeterDmd'] = (new InstMeterDmdTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMeterDmd']);
-        $tables['InstMeterPoints'] = $meterPoints;
-        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMymMeter'], $surveyNodeMode !== null);
         $tables['InstMymSwDevPos'] = (new InstMymSwDevPosTableGeneration)->apply(
             $tables['InstPrimaryTransformers'], $tables['InstSection'], $profiles['InstMymSwDevPos'], $surveyNodeMode !== null ? $meterPoints : null);
         $loadGenerator = new LoadsTableGeneration;
@@ -431,6 +429,16 @@ class ExportPayloadBuilder
         $tables['Loads'] = $loadGenerator->apply($tables, $nodeContexts, $provenance, $configuration);
         $tables['InstMymLoads'] = (new InstMymLoadsGeneration)->apply(
             $annualLoads ?? $tables['Loads'], $tables['InstSection'], $profiles['InstMymLoads'], $surveyNodeMode !== null);
+        if ($surveyNodeMode !== null && $meterInputs !== []) {
+            $meterPoints = (new SecondaryMeterReadings)->apply($meterPoints, $tables['InstSection'], $tables['InstMymLoads'], $meterInputs);
+        }
+        $tables['InstMeterPoints'] = $meterPoints;
+        $tables['InstMymMeter'] = (new InstMymMeterTableGeneration)->apply($meterPoints, $tables['InstSection'], $profiles['InstMymMeter'], $surveyNodeMode !== null, $meterInputs);
+        foreach ($meterPoints as $meter) {
+            if ($surveyNodeMode !== null && $meter['Type'] === 'I' && $meter['Enabled'] && $meter['Phase1Value'] === null) {
+                $this->omissions[] = 'Secondary meter '.$meter['SectionId'].' has blank readings. Supply phase readings before running Load Allocation.';
+            }
+        }
 
         return [
             'payload_version' => 1, 'mapping_version' => $version, 'idempotency_key' => $idempotencyKey,
