@@ -207,6 +207,101 @@ class SynergeeOfflineTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => UserRole::Surveyor]))->get($url)->assertForbidden();
     }
 
+    public function test_single_transformer_json_excludes_other_transformers_and_unused_gpx_data_without_changing_model(): void
+    {
+        $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
+            $snapshot['configuration']['settings']['mapping']['networks']['T-SYNTHETIC']['transformer_fields']['TransformerType'] = '100 KVA';
+            $snapshot['template']['metadata']['equipment_references']['transformers'] = ['100 KVA'];
+            $other = $snapshot['transformers'][0];
+            $other['id'] = 2;
+            $other['code'] = 'T-UNRELATED';
+            $other['header']['location'] = 'Other transformer private observations';
+            $snapshot['transformers'][] = $other;
+            $snapshot['waypoints'][] = ['id' => 3, 'batch_id' => 1, 'source_file_id' => 3, 'name' => '003',
+                'latitude' => 31.7, 'longitude' => 73.502, 'elevation' => 10];
+            $snapshot['sources'][] = ['id' => 3, 'kind' => 'gpx', 'status' => 'ready', 'original_name' => 'other-transformer.gpx', 'sha256' => hash('sha256', SynergeeSnapshot::gpx())];
+            $snapshot['generation_inputs'] = [['id' => 99, 'kind' => 'kmz', 'sha256' => str_repeat('a', 64)]];
+            $snapshot['configuration']['settings']['mapping']['networks']['T-UNRELATED'] = $snapshot['configuration']['settings']['mapping']['networks']['T-SYNTHETIC'];
+
+            return $snapshot;
+        });
+        $before = $batch->approvedRevision->snapshot;
+        $transfer = app(SynergeeTransfer::class);
+        $response = $this->get(route('mdb-workflow.synergee-json.download', [$batch, 'transformer_id' => 1, 'revision_sha256' => $batch->approvedRevision->sha256]))->assertOk();
+        $json = $response->streamedContent();
+        $package = $transfer->read($json);
+        $this->assertSame(2, $package['version']);
+        $this->assertSame([1], array_column($package['snapshot']['transformers'], 'id'));
+        $this->assertSame([1, 2], array_column($package['snapshot']['waypoints'], 'id'));
+        $this->assertSame([1, 2], array_column($package['snapshot']['sources'], 'id'));
+        $this->assertSame([], $package['snapshot']['generation_inputs']);
+        $this->assertSame(['T-SYNTHETIC'], array_keys($package['snapshot']['configuration']['settings']['mapping']['networks']));
+        $this->assertStringNotContainsString('T-UNRELATED', $json);
+        $this->assertStringNotContainsString('Other transformer private observations', $json);
+        $this->assertSame($batch->approvedRevision->sha256, $package['source']['revision_sha256']);
+        $this->assertNotSame($package['source']['revision_sha256'], $package['snapshot_sha256']);
+        $this->assertSame($before, $batch->approvedRevision->fresh()->snapshot);
+        $full = SynergeeSnapshot::package($before);
+        $expected = $transfer->inspect($full);
+        $actual = $transfer->inspect($package, SynergeeSnapshot::gpx());
+        $this->assertSame([], $actual['issues'], json_encode($actual['issues']));
+        $this->assertSame($expected['payload']['tables'], $actual['payload']['tables']);
+        $this->assertSame($expected['payload']['provenance'], $actual['payload']['provenance']);
+        config(['mdb_workflow.offline_enabled' => true]);
+        $this->post(route('mdb-workflow.offline-synergee.preview'), ['file' => UploadedFile::fake()->createWithContent('compact.json', $json)])
+            ->assertOk()->assertSee('Included data:')->assertSee('1 transformer records and 2 survey waypoints.');
+    }
+
+    public function test_compact_package_hash_and_scope_are_checked_and_whole_feeder_stays_compatible(): void
+    {
+        $batch = $this->productionBatch();
+        $transfer = app(SynergeeTransfer::class);
+        $compact = $transfer->export($batch, 1);
+        foreach (['missing_hash', 'changed_snapshot', 'extra_transformer', 'wrong_scope'] as $case) {
+            $copy = $compact;
+            if ($case === 'missing_hash') unset($copy['snapshot_sha256']);
+            if ($case === 'changed_snapshot') $copy['snapshot']['waypoints'][0]['latitude'] = 30;
+            if ($case === 'extra_transformer') $copy['snapshot']['transformers'][] = array_replace($copy['snapshot']['transformers'][0], ['id' => 2]);
+            if ($case === 'wrong_scope') $copy['scope']['transformer_id'] = 99;
+            unset($copy['sha256']);
+            $copy['sha256'] = app(SnapshotService::class)->hash($copy);
+            try {
+                $transfer->read(json_encode($copy));
+                $this->fail('Invalid compact package accepted: '.$case);
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('file', $exception->errors());
+            }
+        }
+        $full = $transfer->export($batch, null);
+        $this->assertSame(1, $full['version']);
+        $this->assertSame($batch->approvedRevision->snapshot, $full['snapshot']);
+        $this->assertSame($full, $transfer->read(json_encode($full, JSON_PRESERVE_ZERO_FRACTION)));
+        $this->assertSame($compact, $transfer->read(json_encode($compact, JSON_PRESERVE_ZERO_FRACTION)));
+    }
+
+    public function test_compact_json_generates_a_native_mdb_with_verified_readback(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows' || ! is_file(AccessPowerShell::defaultPath())) {
+            $this->markTestSkipped('Native Access writer requires Windows DAO.');
+        }
+        $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
+            $snapshot['configuration']['settings']['mapping']['networks']['T-SYNTHETIC']['transformer_fields']['TransformerType'] = '100 KVA';
+            $snapshot['template']['metadata']['equipment_references']['transformers'] = ['100 KVA'];
+
+            return $snapshot;
+        });
+        config(['mdb_workflow.export.powershell' => AccessPowerShell::defaultPath()]);
+        $transfer = app(SynergeeTransfer::class);
+        $package = $transfer->read(json_encode($transfer->export($batch, 1), JSON_PRESERVE_ZERO_FRACTION));
+        $path = $transfer->generate($package);
+        try {
+            $this->assertFileExists($path);
+            $this->assertGreaterThan(4096, filesize($path));
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_json_defaults_to_customer_waypoints_in_scope_and_honors_an_explicit_override(): void
     {
         $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {

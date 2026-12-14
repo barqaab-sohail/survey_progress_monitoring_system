@@ -4,6 +4,7 @@ namespace App\Services\Mdb;
 
 use App\Models\Mdb\Revision;
 use App\Models\Mdb\Template;
+use App\Services\TransformerRegistryService;
 use Illuminate\Validation\ValidationException;
 
 /** Pure mapping from a frozen revision. Sample defaults and live survey rows are never read. */
@@ -17,7 +18,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'cholistan-meter-inputs-v1';
+    public const EXPORT_REVISION = 'first-span-level-assumption-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -45,7 +46,7 @@ class ExportPayloadBuilder
         $transformers = array_values(array_filter($snapshot['transformers'] ?? [], fn ($t) => $transformerId === null || (int) $t['id'] === $transformerId));
         $this->require($transformers !== [], 'The approved revision contains no selected transformer.');
         foreach ($transformers as &$transformer) {
-            $referenceIssues = \App\Services\TransformerRegistryService::issues($transformer);
+            $referenceIssues = TransformerRegistryService::issues($transformer);
             $this->require(! $referenceIssues, implode(' ', array_column($referenceIssues, 'message')));
             // Strip recorded meter cables from the modelling copy, including older
             // snapshots that already have cables attached to their pole sections.
@@ -280,19 +281,21 @@ class ExportPayloadBuilder
                     $points[] = $point;
                 }
                 $points[] = $this->point($waypoints, $section['end_waypoint_id']);
-                $firstSurveySpan = $surveyNodeMode !== null && $surveyWaypoints->isFirstPairSection($section, $firstPair);
-                $invalidFirstSpanElevation = $firstSurveySpan
-                    && collect($points)->contains(fn ($point) => is_numeric($point['elevation'] ?? null)
-                        && ($point['elevation'] < -500 || $point['elevation'] > 9000));
-                if ($invalidFirstSpanElevation) {
-                    // Use the surveyed horizontal route when elevation is outside the terrestrial range for pole surveys.
-                    $points = array_map(fn ($point) => array_replace($point, ['elevation' => null]), $points);
+                $elevationAssumption = $points[0]['elevation_assumption'] ?? null;
+                if ($elevationAssumption) {
+                    $this->omissions[] = 'First span '.$section['start_reference'].' → '.$section['end_reference'].' uses the first E GPX elevation at both endpoints as a level-span modelling assumption. Original KMZ elevation is preserved.';
                 }
+                $firstSurveySpan = $surveyNodeMode !== null && $surveyWaypoints->isFirstPairSection($section, $firstPair);
+                $elevationReview = new SpanElevationReview;
+                $elevationMessages = $elevationReview->inspect($points)['messages'];
+                $this->require($elevationMessages === [] || $elevationReview->approvedMeasurement($section),
+                    'Transformer '.$transformer['code'].', span '.$section['start_reference'].' → '.$section['end_reference'].': '
+                    .implode(' ', $elevationMessages).' Correct the source elevations or obtain a verifier-approved measured length, then verify a new revision.');
                 $length = $this->length($points, $epsg);
                 $sag = SagAllowance::apply($length, $settings['engineering']['sag_allowance_percent'] ?? null);
                 $length = $sag['length_m'];
                 $sagStatus = $sag['sag_allowance_percent'] === null ? 'not_configured' : ($length === null ? 'unresolved' : 'applied');
-                $elevationStatus = $invalidFirstSpanElevation ? 'horizontal_invalid_elevation' : ProjectionService::elevationStatus($points);
+                $elevationStatus = ProjectionService::elevationStatus($points);
                 $lengthSource = count($points) > 2 ? 'survey_geometry' : 'endpoint_estimate';
                 if (($section['measured_length_m'] ?? null) !== null) {
                     $approvedMeasurement = ! empty($section['length_approved_by']) && ! empty($section['measured_length_reason']);
@@ -337,6 +340,9 @@ class ExportPayloadBuilder
                     $tables['Loads'][] = $this->combinedLoad($sectionLoads);
                 }
                 $provenance[] = ['section_id' => $id, 'survey_section_id' => $section['id'], 'pdf_id' => $section['source_pdf_id'] ?? null, 'page' => $section['source_page'] ?? null, 'row' => $section['source_row'] ?? null, 'length_source' => $lengthSource, 'elevation_status' => $length === null ? null : ($lengthSource === 'approved_measured' ? 'measured_override' : $elevationStatus), 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus];
+                if ($elevationAssumption) {
+                    $provenance[array_key_last($provenance)]['elevation_assumption'] = $elevationAssumption;
+                }
             }
             if ($version === self::EXTENDED_VERSION) {
                 $deviceConfiguration = $configuration;

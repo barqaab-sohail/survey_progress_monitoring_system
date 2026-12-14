@@ -26,6 +26,8 @@ For step-by-step account creation, Surveyor/mobile allocation, PDF Data Entry an
 
 The complete architecture, ERD, table catalog, permission matrix, calculations, screen map, and delivery sequence are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+For missing transformer records, safe re-import steps, and completeness checks, see the [KMZ import recovery guide](docs/KMZ_IMPORT_RECOVERY_GUIDE.md).
+
 ## Deploy on another computer
 
 Use this section for a new Windows/XAMPP computer, a Linux server, or a fresh clone from GitHub. The Git repository contains the application code and database migrations, but it does **not** contain `.env`, MySQL records, passwords/secrets, or the HAZECO workbook uploaded on another computer.

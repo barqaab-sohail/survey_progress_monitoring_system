@@ -3,6 +3,7 @@
 namespace App\Services\Mdb;
 
 use App\Models\Mdb\SurveyBatch;
+use App\Services\TransformerRegistryService;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +35,9 @@ class NetworkValidator
         $errors = [];
         $warnings = [];
         $errors = [...$snapshotErrors, ...app(EntryService::class)->issues($data)];
-        foreach ($data['transformers'] ?? [] as $transformer) array_push($errors, ...\App\Services\TransformerRegistryService::issues($transformer));
+        foreach ($data['transformers'] ?? [] as $transformer) {
+            array_push($errors, ...TransformerRegistryService::issues($transformer));
+        }
         $simple = GenerationMode::simple($data['configuration'] ?? []);
         $optionalEngineering = ['unapproved_settings', 'missing_projection', 'missing_electrical_setting', 'missing_library_setting', 'missing_load_assumptions', 'unapproved_mapping', 'missing_template', 'missing_equipment_library', 'missing_source_mapping', 'unknown_transformer_equipment', 'missing_conductor', 'unknown_conductor', 'missing_equipment', 'unknown_equipment', 'missing_consumer_category', 'unapproved_demand', 'missing_phase_demand', 'customer_allocation_mismatch', 'projection_failed'];
         $issue = static function (string $code, string $message, array $context = [], bool $warning = false) use (&$errors, &$warnings, $simple, $optionalEngineering): void {
@@ -365,6 +368,14 @@ class NetworkValidator
                 if (isset($projected[$start], $projected[$end])) {
                     try {
                         $route = [$effective[$start], ...($section['geometry'] ?? []), $effective[$end]];
+                        $elevationReview = new SpanElevationReview;
+                        $alreadyFlagged = collect($errors)->contains(fn ($error) => ($error['code'] ?? null) === 'span_elevation_conflict'
+                            && ($error['section_id'] ?? null) == $sid && ($error['transformer_id'] ?? null) == $tid);
+                        if (! $alreadyFlagged && ! $elevationReview->approvedMeasurement($section)) {
+                            foreach ($elevationReview->inspect($route)['messages'] as $message) {
+                                $issue('span_elevation_conflict', $message.' Correct the source or obtain a verifier-approved measured length.', $sc);
+                            }
+                        }
                         $lengths = ! empty($section['geometry'])
                             ? $this->projection->lengthDetails($route, (int) $epsg)
                             : ProjectionService::lengthFromProjected($route, [$projected[$start], $projected[$end]]);
@@ -394,6 +405,9 @@ class NetworkValidator
                     $issue('suspicious_length', 'Section length is unusual and requires engineering review.', $sc, true);
                 }
                 $edges[] = ['section_id' => $sid, 'id' => $this->stableId('S', $data, $tid, $sid), 'from' => $this->stableId('N', $data, $tid, $start), 'to' => $this->stableId('N', $data, $tid, $end), 'start_waypoint_id' => $points[$start]['id'], 'end_waypoint_id' => $points[$end]['id'], 'estimated_length_m' => $estimate, 'horizontal_length_m' => $horizontalLength, 'elevation_status' => $elevationStatus, 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus, 'length_m' => $length, 'length_kind' => $measured !== null ? 'approved_measured' : (! empty($section['geometry']) ? 'geometry_estimate' : 'endpoint_estimate')];
+                if (! empty($points[$start]['elevation_assumption'])) {
+                    $edges[array_key_last($edges)]['elevation_assumption'] = $points[$start]['elevation_assumption'];
+                }
             }
             if (! $edges) {
                 $issue('empty_network', 'Enter verified section endpoint pairs for this transformer.', $tc);

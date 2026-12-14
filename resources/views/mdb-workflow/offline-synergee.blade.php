@@ -22,6 +22,7 @@
     </section>
     @isset($package)
     <section class="card"><h2>2. Review before generation</h2>
+        <p><strong>Included data:</strong> {{ count($package['snapshot']['transformers']) }} transformer records and {{ count($package['snapshot']['waypoints']) }} survey waypoints.</p>
         @php($simpleMode = \App\Services\Mdb\GenerationMode::simple($package['snapshot']['configuration'] ?? null))
         <p><strong>MDB service cable entries:</strong> {{ $surveyNodeMode === 'customer_waypoints' ? 'With service cable entries — separate consumer rows' : 'Without service cable entries — consumers at poles' }}</p>
         <p>Survey type saved in JSON: {{ ($package['scope']['survey_node_mode'] ?? null) === 'customer_waypoints' ? 'Type 1 · Pole and customer waypoints' : 'Type 2 · Pole waypoints with customer counts' }}. The conversion choice above applies to this MDB.</p>

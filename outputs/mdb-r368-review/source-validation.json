@@ -1,0 +1,291 @@
+{
+    "source_sha256": "21a4f55d4989859f7d0836953ee9a83541e29cd340949c20de8b293078f51715",
+    "source_unchanged": true,
+    "selected_transformer": "T-1040620014",
+    "issues": [],
+    "warnings": [
+        {
+            "code": "unapproved_settings",
+            "message": "Project electrical settings and coordinate projection require engineering approval."
+        },
+        {
+            "code": "missing_library_setting",
+            "message": "Approved conductor_library_revision is required."
+        },
+        {
+            "code": "missing_library_setting",
+            "message": "Approved transformer_library_revision is required."
+        },
+        {
+            "code": "unapproved_mapping",
+            "message": "A reviewed SynerGEE schema mapping is required."
+        },
+        {
+            "code": "missing_source_mapping",
+            "message": "Review source supply nodes, feeder\/transformer connection and transformer equipment fields.",
+            "transformer_id": 135
+        },
+        {
+            "message": "T-1040620014: the first S uses the captured registered transformer coordinates; the first E and later pairs retain their own GPX coordinates."
+        },
+        {
+            "message": "First span 014 → 017 uses the first E GPX elevation at both endpoints as a level-span modelling assumption. Original KMZ elevation is preserved."
+        },
+        {
+            "message": "Secondary meter 01280301040620014.2 has blank readings. Supply phase readings before running Load Allocation."
+        }
+    ],
+    "payload_prepared": true,
+    "span_reviews": [
+        {
+            "messages": [],
+            "horizontal_m": 6.810283226124511,
+            "calculated_m": 6.810283226124511,
+            "section_id": 2213,
+            "pair_number": 1,
+            "entry_row_id": 4381,
+            "transformer_id": 135,
+            "start_reference": "014",
+            "end_reference": "017",
+            "start_elevation_m": 1062.8549,
+            "elevation_assumption": {
+                "method": "first_e_level_first_span_v1",
+                "original_start_elevation_m": 0,
+                "assumed_elevation_m": 1062.8549,
+                "source_waypoint_id": 14117,
+                "source_waypoint_name": "017"
+            },
+            "end_elevation_m": 1062.8549,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 4,
+            "source_row": "Pair 1 (Entry 13\/Entry 14)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 5.036081162610846,
+            "calculated_m": 5.044303706796789,
+            "section_id": 2214,
+            "pair_number": 2,
+            "entry_row_id": 4383,
+            "transformer_id": 135,
+            "start_reference": "017",
+            "end_reference": "018",
+            "start_elevation_m": 1062.8549,
+            "elevation_assumption": null,
+            "end_elevation_m": 1062.567,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 4,
+            "source_row": "Pair 2 (Entry 15\/Entry 16)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 26.682268870550963,
+            "calculated_m": 26.691039727226308,
+            "section_id": 2215,
+            "pair_number": 3,
+            "entry_row_id": 4385,
+            "transformer_id": 135,
+            "start_reference": "017",
+            "end_reference": "019",
+            "start_elevation_m": 1062.8549,
+            "elevation_assumption": null,
+            "end_elevation_m": 1063.5391,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 4,
+            "source_row": "Pair 3 (Entry 17\/Entry 18)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 60.84341903924271,
+            "calculated_m": 60.894615136602035,
+            "section_id": 2216,
+            "pair_number": 4,
+            "entry_row_id": 4387,
+            "transformer_id": 135,
+            "start_reference": "019",
+            "end_reference": "023",
+            "start_elevation_m": 1063.5391,
+            "elevation_assumption": null,
+            "end_elevation_m": 1061.0426,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 4,
+            "source_row": "Pair 4 (Entry 19\/Entry 20)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 24.908827093269124,
+            "calculated_m": 24.912651392663488,
+            "section_id": 2217,
+            "pair_number": 5,
+            "entry_row_id": 4389,
+            "transformer_id": 135,
+            "start_reference": "023",
+            "end_reference": "050",
+            "start_elevation_m": 1061.0426,
+            "elevation_assumption": null,
+            "end_elevation_m": 1060.6061,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 6,
+            "source_row": "Pair 5 (Entry 21\/Entry 22)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 49.74469870355347,
+            "calculated_m": 49.77368051487969,
+            "section_id": 2218,
+            "pair_number": 6,
+            "entry_row_id": 4391,
+            "transformer_id": 135,
+            "start_reference": "050",
+            "end_reference": "056",
+            "start_elevation_m": 1060.6061,
+            "elevation_assumption": null,
+            "end_elevation_m": 1058.9078,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 6,
+            "source_row": "Pair 6 (Entry 23\/Entry 24)"
+        },
+        {
+            "messages": [],
+            "horizontal_m": 12.987010491223998,
+            "calculated_m": 12.987539310399109,
+            "section_id": 2219,
+            "pair_number": 7,
+            "entry_row_id": 4393,
+            "transformer_id": 135,
+            "start_reference": "056",
+            "end_reference": "077",
+            "start_elevation_m": 1058.9078,
+            "elevation_assumption": null,
+            "end_elevation_m": 1058.7906,
+            "measured_length_m": null,
+            "geometry": [],
+            "approved_measurement": false,
+            "source_pdf_id": 187,
+            "source_page": 9,
+            "source_row": "Pair 7 (Entry 25\/Entry 26)"
+        }
+    ],
+    "expected_section_count": 9,
+    "actual_section_count": 9,
+    "length_differences": [],
+    "provenance": [
+        {
+            "section_id": "01280308141126017",
+            "survey_section_id": 2213,
+            "pdf_id": 187,
+            "page": 4,
+            "row": "Pair 1 (Entry 13\/Entry 14)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 6.82467958900661,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured",
+            "elevation_assumption": {
+                "method": "first_e_level_first_span_v1",
+                "original_start_elevation_m": 0,
+                "assumed_elevation_m": 1062.8549,
+                "source_waypoint_id": 14117,
+                "source_waypoint_name": "017"
+            }
+        },
+        {
+            "section_id": "01280308141126018",
+            "survey_section_id": 2214,
+            "pdf_id": 187,
+            "page": 4,
+            "row": "Pair 2 (Entry 15\/Entry 16)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 5.033227104184487,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        },
+        {
+            "section_id": "01280308141126019",
+            "survey_section_id": 2215,
+            "pdf_id": 187,
+            "page": 4,
+            "row": "Pair 3 (Entry 17\/Entry 18)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 26.64019235397511,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        },
+        {
+            "section_id": "01280308141126023",
+            "survey_section_id": 2216,
+            "pdf_id": 187,
+            "page": 4,
+            "row": "Pair 4 (Entry 19\/Entry 20)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 60.92611028892713,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        },
+        {
+            "section_id": "01280308141126050",
+            "survey_section_id": 2217,
+            "pdf_id": 187,
+            "page": 6,
+            "row": "Pair 5 (Entry 21\/Entry 22)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 24.949120753196695,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        },
+        {
+            "section_id": "01280308141126056",
+            "survey_section_id": 2218,
+            "pdf_id": 187,
+            "page": 6,
+            "row": "Pair 6 (Entry 23\/Entry 24)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 49.777565548316936,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        },
+        {
+            "section_id": "01280308141126077",
+            "survey_section_id": 2219,
+            "pdf_id": 187,
+            "page": 9,
+            "row": "Pair 7 (Entry 25\/Entry 26)",
+            "length_source": "endpoint_estimate",
+            "elevation_status": "elevation_adjusted",
+            "span_length_m": 12.994965157681891,
+            "sag_allowance_percent": null,
+            "sag_addition_m": 0,
+            "sag_status": "not_configured"
+        }
+    ],
+    "export_revision": "first-span-level-assumption-v1"
+}

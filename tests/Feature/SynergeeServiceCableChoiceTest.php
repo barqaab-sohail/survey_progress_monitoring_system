@@ -117,6 +117,37 @@ class SynergeeServiceCableChoiceTest extends TestCase
         }
     }
 
+    public function test_compact_selected_transformer_keeps_meter_waypoints_and_both_service_cable_choices(): void
+    {
+        $full = $this->package();
+        $other = $full['snapshot']['transformers'][0];
+        $other['id'] = 2;
+        $other['code'] = 'T-OTHER';
+        $full['snapshot']['transformers'][] = $other;
+        $full['snapshot']['waypoints'][] = ['id' => 99, 'batch_id' => 1, 'source_file_id' => 1, 'name' => '999', 'latitude' => 31.7, 'longitude' => 73.6, 'elevation' => 10];
+        $hashes = app(SnapshotService::class);
+        unset($full['sha256']);
+        $full['source']['revision_sha256'] = $hashes->hash($full['snapshot']);
+        $full['sha256'] = $hashes->hash($full);
+        $compact = $full;
+        unset($compact['sha256']);
+        $compact['version'] = 2;
+        $compact['snapshot'] = app(\App\Services\Mdb\TransformerSnapshotScope::class)->select($full['snapshot'], 1);
+        $compact['snapshot_sha256'] = $hashes->hash($compact['snapshot']);
+        $compact['sha256'] = $hashes->hash($compact);
+        $transfer = app(SynergeeTransfer::class);
+        $compact = $transfer->read(json_encode($compact, JSON_PRESERVE_ZERO_FRACTION));
+        $this->assertSame([1], array_column($compact['snapshot']['transformers'], 'id'));
+        $this->assertSame([1, 2, 11, 12, 13, 14], array_column($compact['snapshot']['waypoints'], 'id'));
+        foreach ([SurveyNodeMode::POLES, SurveyNodeMode::CUSTOMERS] as $mode) {
+            $expected = $transfer->inspect($full, null, $mode);
+            $actual = $transfer->inspect($compact, null, $mode);
+            $this->assertSame([], $actual['issues'], json_encode($actual['issues']));
+            $this->assertSame($expected['payload']['tables'], $actual['payload']['tables']);
+            $this->assertSame($expected['payload']['provenance'], $actual['payload']['provenance']);
+        }
+    }
+
     public function test_upload_previews_selected_mode_and_passes_it_to_download(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));

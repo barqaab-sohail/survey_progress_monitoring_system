@@ -12,6 +12,7 @@
         @foreach($transferTransformers as $t)<option value="{{ $t['id'] }}" @selected((string) $transferScope === (string) $t['id'])>{{ $t['code'] }}</option>@endforeach
         </select></label>
         @include('mdb-workflow.partials.survey-node-mode', ['surveyScope' => filled($transferScope) ? (int) $transferScope : null])
+        <p class="mdb-note">Selecting a transformer downloads only its survey records and required waypoints. Whole feeder includes the complete verified batch. The clean MDB template stays included for offline conversion.</p>
         <button class="btn btn-primary" type="submit">Download SynerGEE JSON</button> <button class="btn btn-light" type="submit" formaction="{{ route('mdb-workflow.synergee-json.save-drive', $batch) }}">Save JSON to Google Drive</button>
     </form>
     <p>The local generator reports missing engineering inputs before creating the MDB. The data-entry JSON is a separate format.</p>

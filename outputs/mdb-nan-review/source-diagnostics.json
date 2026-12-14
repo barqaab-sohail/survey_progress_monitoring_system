@@ -1,0 +1,1766 @@
+[
+  {
+    "source_json": "C:\\Users\\sohai\\Downloads\\synergee_t-1190117021_batch-65_r949 (1).json",
+    "revision": {
+      "batch_id": 65,
+      "project_id": 1,
+      "feeder_id": 72,
+      "feeder_code": "12803",
+      "feeder_name": "CITY MANSEHRA",
+      "revision_id": 89,
+      "revision_number": 949,
+      "revision_sha256": "506fef58eedbbad028506cc10c393aa55fb8ac70c6659ec47a91e4a36430adb6",
+      "exported_at": "2026-12-09T11:56:51+00:00"
+    },
+    "scope": {
+      "transformer_id": 98,
+      "transformer_codes": [
+        "T-1190117021"
+      ],
+      "survey_node_mode": "customer_waypoints"
+    },
+    "length_assumptions": {
+      "version": 1,
+      "crs_name": "WGS 1984 UTM Zone 43N",
+      "projection_wkt": null,
+      "configuration_id": "12.5/7.2 kV cross arm C2-2",
+      "phase_spacing_cm": "121.9",
+      "neutral_spacing_cm": "91.4",
+      "conductor_height_m": "9.1",
+      "supply_conductor_id": null,
+      "secondary_conductor_id": null,
+      "blank_consumers_zero": "1",
+      "transformer_types": {
+        "50": "50 KVA",
+        "100": "100 KVA",
+        "200": "200 KVA"
+      },
+      "sag_allowance_percent": null
+    },
+    "spans": [
+      {
+        "id": 1698,
+        "start_reference": "021",
+        "end_reference": "224",
+        "start_elevation_m": null,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 20000,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1699,
+        "start_reference": "224",
+        "end_reference": "225",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 0,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1700,
+        "start_reference": "225",
+        "end_reference": "233",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 13715.877,
+        "vertical_difference_m": 6284.123,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1701,
+        "start_reference": "233",
+        "end_reference": "244",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 11765.4814,
+        "vertical_difference_m": 1950.3955999999998,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1702,
+        "start_reference": "233",
+        "end_reference": "254",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 8789.7334,
+        "vertical_difference_m": 4926.143600000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1703,
+        "start_reference": "233",
+        "end_reference": "257",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 6252.5322,
+        "vertical_difference_m": 7463.344800000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1704,
+        "start_reference": "257",
+        "end_reference": "271",
+        "start_elevation_m": 6252.5322,
+        "end_elevation_m": 3848.7676,
+        "vertical_difference_m": 2403.7645999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1705,
+        "start_reference": "233",
+        "end_reference": "287",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 2358.6758,
+        "vertical_difference_m": 11357.2012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1706,
+        "start_reference": "287",
+        "end_reference": "289",
+        "start_elevation_m": 2358.6758,
+        "end_elevation_m": 2303.8203,
+        "vertical_difference_m": 54.85550000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1707,
+        "start_reference": "289",
+        "end_reference": "290",
+        "start_elevation_m": 2303.8203,
+        "end_elevation_m": 2280.2461,
+        "vertical_difference_m": 23.57420000000002,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1708,
+        "start_reference": "290",
+        "end_reference": "313",
+        "start_elevation_m": 2280.2461,
+        "end_elevation_m": 1920.5898,
+        "vertical_difference_m": 359.6562999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1709,
+        "start_reference": "313",
+        "end_reference": "322",
+        "start_elevation_m": 1920.5898,
+        "end_elevation_m": 1784.6426,
+        "vertical_difference_m": 135.94720000000007,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1710,
+        "start_reference": "322",
+        "end_reference": "344",
+        "start_elevation_m": 1784.6426,
+        "end_elevation_m": 1701.002,
+        "vertical_difference_m": 83.64059999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1711,
+        "start_reference": "344",
+        "end_reference": "367",
+        "start_elevation_m": 1701.002,
+        "end_elevation_m": 1557.4336,
+        "vertical_difference_m": 143.56839999999988,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1712,
+        "start_reference": "367",
+        "end_reference": "372",
+        "start_elevation_m": 1557.4336,
+        "end_elevation_m": 1451.9336,
+        "vertical_difference_m": 105.5,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1713,
+        "start_reference": "224",
+        "end_reference": "417",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 1208.875,
+        "vertical_difference_m": 18791.125,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1714,
+        "start_reference": "417",
+        "end_reference": "419",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1195.6816,
+        "vertical_difference_m": 13.19340000000011,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1715,
+        "start_reference": "419",
+        "end_reference": "428",
+        "start_elevation_m": 1195.6816,
+        "end_elevation_m": 1186.1953,
+        "vertical_difference_m": 9.486299999999801,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1716,
+        "start_reference": "428",
+        "end_reference": "439",
+        "start_elevation_m": 1186.1953,
+        "end_elevation_m": 1173.998,
+        "vertical_difference_m": 12.197300000000041,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1717,
+        "start_reference": "439",
+        "end_reference": "454",
+        "start_elevation_m": 1173.998,
+        "end_elevation_m": 1159.6211,
+        "vertical_difference_m": 14.376899999999978,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1718,
+        "start_reference": "454",
+        "end_reference": "470",
+        "start_elevation_m": 1159.6211,
+        "end_elevation_m": 1141.8906,
+        "vertical_difference_m": 17.73050000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1719,
+        "start_reference": "470",
+        "end_reference": "478",
+        "start_elevation_m": 1141.8906,
+        "end_elevation_m": 1136.502,
+        "vertical_difference_m": 5.388599999999997,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1720,
+        "start_reference": "478",
+        "end_reference": "484",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1131.7578,
+        "vertical_difference_m": 4.744199999999864,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1721,
+        "start_reference": "478",
+        "end_reference": "515",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1101.3965,
+        "vertical_difference_m": 35.10549999999989,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1722,
+        "start_reference": "515",
+        "end_reference": "529",
+        "start_elevation_m": 1101.3965,
+        "end_elevation_m": 1099.9199,
+        "vertical_difference_m": 1.4765999999999622,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1723,
+        "start_reference": "529",
+        "end_reference": "532",
+        "start_elevation_m": 1099.9199,
+        "end_elevation_m": 1095.9004,
+        "vertical_difference_m": 4.019500000000107,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1724,
+        "start_reference": "532",
+        "end_reference": "543",
+        "start_elevation_m": 1095.9004,
+        "end_elevation_m": 1094.6777,
+        "vertical_difference_m": 1.2227000000000317,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1725,
+        "start_reference": "543",
+        "end_reference": "552",
+        "start_elevation_m": 1094.6777,
+        "end_elevation_m": 1092.5059,
+        "vertical_difference_m": 2.1717999999998483,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1726,
+        "start_reference": "552",
+        "end_reference": "555",
+        "start_elevation_m": 1092.5059,
+        "end_elevation_m": 1090.2344,
+        "vertical_difference_m": 2.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1727,
+        "start_reference": "555",
+        "end_reference": "563",
+        "start_elevation_m": 1090.2344,
+        "end_elevation_m": 1088.7891,
+        "vertical_difference_m": 1.4453000000000884,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1728,
+        "start_reference": "563",
+        "end_reference": "574",
+        "start_elevation_m": 1088.7891,
+        "end_elevation_m": 1087.5391,
+        "vertical_difference_m": 1.25,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1729,
+        "start_reference": "574",
+        "end_reference": "580",
+        "start_elevation_m": 1087.5391,
+        "end_elevation_m": 1086.9746,
+        "vertical_difference_m": 0.5644999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1732,
+        "start_reference": "417",
+        "end_reference": "612",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1082.3574,
+        "vertical_difference_m": 126.5175999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1733,
+        "start_reference": "612",
+        "end_reference": "631",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1083.4082,
+        "vertical_difference_m": 1.050799999999981,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1734,
+        "start_reference": "612",
+        "end_reference": "638",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1082.7676,
+        "vertical_difference_m": 0.4101999999998043,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1735,
+        "start_reference": "638",
+        "end_reference": "648",
+        "start_elevation_m": 1082.7676,
+        "end_elevation_m": 1083.0391,
+        "vertical_difference_m": 0.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1760,
+        "start_reference": "648",
+        "end_reference": "660",
+        "start_elevation_m": 1083.0391,
+        "end_elevation_m": 1082.7871,
+        "vertical_difference_m": 0.2519999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1761,
+        "start_reference": "660",
+        "end_reference": "669",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.8945,
+        "vertical_difference_m": 0.10740000000009786,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1762,
+        "start_reference": "660",
+        "end_reference": "679",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1083.1836,
+        "vertical_difference_m": 0.39650000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1763,
+        "start_reference": "660",
+        "end_reference": "705",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.7813,
+        "vertical_difference_m": 0.005799999999908323,
+        "measured_length_m": null,
+        "geometry_points": 0
+      }
+    ]
+  },
+  {
+    "source_json": "C:\\Users\\sohai\\Downloads\\synergee_t-1190117021_batch-65_r949 (2).json",
+    "revision": {
+      "batch_id": 65,
+      "project_id": 1,
+      "feeder_id": 72,
+      "feeder_code": "12803",
+      "feeder_name": "CITY MANSEHRA",
+      "revision_id": 126,
+      "revision_number": 949,
+      "revision_sha256": "44a901f7373636800eccccc8575f0c3e46aeb3f94bdf8de35c830387192dfb71",
+      "exported_at": "2026-12-09T12:37:31+00:00"
+    },
+    "scope": {
+      "transformer_id": 98,
+      "transformer_codes": [
+        "T-1190117021"
+      ],
+      "survey_node_mode": "customer_waypoints"
+    },
+    "length_assumptions": {
+      "version": 1,
+      "crs_name": "WGS 1984 UTM Zone 43N",
+      "projection_wkt": null,
+      "configuration_id": "12.5/7.2 kV cross arm C2-2",
+      "phase_spacing_cm": "121.9",
+      "neutral_spacing_cm": "91.4",
+      "conductor_height_m": "9.1",
+      "supply_conductor_id": null,
+      "secondary_conductor_id": null,
+      "blank_consumers_zero": "1",
+      "transformer_types": {
+        "50": "50 KVA",
+        "100": "100 KVA",
+        "200": "200 KVA"
+      },
+      "sag_allowance_percent": null
+    },
+    "spans": [
+      {
+        "id": 1698,
+        "start_reference": "021",
+        "end_reference": "224",
+        "start_elevation_m": null,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 20000,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1699,
+        "start_reference": "224",
+        "end_reference": "225",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 0,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1700,
+        "start_reference": "225",
+        "end_reference": "233",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 13715.877,
+        "vertical_difference_m": 6284.123,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1701,
+        "start_reference": "233",
+        "end_reference": "244",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 11765.4814,
+        "vertical_difference_m": 1950.3955999999998,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1702,
+        "start_reference": "233",
+        "end_reference": "254",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 8789.7334,
+        "vertical_difference_m": 4926.143600000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1703,
+        "start_reference": "233",
+        "end_reference": "257",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 6252.5322,
+        "vertical_difference_m": 7463.344800000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1704,
+        "start_reference": "257",
+        "end_reference": "271",
+        "start_elevation_m": 6252.5322,
+        "end_elevation_m": 3848.7676,
+        "vertical_difference_m": 2403.7645999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1705,
+        "start_reference": "233",
+        "end_reference": "287",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 2358.6758,
+        "vertical_difference_m": 11357.2012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1706,
+        "start_reference": "287",
+        "end_reference": "289",
+        "start_elevation_m": 2358.6758,
+        "end_elevation_m": 2303.8203,
+        "vertical_difference_m": 54.85550000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1707,
+        "start_reference": "289",
+        "end_reference": "290",
+        "start_elevation_m": 2303.8203,
+        "end_elevation_m": 2280.2461,
+        "vertical_difference_m": 23.57420000000002,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1708,
+        "start_reference": "290",
+        "end_reference": "313",
+        "start_elevation_m": 2280.2461,
+        "end_elevation_m": 1920.5898,
+        "vertical_difference_m": 359.6562999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1709,
+        "start_reference": "313",
+        "end_reference": "322",
+        "start_elevation_m": 1920.5898,
+        "end_elevation_m": 1784.6426,
+        "vertical_difference_m": 135.94720000000007,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1710,
+        "start_reference": "322",
+        "end_reference": "344",
+        "start_elevation_m": 1784.6426,
+        "end_elevation_m": 1701.002,
+        "vertical_difference_m": 83.64059999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1711,
+        "start_reference": "344",
+        "end_reference": "367",
+        "start_elevation_m": 1701.002,
+        "end_elevation_m": 1557.4336,
+        "vertical_difference_m": 143.56839999999988,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1712,
+        "start_reference": "367",
+        "end_reference": "372",
+        "start_elevation_m": 1557.4336,
+        "end_elevation_m": 1451.9336,
+        "vertical_difference_m": 105.5,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1713,
+        "start_reference": "224",
+        "end_reference": "417",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 1208.875,
+        "vertical_difference_m": 18791.125,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1714,
+        "start_reference": "417",
+        "end_reference": "419",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1195.6816,
+        "vertical_difference_m": 13.19340000000011,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1715,
+        "start_reference": "419",
+        "end_reference": "428",
+        "start_elevation_m": 1195.6816,
+        "end_elevation_m": 1186.1953,
+        "vertical_difference_m": 9.486299999999801,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1716,
+        "start_reference": "428",
+        "end_reference": "439",
+        "start_elevation_m": 1186.1953,
+        "end_elevation_m": 1173.998,
+        "vertical_difference_m": 12.197300000000041,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1717,
+        "start_reference": "439",
+        "end_reference": "454",
+        "start_elevation_m": 1173.998,
+        "end_elevation_m": 1159.6211,
+        "vertical_difference_m": 14.376899999999978,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1718,
+        "start_reference": "454",
+        "end_reference": "470",
+        "start_elevation_m": 1159.6211,
+        "end_elevation_m": 1141.8906,
+        "vertical_difference_m": 17.73050000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1719,
+        "start_reference": "470",
+        "end_reference": "478",
+        "start_elevation_m": 1141.8906,
+        "end_elevation_m": 1136.502,
+        "vertical_difference_m": 5.388599999999997,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1720,
+        "start_reference": "478",
+        "end_reference": "484",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1131.7578,
+        "vertical_difference_m": 4.744199999999864,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1721,
+        "start_reference": "478",
+        "end_reference": "515",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1101.3965,
+        "vertical_difference_m": 35.10549999999989,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1722,
+        "start_reference": "515",
+        "end_reference": "529",
+        "start_elevation_m": 1101.3965,
+        "end_elevation_m": 1099.9199,
+        "vertical_difference_m": 1.4765999999999622,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1723,
+        "start_reference": "529",
+        "end_reference": "532",
+        "start_elevation_m": 1099.9199,
+        "end_elevation_m": 1095.9004,
+        "vertical_difference_m": 4.019500000000107,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1724,
+        "start_reference": "532",
+        "end_reference": "543",
+        "start_elevation_m": 1095.9004,
+        "end_elevation_m": 1094.6777,
+        "vertical_difference_m": 1.2227000000000317,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1725,
+        "start_reference": "543",
+        "end_reference": "552",
+        "start_elevation_m": 1094.6777,
+        "end_elevation_m": 1092.5059,
+        "vertical_difference_m": 2.1717999999998483,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1726,
+        "start_reference": "552",
+        "end_reference": "555",
+        "start_elevation_m": 1092.5059,
+        "end_elevation_m": 1090.2344,
+        "vertical_difference_m": 2.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1727,
+        "start_reference": "555",
+        "end_reference": "563",
+        "start_elevation_m": 1090.2344,
+        "end_elevation_m": 1088.7891,
+        "vertical_difference_m": 1.4453000000000884,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1728,
+        "start_reference": "563",
+        "end_reference": "574",
+        "start_elevation_m": 1088.7891,
+        "end_elevation_m": 1087.5391,
+        "vertical_difference_m": 1.25,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1729,
+        "start_reference": "574",
+        "end_reference": "580",
+        "start_elevation_m": 1087.5391,
+        "end_elevation_m": 1086.9746,
+        "vertical_difference_m": 0.5644999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1732,
+        "start_reference": "417",
+        "end_reference": "612",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1082.3574,
+        "vertical_difference_m": 126.5175999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1733,
+        "start_reference": "612",
+        "end_reference": "631",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1083.4082,
+        "vertical_difference_m": 1.050799999999981,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1734,
+        "start_reference": "612",
+        "end_reference": "638",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1082.7676,
+        "vertical_difference_m": 0.4101999999998043,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1735,
+        "start_reference": "638",
+        "end_reference": "648",
+        "start_elevation_m": 1082.7676,
+        "end_elevation_m": 1083.0391,
+        "vertical_difference_m": 0.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1760,
+        "start_reference": "648",
+        "end_reference": "660",
+        "start_elevation_m": 1083.0391,
+        "end_elevation_m": 1082.7871,
+        "vertical_difference_m": 0.2519999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1761,
+        "start_reference": "660",
+        "end_reference": "669",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.8945,
+        "vertical_difference_m": 0.10740000000009786,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1762,
+        "start_reference": "660",
+        "end_reference": "679",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1083.1836,
+        "vertical_difference_m": 0.39650000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1763,
+        "start_reference": "660",
+        "end_reference": "705",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.7813,
+        "vertical_difference_m": 0.005799999999908323,
+        "measured_length_m": null,
+        "geometry_points": 0
+      }
+    ]
+  },
+  {
+    "source_json": "C:\\Users\\sohai\\Downloads\\synergee_t-1190117021_batch-65_r949 (3).json",
+    "revision": {
+      "batch_id": 65,
+      "project_id": 1,
+      "feeder_id": 72,
+      "feeder_code": "12803",
+      "feeder_name": "CITY MANSEHRA",
+      "revision_id": 126,
+      "revision_number": 949,
+      "revision_sha256": "44a901f7373636800eccccc8575f0c3e46aeb3f94bdf8de35c830387192dfb71",
+      "exported_at": "2026-12-14T05:26:49+00:00"
+    },
+    "scope": {
+      "transformer_id": 98,
+      "transformer_codes": [
+        "T-1190117021"
+      ],
+      "survey_node_mode": "poles"
+    },
+    "length_assumptions": {
+      "version": 1,
+      "crs_name": "WGS 1984 UTM Zone 43N",
+      "projection_wkt": null,
+      "configuration_id": "12.5/7.2 kV cross arm C2-2",
+      "phase_spacing_cm": "121.9",
+      "neutral_spacing_cm": "91.4",
+      "conductor_height_m": "9.1",
+      "supply_conductor_id": null,
+      "secondary_conductor_id": null,
+      "blank_consumers_zero": "1",
+      "transformer_types": {
+        "50": "50 KVA",
+        "100": "100 KVA",
+        "200": "200 KVA"
+      },
+      "sag_allowance_percent": null
+    },
+    "spans": [
+      {
+        "id": 1698,
+        "start_reference": "021",
+        "end_reference": "224",
+        "start_elevation_m": null,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 20000,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1699,
+        "start_reference": "224",
+        "end_reference": "225",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 0,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1700,
+        "start_reference": "225",
+        "end_reference": "233",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 13715.877,
+        "vertical_difference_m": 6284.123,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1701,
+        "start_reference": "233",
+        "end_reference": "244",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 11765.4814,
+        "vertical_difference_m": 1950.3955999999998,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1702,
+        "start_reference": "233",
+        "end_reference": "254",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 8789.7334,
+        "vertical_difference_m": 4926.143600000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1703,
+        "start_reference": "233",
+        "end_reference": "257",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 6252.5322,
+        "vertical_difference_m": 7463.344800000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1704,
+        "start_reference": "257",
+        "end_reference": "271",
+        "start_elevation_m": 6252.5322,
+        "end_elevation_m": 3848.7676,
+        "vertical_difference_m": 2403.7645999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1705,
+        "start_reference": "233",
+        "end_reference": "287",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 2358.6758,
+        "vertical_difference_m": 11357.2012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1706,
+        "start_reference": "287",
+        "end_reference": "289",
+        "start_elevation_m": 2358.6758,
+        "end_elevation_m": 2303.8203,
+        "vertical_difference_m": 54.85550000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1707,
+        "start_reference": "289",
+        "end_reference": "290",
+        "start_elevation_m": 2303.8203,
+        "end_elevation_m": 2280.2461,
+        "vertical_difference_m": 23.57420000000002,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1708,
+        "start_reference": "290",
+        "end_reference": "313",
+        "start_elevation_m": 2280.2461,
+        "end_elevation_m": 1920.5898,
+        "vertical_difference_m": 359.6562999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1709,
+        "start_reference": "313",
+        "end_reference": "322",
+        "start_elevation_m": 1920.5898,
+        "end_elevation_m": 1784.6426,
+        "vertical_difference_m": 135.94720000000007,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1710,
+        "start_reference": "322",
+        "end_reference": "344",
+        "start_elevation_m": 1784.6426,
+        "end_elevation_m": 1701.002,
+        "vertical_difference_m": 83.64059999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1711,
+        "start_reference": "344",
+        "end_reference": "367",
+        "start_elevation_m": 1701.002,
+        "end_elevation_m": 1557.4336,
+        "vertical_difference_m": 143.56839999999988,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1712,
+        "start_reference": "367",
+        "end_reference": "372",
+        "start_elevation_m": 1557.4336,
+        "end_elevation_m": 1451.9336,
+        "vertical_difference_m": 105.5,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1713,
+        "start_reference": "224",
+        "end_reference": "417",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 1208.875,
+        "vertical_difference_m": 18791.125,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1714,
+        "start_reference": "417",
+        "end_reference": "419",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1195.6816,
+        "vertical_difference_m": 13.19340000000011,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1715,
+        "start_reference": "419",
+        "end_reference": "428",
+        "start_elevation_m": 1195.6816,
+        "end_elevation_m": 1186.1953,
+        "vertical_difference_m": 9.486299999999801,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1716,
+        "start_reference": "428",
+        "end_reference": "439",
+        "start_elevation_m": 1186.1953,
+        "end_elevation_m": 1173.998,
+        "vertical_difference_m": 12.197300000000041,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1717,
+        "start_reference": "439",
+        "end_reference": "454",
+        "start_elevation_m": 1173.998,
+        "end_elevation_m": 1159.6211,
+        "vertical_difference_m": 14.376899999999978,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1718,
+        "start_reference": "454",
+        "end_reference": "470",
+        "start_elevation_m": 1159.6211,
+        "end_elevation_m": 1141.8906,
+        "vertical_difference_m": 17.73050000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1719,
+        "start_reference": "470",
+        "end_reference": "478",
+        "start_elevation_m": 1141.8906,
+        "end_elevation_m": 1136.502,
+        "vertical_difference_m": 5.388599999999997,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1720,
+        "start_reference": "478",
+        "end_reference": "484",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1131.7578,
+        "vertical_difference_m": 4.744199999999864,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1721,
+        "start_reference": "478",
+        "end_reference": "515",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1101.3965,
+        "vertical_difference_m": 35.10549999999989,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1722,
+        "start_reference": "515",
+        "end_reference": "529",
+        "start_elevation_m": 1101.3965,
+        "end_elevation_m": 1099.9199,
+        "vertical_difference_m": 1.4765999999999622,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1723,
+        "start_reference": "529",
+        "end_reference": "532",
+        "start_elevation_m": 1099.9199,
+        "end_elevation_m": 1095.9004,
+        "vertical_difference_m": 4.019500000000107,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1724,
+        "start_reference": "532",
+        "end_reference": "543",
+        "start_elevation_m": 1095.9004,
+        "end_elevation_m": 1094.6777,
+        "vertical_difference_m": 1.2227000000000317,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1725,
+        "start_reference": "543",
+        "end_reference": "552",
+        "start_elevation_m": 1094.6777,
+        "end_elevation_m": 1092.5059,
+        "vertical_difference_m": 2.1717999999998483,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1726,
+        "start_reference": "552",
+        "end_reference": "555",
+        "start_elevation_m": 1092.5059,
+        "end_elevation_m": 1090.2344,
+        "vertical_difference_m": 2.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1727,
+        "start_reference": "555",
+        "end_reference": "563",
+        "start_elevation_m": 1090.2344,
+        "end_elevation_m": 1088.7891,
+        "vertical_difference_m": 1.4453000000000884,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1728,
+        "start_reference": "563",
+        "end_reference": "574",
+        "start_elevation_m": 1088.7891,
+        "end_elevation_m": 1087.5391,
+        "vertical_difference_m": 1.25,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1729,
+        "start_reference": "574",
+        "end_reference": "580",
+        "start_elevation_m": 1087.5391,
+        "end_elevation_m": 1086.9746,
+        "vertical_difference_m": 0.5644999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1732,
+        "start_reference": "417",
+        "end_reference": "612",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1082.3574,
+        "vertical_difference_m": 126.5175999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1733,
+        "start_reference": "612",
+        "end_reference": "631",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1083.4082,
+        "vertical_difference_m": 1.050799999999981,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1734,
+        "start_reference": "612",
+        "end_reference": "638",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1082.7676,
+        "vertical_difference_m": 0.4101999999998043,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1735,
+        "start_reference": "638",
+        "end_reference": "648",
+        "start_elevation_m": 1082.7676,
+        "end_elevation_m": 1083.0391,
+        "vertical_difference_m": 0.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1760,
+        "start_reference": "648",
+        "end_reference": "660",
+        "start_elevation_m": 1083.0391,
+        "end_elevation_m": 1082.7871,
+        "vertical_difference_m": 0.2519999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1761,
+        "start_reference": "660",
+        "end_reference": "669",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.8945,
+        "vertical_difference_m": 0.10740000000009786,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1762,
+        "start_reference": "660",
+        "end_reference": "679",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1083.1836,
+        "vertical_difference_m": 0.39650000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1763,
+        "start_reference": "660",
+        "end_reference": "705",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.7813,
+        "vertical_difference_m": 0.005799999999908323,
+        "measured_length_m": null,
+        "geometry_points": 0
+      }
+    ]
+  },
+  {
+    "source_json": "C:\\Users\\sohai\\Downloads\\synergee_t-1190117021_batch-65_r949.json",
+    "revision": {
+      "batch_id": 65,
+      "project_id": 1,
+      "feeder_id": 72,
+      "feeder_code": "12803",
+      "feeder_name": "CITY MANSEHRA",
+      "revision_id": 89,
+      "revision_number": 949,
+      "revision_sha256": "506fef58eedbbad028506cc10c393aa55fb8ac70c6659ec47a91e4a36430adb6",
+      "exported_at": "2026-12-09T07:38:25+00:00"
+    },
+    "scope": {
+      "transformer_id": 98,
+      "transformer_codes": [
+        "T-1190117021"
+      ],
+      "survey_node_mode": "customer_waypoints"
+    },
+    "length_assumptions": {
+      "version": 1,
+      "crs_name": "WGS 1984 UTM Zone 43N",
+      "projection_wkt": null,
+      "configuration_id": "12.5/7.2 kV cross arm C2-2",
+      "phase_spacing_cm": "121.9",
+      "neutral_spacing_cm": "91.4",
+      "conductor_height_m": "9.1",
+      "supply_conductor_id": null,
+      "secondary_conductor_id": null,
+      "blank_consumers_zero": "1",
+      "transformer_types": {
+        "50": "50 KVA",
+        "100": "100 KVA",
+        "200": "200 KVA"
+      },
+      "sag_allowance_percent": null
+    },
+    "spans": [
+      {
+        "id": 1698,
+        "start_reference": "021",
+        "end_reference": "224",
+        "start_elevation_m": null,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 20000,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1699,
+        "start_reference": "224",
+        "end_reference": "225",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 20000,
+        "vertical_difference_m": 0,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1700,
+        "start_reference": "225",
+        "end_reference": "233",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 13715.877,
+        "vertical_difference_m": 6284.123,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1701,
+        "start_reference": "233",
+        "end_reference": "244",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 11765.4814,
+        "vertical_difference_m": 1950.3955999999998,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1702,
+        "start_reference": "233",
+        "end_reference": "254",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 8789.7334,
+        "vertical_difference_m": 4926.143600000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1703,
+        "start_reference": "233",
+        "end_reference": "257",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 6252.5322,
+        "vertical_difference_m": 7463.344800000001,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1704,
+        "start_reference": "257",
+        "end_reference": "271",
+        "start_elevation_m": 6252.5322,
+        "end_elevation_m": 3848.7676,
+        "vertical_difference_m": 2403.7645999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1705,
+        "start_reference": "233",
+        "end_reference": "287",
+        "start_elevation_m": 13715.877,
+        "end_elevation_m": 2358.6758,
+        "vertical_difference_m": 11357.2012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1706,
+        "start_reference": "287",
+        "end_reference": "289",
+        "start_elevation_m": 2358.6758,
+        "end_elevation_m": 2303.8203,
+        "vertical_difference_m": 54.85550000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1707,
+        "start_reference": "289",
+        "end_reference": "290",
+        "start_elevation_m": 2303.8203,
+        "end_elevation_m": 2280.2461,
+        "vertical_difference_m": 23.57420000000002,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1708,
+        "start_reference": "290",
+        "end_reference": "313",
+        "start_elevation_m": 2280.2461,
+        "end_elevation_m": 1920.5898,
+        "vertical_difference_m": 359.6562999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1709,
+        "start_reference": "313",
+        "end_reference": "322",
+        "start_elevation_m": 1920.5898,
+        "end_elevation_m": 1784.6426,
+        "vertical_difference_m": 135.94720000000007,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1710,
+        "start_reference": "322",
+        "end_reference": "344",
+        "start_elevation_m": 1784.6426,
+        "end_elevation_m": 1701.002,
+        "vertical_difference_m": 83.64059999999995,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1711,
+        "start_reference": "344",
+        "end_reference": "367",
+        "start_elevation_m": 1701.002,
+        "end_elevation_m": 1557.4336,
+        "vertical_difference_m": 143.56839999999988,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1712,
+        "start_reference": "367",
+        "end_reference": "372",
+        "start_elevation_m": 1557.4336,
+        "end_elevation_m": 1451.9336,
+        "vertical_difference_m": 105.5,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1713,
+        "start_reference": "224",
+        "end_reference": "417",
+        "start_elevation_m": 20000,
+        "end_elevation_m": 1208.875,
+        "vertical_difference_m": 18791.125,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1714,
+        "start_reference": "417",
+        "end_reference": "419",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1195.6816,
+        "vertical_difference_m": 13.19340000000011,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1715,
+        "start_reference": "419",
+        "end_reference": "428",
+        "start_elevation_m": 1195.6816,
+        "end_elevation_m": 1186.1953,
+        "vertical_difference_m": 9.486299999999801,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1716,
+        "start_reference": "428",
+        "end_reference": "439",
+        "start_elevation_m": 1186.1953,
+        "end_elevation_m": 1173.998,
+        "vertical_difference_m": 12.197300000000041,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1717,
+        "start_reference": "439",
+        "end_reference": "454",
+        "start_elevation_m": 1173.998,
+        "end_elevation_m": 1159.6211,
+        "vertical_difference_m": 14.376899999999978,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1718,
+        "start_reference": "454",
+        "end_reference": "470",
+        "start_elevation_m": 1159.6211,
+        "end_elevation_m": 1141.8906,
+        "vertical_difference_m": 17.73050000000012,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1719,
+        "start_reference": "470",
+        "end_reference": "478",
+        "start_elevation_m": 1141.8906,
+        "end_elevation_m": 1136.502,
+        "vertical_difference_m": 5.388599999999997,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1720,
+        "start_reference": "478",
+        "end_reference": "484",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1131.7578,
+        "vertical_difference_m": 4.744199999999864,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1721,
+        "start_reference": "478",
+        "end_reference": "515",
+        "start_elevation_m": 1136.502,
+        "end_elevation_m": 1101.3965,
+        "vertical_difference_m": 35.10549999999989,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1722,
+        "start_reference": "515",
+        "end_reference": "529",
+        "start_elevation_m": 1101.3965,
+        "end_elevation_m": 1099.9199,
+        "vertical_difference_m": 1.4765999999999622,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1723,
+        "start_reference": "529",
+        "end_reference": "532",
+        "start_elevation_m": 1099.9199,
+        "end_elevation_m": 1095.9004,
+        "vertical_difference_m": 4.019500000000107,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1724,
+        "start_reference": "532",
+        "end_reference": "543",
+        "start_elevation_m": 1095.9004,
+        "end_elevation_m": 1094.6777,
+        "vertical_difference_m": 1.2227000000000317,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1725,
+        "start_reference": "543",
+        "end_reference": "552",
+        "start_elevation_m": 1094.6777,
+        "end_elevation_m": 1092.5059,
+        "vertical_difference_m": 2.1717999999998483,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1726,
+        "start_reference": "552",
+        "end_reference": "555",
+        "start_elevation_m": 1092.5059,
+        "end_elevation_m": 1090.2344,
+        "vertical_difference_m": 2.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1727,
+        "start_reference": "555",
+        "end_reference": "563",
+        "start_elevation_m": 1090.2344,
+        "end_elevation_m": 1088.7891,
+        "vertical_difference_m": 1.4453000000000884,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1728,
+        "start_reference": "563",
+        "end_reference": "574",
+        "start_elevation_m": 1088.7891,
+        "end_elevation_m": 1087.5391,
+        "vertical_difference_m": 1.25,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1729,
+        "start_reference": "574",
+        "end_reference": "580",
+        "start_elevation_m": 1087.5391,
+        "end_elevation_m": 1086.9746,
+        "vertical_difference_m": 0.5644999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1732,
+        "start_reference": "417",
+        "end_reference": "612",
+        "start_elevation_m": 1208.875,
+        "end_elevation_m": 1082.3574,
+        "vertical_difference_m": 126.5175999999999,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1733,
+        "start_reference": "612",
+        "end_reference": "631",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1083.4082,
+        "vertical_difference_m": 1.050799999999981,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1734,
+        "start_reference": "612",
+        "end_reference": "638",
+        "start_elevation_m": 1082.3574,
+        "end_elevation_m": 1082.7676,
+        "vertical_difference_m": 0.4101999999998043,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1735,
+        "start_reference": "638",
+        "end_reference": "648",
+        "start_elevation_m": 1082.7676,
+        "end_elevation_m": 1083.0391,
+        "vertical_difference_m": 0.27150000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1760,
+        "start_reference": "648",
+        "end_reference": "660",
+        "start_elevation_m": 1083.0391,
+        "end_elevation_m": 1082.7871,
+        "vertical_difference_m": 0.2519999999999527,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1761,
+        "start_reference": "660",
+        "end_reference": "669",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.8945,
+        "vertical_difference_m": 0.10740000000009786,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1762,
+        "start_reference": "660",
+        "end_reference": "679",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1083.1836,
+        "vertical_difference_m": 0.39650000000006,
+        "measured_length_m": null,
+        "geometry_points": 0
+      },
+      {
+        "id": 1763,
+        "start_reference": "660",
+        "end_reference": "705",
+        "start_elevation_m": 1082.7871,
+        "end_elevation_m": 1082.7813,
+        "vertical_difference_m": 0.005799999999908323,
+        "measured_length_m": null,
+        "geometry_points": 0
+      }
+    ]
+  }
+]

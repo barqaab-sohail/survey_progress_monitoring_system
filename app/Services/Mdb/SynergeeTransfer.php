@@ -46,18 +46,23 @@ class SynergeeTransfer
             'The approved clean template is missing, changed or larger than 15 MB.');
         $this->require(empty($templateData['metadata']['required_base_files']),
             'This template requires external base files. This offline converter supports a self-contained clean template with reviewed library references; retain those external files in the target SynerGEE installation or configure a suitable template and reapprove.');
+        $snapshot = $transformerId === null ? $revision->snapshot : app(TransformerSnapshotScope::class)->select($revision->snapshot, $transformerId);
         $content = [
-            'format' => 'hazeco-synergee-transfer', 'version' => 1, 'schema_sha256' => ApprovedSchema::fingerprint(),
+            'format' => 'hazeco-synergee-transfer', 'version' => $transformerId === null ? 1 : 2, 'schema_sha256' => ApprovedSchema::fingerprint(),
             'source' => ['batch_id' => $batch->id, 'project_id' => $batch->project_id, 'feeder_id' => $batch->feeder_id,
                 'feeder_code' => $batch->feeder?->feeder_code, 'feeder_name' => $batch->feeder?->feeder_name,
                 'revision_id' => $revision->id, 'revision_number' => $revision->number, 'revision_sha256' => $revision->sha256,
                 'exported_at' => now()->utc()->toIso8601String()],
             'scope' => ['transformer_id' => $transformerId, 'transformer_codes' => array_column($selected, 'code'),
                 'survey_node_mode' => $surveyNodeMode],
-            'snapshot' => $revision->snapshot,
+            'snapshot' => $snapshot,
             'header_team_group_fallbacks' => array_values(array_filter(array_map($this->secondPairTeamGroup(...), $selected))),
             'template_base64' => base64_encode($bytes),
         ];
+        if ($transformerId !== null) {
+            // The approved full-revision hash remains provenance; this separate hash covers the scoped snapshot.
+            $content['snapshot_sha256'] = $this->transferHash($snapshot);
+        }
 
         return $content + ['sha256' => $this->transferHash($content)];
     }
@@ -72,7 +77,8 @@ class SynergeeTransfer
         }
         $this->require(is_array($package), 'The file is not a SynerGEE transfer package.');
         $rules = [
-            'format' => 'required|in:hazeco-synergee-transfer', 'version' => 'required|integer|in:1',
+            'format' => 'required|in:hazeco-synergee-transfer', 'version' => 'required|integer|in:1,2',
+            'snapshot_sha256' => 'required_if:version,2|regex:/^[a-f0-9]{64}$/D',
             'sha256' => 'required|regex:/^[a-f0-9]{64}$/D', 'schema_sha256' => 'required|string',
             'source' => 'required|array', 'source.batch_id' => 'required|integer|min:1',
             'source.revision_id' => 'required|integer|min:1', 'source.revision_number' => 'required|integer|min:1',
@@ -124,7 +130,13 @@ class SynergeeTransfer
         $content = $package;
         unset($content['sha256']);
         $this->require($this->matchesTransferHash($package['sha256'], $content), 'Package checksum failed. Download the original JSON again without editing it.');
-        $this->require($this->matchesTransferHash($package['source']['revision_sha256'], $package['snapshot']), 'Frozen survey revision checksum failed. Re-export from production.');
+        if ($package['version'] === 2) {
+            $this->require($package['scope']['transformer_id'] !== null && count($package['snapshot']['transformers']) === 1,
+                'A compact transformer package must contain exactly one selected transformer.');
+            $this->require($this->matchesTransferHash($package['snapshot_sha256'], $package['snapshot']), 'Scoped transformer snapshot checksum failed. Re-export from production.');
+        } else {
+            $this->require($this->matchesTransferHash($package['source']['revision_sha256'], $package['snapshot']), 'Frozen survey revision checksum failed. Re-export from production.');
+        }
         $this->require($package['source']['batch_id'] === $package['snapshot']['batch']['id'], 'The package batch identity differs from its frozen survey.');
         $this->require($package['source']['revision_number'] === ($package['snapshot']['batch']['revision'] ?? null), 'The package revision number differs from its frozen survey.');
         $this->require(ApprovedSchema::acceptsTransferFingerprint($package['schema_sha256']), 'This package uses an unsupported MDB schema. Download a new SynerGEE JSON from an application version with the matching approved schema.');

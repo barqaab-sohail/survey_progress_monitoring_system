@@ -5,6 +5,7 @@ import {installCompactSelects} from './mdb-entry-select.js?v=5';
 import {pdfLoadErrorMessage, clearPdfFallback, showPdfFallback} from './mdb-pdf-errors.js';
 import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=1';
 import {installServiceCableEntry} from './mdb-service-cables.js?v=10';
+import {entrySpanReview} from './mdb-span-elevation.js?v=2';
 
 export function transformerCodeKey(code) {
     return String(code ?? '').toLowerCase().replace(/[\u2010-\u2014\u2212]/g,'-').replace(/\s+/gu,'');
@@ -521,6 +522,15 @@ function initialize(boot) {
         return warnings;
     }
     function updateRowHints() {
+        const spanNote=$('entry-span-elevation-warning');
+        if(spanNote){
+            const span=entrySpanReview(active(),data.waypoints,rowPayload(),rowId,waypointMatches,registeredStartingPole(active()),data.elevation_review_limits,data.span_length_reviews);
+            spanNote.hidden=!span;
+            spanNote.textContent=span ? `Span ${span.start_reference} → ${span.end_reference}: elevations ${span.start_elevation_m ?? 'not recorded'} / ${span.end_elevation_m ?? 'not recorded'} m; horizontal estimate ${span.horizontal_m?.toFixed(2) ?? '?'} m; 3D estimate ${span.calculated_m?.toFixed(2) ?? 'unresolved'} m. `
+                +(span.elevation_assumption ? 'First S uses the first E GPX elevation as a level-span modelling assumption; the original KMZ value is preserved. ' : '')
+                +(span.messages.length ? span.messages.join(' ')+' Draft can be saved. Resolve the source or obtain an approved measured length before submission.' : 'Saved spans are checked again before submission and MDB generation.') : '';
+            spanNote.classList.toggle('entry-pair-incomplete',!!span?.messages.length);
+        }
         if (!rowForm) return;
         const payload=rowPayload(), phase=derivePhase(payload.conductors);
         updatePhaseFields(rowForm,payload,active()?.rows || [],active()?.code,editable() && !busy);
@@ -579,6 +589,12 @@ function initialize(boot) {
     function renderSaved() {
         serviceCables.render();
         const t=active(), rows=t?.rows || [];
+        const spanPanel=$('entry-span-lengths');
+        if(spanPanel){
+            const spans=(data.span_length_reviews || []).filter(span=>span.transformer_id===t?.id);
+            spanPanel.hidden=spans.length===0;
+            spanPanel.innerHTML='<h3>Span lengths and elevations</h3><p>Review source elevations before submitting. Flagged spans need corrected source evidence or a verifier-approved measured length.</p><div class="table-wrap"><table class="table"><thead><tr><th>S → E</th><th>Elevations (m)</th><th>Horizontal / 3D estimate (m)</th><th>Review</th></tr></thead><tbody>'+spans.map(span=>`<tr><td>${esc(span.start_reference)} → ${esc(span.end_reference)}</td><td>${esc(span.start_elevation_m ?? 'Not recorded')} / ${esc(span.end_elevation_m ?? 'Not recorded')}</td><td>${span.horizontal_m?.toFixed(2) ?? '?'} / ${span.calculated_m?.toFixed(2) ?? 'Unresolved'}</td><td>${span.approved_measurement ? `Approved measured length: ${esc(span.measured_length_m)} m` : span.messages.length ? `<strong class="entry-pair-incomplete">Source review required</strong> ${esc(span.messages.join(' '))}` : span.elevation_assumption ? 'Level-span modelling assumption: first E GPX elevation used at first S; original KMZ value preserved.' : 'No elevation conflict detected'} ${span.messages.length ? `<a href="${esc(boot.base_url)}/advanced?transformer_id=${t.id}#section-${span.section_id}" data-entry-leave>Review source / measured length</a>` : ''}</td></tr>`).join('')+'</tbody></table></div>';
+        }
         const reference=t?.registry_verification;
         const referenceNote=$('entry-reference-verification');
         if(referenceNote){

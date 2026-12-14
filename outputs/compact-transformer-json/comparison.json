@@ -1,0 +1,16 @@
+{
+    "original_bytes": 2771477,
+    "compact_bytes": 2064926,
+    "size_reduction_percent": 25.49,
+    "original_transformers": 20,
+    "compact_transformers": 1,
+    "original_waypoints": 248,
+    "compact_waypoints": 80,
+    "selected_transformer": [
+        "T-1040620014"
+    ],
+    "mdb_tables_identical": true,
+    "original_file_unchanged": true,
+    "embedded_template_bytes_base64": 1791320,
+    "source_revision_sha256_preserved": true
+}

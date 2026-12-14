@@ -1,0 +1,360 @@
+{
+    "01M47NTPS0TKV549QSKA69CZSG.kmz": {
+        "source_feeder_name": "CMP_MakhdumPur_City",
+        "source_substation_name": "MKP_Maakhdoom_Pur43",
+        "total_placemarks": 403,
+        "point_placemarks": 286,
+        "transformer_count": 74,
+        "count_only": false,
+        "warnings": [],
+        "validated": 74,
+        "skipped": 0
+    },
+    "01M47NZA0FYFNG5Y5Y1F247TV5.kmz": {
+        "source_feeder_name": "CMP_MakhdumPur_City",
+        "source_substation_name": "MKP_Maakhdoom_Pur43",
+        "total_placemarks": 403,
+        "point_placemarks": 286,
+        "transformer_count": 74,
+        "count_only": false,
+        "warnings": [],
+        "validated": 74,
+        "skipped": 0
+    },
+    "01M47P12YY4XTC22W87D72JRAB.kmz": {
+        "source_feeder_name": "CMP_MakhdumPur_City",
+        "source_substation_name": "MKP_Maakhdoom_Pur43",
+        "total_placemarks": 403,
+        "point_placemarks": 286,
+        "transformer_count": 74,
+        "count_only": false,
+        "warnings": [],
+        "validated": 74,
+        "skipped": 0
+    },
+    "01M4CVQ478K4D5VK53DA3CXPBP.kmz": {
+        "source_feeder_name": "BAGNOTER",
+        "source_substation_name": null,
+        "total_placemarks": 667,
+        "point_placemarks": 313,
+        "transformer_count": 142,
+        "count_only": false,
+        "warnings": [],
+        "validated": 142,
+        "skipped": 0
+    },
+    "01M4CVQYAJ18XYST12DKSFH3GP.kmz": {
+        "source_feeder_name": "CANTT",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 842,
+        "point_placemarks": 434,
+        "transformer_count": 201,
+        "count_only": false,
+        "warnings": [],
+        "validated": 201,
+        "skipped": 0
+    },
+    "01M4CVRYN33A663ARW1XHXYK6R.kmz": {
+        "source_feeder_name": "CANTT",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 842,
+        "point_placemarks": 434,
+        "transformer_count": 201,
+        "count_only": false,
+        "warnings": [],
+        "validated": 201,
+        "skipped": 0
+    },
+    "01M4CVSVX2GBVNSXE5EX616WHQ.kmz": {
+        "source_feeder_name": "BAGNOTER",
+        "source_substation_name": null,
+        "total_placemarks": 667,
+        "point_placemarks": 313,
+        "transformer_count": 142,
+        "count_only": false,
+        "warnings": [],
+        "validated": 142,
+        "skipped": 0
+    },
+    "01M4CW0XZMX46MBS5AWMSS356T.kmz": {
+        "source_feeder_name": "Dhamtour",
+        "source_substation_name": null,
+        "total_placemarks": 797,
+        "point_placemarks": 378,
+        "transformer_count": 174,
+        "count_only": false,
+        "warnings": [],
+        "validated": 174,
+        "skipped": 0
+    },
+    "01M4CW1M7AY7SBS3T4FMAKBHW9.kmz": {
+        "source_feeder_name": "Kehal",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 756,
+        "point_placemarks": 353,
+        "transformer_count": 162,
+        "count_only": false,
+        "warnings": [],
+        "validated": 162,
+        "skipped": 0
+    },
+    "01M4CW2DJP97HXAMQMQY58ZQKG.kmz": {
+        "source_feeder_name": "Link",
+        "source_substation_name": null,
+        "total_placemarks": 702,
+        "point_placemarks": 338,
+        "transformer_count": 154,
+        "count_only": false,
+        "warnings": [],
+        "validated": 154,
+        "skipped": 0
+    },
+    "01M4CW30DSRADTTQY21CE7K8BN.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M4CW4743CYYFB7D75H20NPVX.kmz": {
+        "source_feeder_name": "Rawalkot",
+        "source_substation_name": null,
+        "total_placemarks": 480,
+        "point_placemarks": 251,
+        "transformer_count": 111,
+        "count_only": false,
+        "warnings": [],
+        "validated": 111,
+        "skipped": 0
+    },
+    "01M4CW514HD9X77FQ1JMW3VCJZ.kmz": {
+        "source_feeder_name": "REPCO",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 656,
+        "point_placemarks": 314,
+        "transformer_count": 142,
+        "count_only": false,
+        "warnings": [],
+        "validated": 142,
+        "skipped": 0
+    },
+    "01M4CW6ADWH9W59K5N0X22V7N1.kmz": {
+        "source_feeder_name": "Sherwan",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 885,
+        "point_placemarks": 411,
+        "transformer_count": 191,
+        "count_only": false,
+        "warnings": [],
+        "validated": 191,
+        "skipped": 0
+    },
+    "01M4CW7AB721HJ9KDYRB23B2GK.kmz": {
+        "source_feeder_name": "Town",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 482,
+        "point_placemarks": 250,
+        "transformer_count": 110,
+        "count_only": false,
+        "warnings": [],
+        "validated": 110,
+        "skipped": 0
+    },
+    "01M4CWRF8JSKQAZT23HH6X3SZB.kmz": {
+        "source_feeder_name": "BAGNOTER",
+        "source_substation_name": null,
+        "total_placemarks": 667,
+        "point_placemarks": 313,
+        "transformer_count": 142,
+        "count_only": false,
+        "warnings": [],
+        "validated": 142,
+        "skipped": 0
+    },
+    "01M4CWSD0F118XMZ77RC7879PZ.kmz": {
+        "source_feeder_name": "Dhamtour",
+        "source_substation_name": null,
+        "total_placemarks": 797,
+        "point_placemarks": 378,
+        "transformer_count": 174,
+        "count_only": false,
+        "warnings": [],
+        "validated": 174,
+        "skipped": 0
+    },
+    "01M4D01057FJ3ECFKMATTJVNF9.kmz": {
+        "source_feeder_name": "BAGNOTER",
+        "source_substation_name": null,
+        "total_placemarks": 667,
+        "point_placemarks": 313,
+        "transformer_count": 142,
+        "count_only": false,
+        "warnings": [],
+        "validated": 142,
+        "skipped": 0
+    },
+    "01M4D0YQXFSGF6QPSJ7R2WPYPA.kmz": {
+        "source_feeder_name": "CANTT",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 842,
+        "point_placemarks": 434,
+        "transformer_count": 201,
+        "count_only": false,
+        "warnings": [],
+        "validated": 201,
+        "skipped": 0
+    },
+    "01M4D0ZFS3EN9AX3WE8B87G7B1.kmz": {
+        "source_feeder_name": "Dhamtour",
+        "source_substation_name": null,
+        "total_placemarks": 797,
+        "point_placemarks": 378,
+        "transformer_count": 174,
+        "count_only": false,
+        "warnings": [],
+        "validated": 174,
+        "skipped": 0
+    },
+    "01M4D107VD48GWWCVZYD50VQRC.kmz": {
+        "source_feeder_name": "Kehal",
+        "source_substation_name": "Abbottabad",
+        "total_placemarks": 756,
+        "point_placemarks": 353,
+        "transformer_count": 162,
+        "count_only": false,
+        "warnings": [],
+        "validated": 162,
+        "skipped": 0
+    },
+    "01M4R0SKBFY68YPDZ99J3A2HAT.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M4SSSP5A4GEDDTT46CPH3ED4.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M577MRJKNHWC16BKMBZCYXN3.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M5BQS32C072CFK6DSPTEEV07.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M630H8JHBMSKF16BSNWZ40GM.kmz": {
+        "source_feeder_name": "Nshehr",
+        "source_substation_name": null,
+        "total_placemarks": 615,
+        "point_placemarks": 310,
+        "transformer_count": 140,
+        "count_only": false,
+        "warnings": [],
+        "validated": 140,
+        "skipped": 0
+    },
+    "01M72REZEB12GJC73GNNCCZZCP.kmz": {
+        "source_feeder_name": "City_Mansehra",
+        "source_substation_name": "Mansehra",
+        "total_placemarks": 1088,
+        "point_placemarks": 598,
+        "transformer_count": 161,
+        "count_only": false,
+        "warnings": [
+            {
+                "message": "Duplicate transformer number 'T-10220322132' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Transformer 'T-1180724088' has unknown\/zero source capacity; field verification is required unless a locally approved rating already exists."
+            }
+        ],
+        "validated": 161,
+        "skipped": 0
+    },
+    "01M72YFYQNDCK3VAV20VWD5E9Z.kmz": {
+        "source_feeder_name": "City_Mansehra",
+        "source_substation_name": "Mansehra",
+        "total_placemarks": 1088,
+        "point_placemarks": 598,
+        "transformer_count": 161,
+        "count_only": false,
+        "warnings": [
+            {
+                "message": "Duplicate transformer number 'T-10220322132' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Transformer 'T-1180724088' has unknown\/zero source capacity; field verification is required unless a locally approved rating already exists."
+            }
+        ],
+        "validated": 161,
+        "skipped": 0
+    },
+    "01M7EN37EZY278XBDRTKYX77ET.kmz": {
+        "source_feeder_name": "City_Mansehra",
+        "source_substation_name": "Mansehra",
+        "total_placemarks": 1088,
+        "point_placemarks": 598,
+        "transformer_count": 161,
+        "count_only": false,
+        "warnings": [
+            {
+                "message": "Duplicate transformer number 'T-10220322132' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Duplicate transformer number 'T-1220322431' in the KMZ; separate working references require client confirmation."
+            },
+            {
+                "message": "Transformer 'T-1180724088' has unknown\/zero source capacity; field verification is required unless a locally approved rating already exists."
+            }
+        ],
+        "validated": 161,
+        "skipped": 0
+    }
+}

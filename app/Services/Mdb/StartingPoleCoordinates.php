@@ -63,4 +63,27 @@ class StartingPoleCoordinates
 
         return $choice;
     }
+
+    /** Modelling copy only: an unrecorded KMZ altitude may share the first E elevation. */
+    public function modelPoint(array $choice, ?array $firstEnd): array
+    {
+        $elevation = $choice['elevation'] ?? null;
+        $verifiedZero = is_numeric($elevation) && (float) $elevation === 0.0
+            && ! empty($choice['elevation_correction']['approved_by']) && ! empty($choice['elevation_correction']['approved_at']);
+        if ($verifiedZero || ($elevation !== null && (! is_numeric($elevation) || (float) $elevation !== 0.0)) || ! $firstEnd) {
+            return $choice;
+        }
+        $firstEnd = (new SpanElevationReview)->effective($firstEnd);
+        $endElevation = $firstEnd['elevation'] ?? null;
+        if (! is_numeric($endElevation) || ! is_finite((float) $endElevation)
+            || $endElevation < SpanElevationReview::MIN_ELEVATION_M || $endElevation > SpanElevationReview::MAX_ELEVATION_M) {
+            return $choice;
+        }
+
+        return array_replace($choice, ['elevation' => (float) $endElevation, 'elevation_assumption' => [
+            'method' => 'first_e_level_first_span_v1', 'original_start_elevation_m' => $elevation,
+            'assumed_elevation_m' => (float) $endElevation, 'source_waypoint_id' => $firstEnd['id'] ?? null,
+            'source_waypoint_name' => $firstEnd['name'] ?? null,
+        ]]);
+    }
 }

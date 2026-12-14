@@ -1,0 +1,442 @@
+{
+  "transformer": {
+    "id": 93,
+    "header": {
+      "survey_date": "2026-11-12",
+      "mounting": "Double Pole",
+      "inspector": "NIL",
+      "location": "FAIZABAD BAT DARIAN",
+      "service_category": "General Duty",
+      "substation_name": "132kV Mansehra",
+      "substation_identifier": "1280",
+      "feeder_identifier": "12803",
+      "feeder_name": "CITY MANSEHRA",
+      "division": "City Mansehra",
+      "subdivision": "Urban Mansehra",
+      "subdivision_code": "27211",
+      "make": "RECLAIMED",
+      "team_group": null,
+      "client_transformer_information": null,
+      "manually_verified": true,
+      "operator_entry": true,
+      "registered_transformer_id": 1151,
+      "starting_pole_coordinates": {
+        "version": 1,
+        "source": "registered_transformer",
+        "registered_transformer_id": 1151,
+        "feeder_id": 72,
+        "transformer_code": "T-1140217398",
+        "latitude": 34.3473424,
+        "longitude": 73.1928082,
+        "elevation": 0,
+        "record_updated_at": "2026-11-15 08:44:35"
+      },
+      "pdf_source_id": 119,
+      "pdf_start_page": 1,
+      "pages": [
+        {
+          "source_pdf_id": 119,
+          "page": 1,
+          "role": "header",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 2,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 3,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 4,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 5,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 6,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 7,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 8,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 9,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 10,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 11,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 12,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 13,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 14,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 15,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 16,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 17,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 18,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 19,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 20,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 21,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 22,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 23,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 24,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 25,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 26,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 27,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 28,
+          "role": "continuation",
+          "confirmed": true
+        },
+        {
+          "source_pdf_id": 119,
+          "page": 29,
+          "role": "continuation",
+          "confirmed": true
+        }
+      ],
+      "location_source": "first_e_gpx",
+      "location_entry_row_id": 3282,
+      "source_survey_identifier": "03121126001"
+    },
+    "entry_rows": [
+      {
+        "id": 3281,
+        "transformer_id": 93,
+        "section_id": 1644,
+        "client_uuid": "8d693303-b60c-4a45-b0a6-1a1f4c074aff",
+        "pair_number": 1,
+        "designation": "S",
+        "group_number": "01",
+        "waypoint_reference": "398",
+        "gpx_source_id": null,
+        "source_pdf_id": 119,
+        "source_page": 1,
+        "source_row": "Entry 1",
+        "conductors": {
+          "R": "WASP",
+          "Y": "WASP",
+          "B": "WASP",
+          "N": "WASP"
+        },
+        "equipment_type": "TR",
+        "pole_class": "S",
+        "pole_height": 36,
+        "pole_height_unit": "ft",
+        "consumers": {
+          "rs": null,
+          "rl": null,
+          "sc": null,
+          "lc": null,
+          "si": null,
+          "li": null,
+          "pb": null,
+          "ag": null,
+          "st": null,
+          "pv": null
+        },
+        "intersection": false,
+        "pv_details": [],
+        "inheritance": [],
+        "original_entry": {
+          "first_entry": {
+            "pair_number": 1,
+            "designation": "S",
+            "group_number": "01",
+            "row_date": "2017-02-14",
+            "waypoint_reference": "398",
+            "gpx_source_id": null,
+            "source_pdf_id": 119,
+            "source_page": 1,
+            "conductors": {
+              "R": "WASP",
+              "Y": "WASP",
+              "B": "WASP",
+              "N": "WASP"
+            },
+            "equipment_type": "TR",
+            "pole_class": "S",
+            "pole_height": 36,
+            "pole_height_unit": "ft",
+            "consumers": {
+              "rs": null,
+              "rl": null,
+              "sc": null,
+              "lc": null,
+              "si": null,
+              "li": null,
+              "pb": null,
+              "ag": null,
+              "st": null,
+              "pv": null
+            },
+            "intersection": false,
+            "pv_details": [],
+            "inheritance": [],
+            "manually_verified": false,
+            "identity_version": 2,
+            "composite_identifier": "01140217398"
+          }
+        },
+        "manually_verified": true,
+        "row_date": "2017-02-14",
+        "composite_identifier": "01140217398",
+        "identity_version": 2,
+        "entry_sequence": 1
+      },
+      {
+        "id": 3282,
+        "transformer_id": 93,
+        "section_id": 1644,
+        "client_uuid": "e5833599-75d5-48bf-9c9f-5d8aaaeac0da",
+        "pair_number": 1,
+        "designation": "E",
+        "group_number": "03",
+        "waypoint_reference": "001",
+        "gpx_source_id": 120,
+        "source_pdf_id": 119,
+        "source_page": 1,
+        "source_row": "Entry 2",
+        "conductors": {
+          "R": "WASP",
+          "Y": "WASP",
+          "B": "WASP",
+          "N": "WASP"
+        },
+        "equipment_type": "TR",
+        "pole_class": "S",
+        "pole_height": 36,
+        "pole_height_unit": "ft",
+        "consumers": {
+          "rs": 3,
+          "rl": null,
+          "sc": null,
+          "lc": null,
+          "si": null,
+          "li": null,
+          "pb": null,
+          "ag": null,
+          "st": null,
+          "pv": null
+        },
+        "intersection": false,
+        "pv_details": [],
+        "inheritance": {
+          "conductors": 3281,
+          "equipment": 3281
+        },
+        "original_entry": {
+          "first_entry": {
+            "pair_number": 1,
+            "designation": "E",
+            "group_number": "03",
+            "row_date": "2026-11-12",
+            "waypoint_reference": "001",
+            "gpx_source_id": 120,
+            "source_pdf_id": 119,
+            "source_page": 1,
+            "conductors": {
+              "R": "WASP",
+              "Y": "WASP",
+              "B": "WASP",
+              "N": "WASP"
+            },
+            "equipment_type": "TR",
+            "pole_class": "S",
+            "pole_height": 36,
+            "pole_height_unit": "ft",
+            "consumers": {
+              "rs": 3,
+              "rl": null,
+              "sc": null,
+              "lc": null,
+              "si": null,
+              "li": null,
+              "pb": null,
+              "ag": null,
+              "st": null,
+              "pv": null
+            },
+            "intersection": false,
+            "consumer_phases": {
+              "rs": {
+                "R": null,
+                "Y": null,
+                "B": 3
+              }
+            },
+            "pv_details": [],
+            "inheritance": {
+              "conductors": 3281,
+              "equipment": 3281
+            },
+            "manually_verified": false,
+            "identity_version": 2,
+            "composite_identifier": "03121126001"
+          },
+          "consumer_phases": {
+            "rs": {
+              "R": null,
+              "Y": null,
+              "B": 3
+            }
+          }
+        },
+        "manually_verified": true,
+        "row_date": "2026-11-12",
+        "consumer_phases": {
+          "rs": {
+            "R": null,
+            "Y": null,
+            "B": 3
+          }
+        },
+        "composite_identifier": "03121126001",
+        "identity_version": 2,
+        "entry_sequence": 2
+      }
+    ],
+    "sections": [
+      {
+        "id": 1644,
+        "start_reference": "398",
+        "end_reference": "001",
+        "start_waypoint_id": null,
+        "end_waypoint_id": 6729,
+        "original_entry": {
+          "entry_pair_number": 1
+        },
+        "source_pdf_id": 119,
+        "source_page": 1,
+        "source_row": "Pair 1 (Entry 1/Entry 2)"
+      }
+    ],
+    "source_waypoint_id": 6729,
+    "capacity_kva": 200,
+    "code": "T-1140217398"
+  },
+  "waypoints": [
+    {
+      "id": 6729,
+      "name": "001",
+      "source_file_id": 120,
+      "latitude": 34.347385,
+      "longitude": 73.192803,
+      "elevation": 1006.3679
+    }
+  ]
+}

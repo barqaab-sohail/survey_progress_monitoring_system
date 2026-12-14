@@ -37,6 +37,14 @@ class ReviewService
         if ($registeredStart) {
             $fields[] = $field('header.starting_pole_coordinates.latitude', 'First S latitude (registered transformer)', $registeredStart['latitude'], 'text', [], 'Header', false);
             $fields[] = $field('header.starting_pole_coordinates.longitude', 'First S longitude (registered transformer)', $registeredStart['longitude'], 'text', [], 'Header', false);
+            $fields[] = $field('header.starting_pole_coordinates.elevation', 'First S elevation (m; blank means unknown)', $registeredStart['elevation'] ?? null, 'text', [], 'Header', false);
+            $modelStart = app(StartingPoleCoordinates::class)->modelPoint($registeredStart, $point?->toArray());
+            if (! empty($modelStart['elevation_assumption'])) {
+                $fields[] = $field('model_first_s_elevation', 'Model first S elevation (m; assumed level with first E)', $modelStart['elevation'], 'text', [], 'Header', false);
+            }
+            if (! empty($registeredStart['elevation_correction'])) {
+                $fields[] = $field('header.starting_pole_coordinates.elevation_correction.evidence', 'Starting elevation correction evidence', $registeredStart['elevation_correction']['evidence'] ?? null, 'text', [], 'Header', false);
+            }
         }
         $registration = app(\App\Services\TransformerRegistryService::class)->freeze($transformer->toArray(), $batch->feeder_id)['registry_verification'] ?? [];
         foreach (['registration_id' => 'Permanent transformer ID', 'code_status' => 'Client code verification', 'capacity_status' => 'Field capacity verification',

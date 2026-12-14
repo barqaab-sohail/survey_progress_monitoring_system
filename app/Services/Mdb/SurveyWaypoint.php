@@ -189,6 +189,8 @@ class SurveyWaypoint
         $sections = $transformer['sections'] ?? [];
         $registered = app(StartingPoleCoordinates::class)->registered($transformer);
         $registeredRoot = null;
+        $firstEnds = $firstPair['end'] ? $this->matches($firstPair['end'], $points) : [];
+        $modelStart = $registered ? app(StartingPoleCoordinates::class)->modelPoint($registered, count($firstEnds) === 1 ? $firstEnds[0] : null) : null;
         foreach ($sections as &$section) {
             foreach (['start', 'end'] as $end) {
                 $identity = $section['original_entry'][$end.'_survey_identifier'] ?? null;
@@ -199,7 +201,8 @@ class SurveyWaypoint
                     $key = 'first-s:'.$transformer['id'].':'.$section['id'];
                     $points[$key] = $registered
                         ? ['id' => $key, 'name' => $section['start_reference'], 'source_file_id' => null,
-                            'latitude' => $registered['latitude'], 'longitude' => $registered['longitude'], 'elevation' => $registered['elevation'] ?? null,
+                            'latitude' => $registered['latitude'], 'longitude' => $registered['longitude'], 'elevation' => $modelStart['elevation'] ?? null,
+                            'elevation_assumption' => $modelStart['elevation_assumption'] ?? null,
                             'registered_transformer_id' => $registered['registered_transformer_id'],
                             'survey_identifier' => $identity ?? $section['start_reference'], 'coordinate_source' => StartingPoleCoordinates::REGISTERED]
                         : array_replace($points[$raw], ['id' => $key, 'name' => $section['start_reference'],

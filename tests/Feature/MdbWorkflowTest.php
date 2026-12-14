@@ -7,11 +7,14 @@ use App\Jobs\Mdb\ProcessSourceFile;
 use App\Models\AuditLog;
 use App\Models\Circle;
 use App\Models\Division;
+use App\Models\DriveStorageConnection;
 use App\Models\Feeder;
 use App\Models\GridStation;
 use App\Models\Mdb\Configuration;
 use App\Models\Mdb\ExportJob;
 use App\Models\Mdb\NetworkTransformer;
+use App\Models\Mdb\PdfLine;
+use App\Models\Mdb\PdfRow;
 use App\Models\Mdb\SourceFile;
 use App\Models\Mdb\SurveyBatch;
 use App\Models\Mdb\Template;
@@ -20,15 +23,23 @@ use App\Models\Project;
 use App\Models\SubDivision;
 use App\Models\SurveyTeam;
 use App\Models\User;
+use App\Services\DriveStorage\DriveClient;
+use App\Services\DriveStorage\FileStorage;
+use App\Services\Mdb\EntryService;
 use App\Services\Mdb\GpxParser;
 use App\Services\Mdb\NetworkValidator;
 use App\Services\Mdb\SnapshotService;
 use Database\Seeders\MdbWorkflowPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class MdbWorkflowTest extends TestCase
@@ -85,12 +96,12 @@ class MdbWorkflowTest extends TestCase
     public function test_batch_list_does_not_build_network_snapshots_after_draft_changes_or_missing_transformer_reports(): void
     {
         $this->mock(NetworkValidator::class)->shouldNotReceive('validate');
-        \Illuminate\Support\Facades\Cache::flush();
+        Cache::flush();
         $this->batch->update(['revision' => $this->batch->revision + 1]);
         $this->get(route('mdb-workflow.index'))->assertOk()->assertSee('Validation checks')->assertSee('Per batch');
 
         $this->postJson(route('mdb-workflow.missing-transformers.store', $this->batch), [
-            'client_uuid' => (string) \Illuminate\Support\Str::uuid(), 'transformer_code' => 'UNLISTED-001',
+            'client_uuid' => (string) Str::uuid(), 'transformer_code' => 'UNLISTED-001',
             'pdf_name' => 'survey.pdf', 'gpx_name' => 'waypoints.gpx',
         ])->assertOk();
         $this->batch->increment('revision');
@@ -139,7 +150,7 @@ class MdbWorkflowTest extends TestCase
     public function test_automatic_drive_storage_keeps_sources_processable_and_private_after_local_cleanup(): void
     {
         config(['drive_storage.enabled' => true]);
-        \App\Models\DriveStorageConnection::create(['id' => 1, 'token' => ['access_token' => 'test'], 'account_id' => 'storage-account',
+        DriveStorageConnection::create(['id' => 1, 'token' => ['access_token' => 'test'], 'account_id' => 'storage-account',
             'account_email' => 'storage@example.test', 'connected_by' => $this->admin->id]);
         $this->post(route('mdb-workflow.store'), [
             'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
@@ -150,12 +161,14 @@ class MdbWorkflowTest extends TestCase
         $this->assertDatabaseCount('drive_stored_files', 2);
         $gpx = SourceFile::where('kind', 'gpx')->firstOrFail();
         $this->assertSame($gpx->batch_id, $gpx->driveStoredFile->context['batch_id']);
-        $this->mock(\App\Services\DriveStorage\DriveClient::class, function ($mock) {
+        $this->mock(DriveClient::class, function ($mock) {
             $mock->shouldReceive('generateId')->once()->andReturn('archived-file-12345');
             $mock->shouldReceive('upload')->once();
-            $mock->shouldReceive('download')->once()->andReturnUsing(function ($file, $path) { file_put_contents($path, $this->gpx()); });
+            $mock->shouldReceive('download')->once()->andReturnUsing(function ($file, $path) {
+                file_put_contents($path, $this->gpx());
+            });
         });
-        app(\App\Services\DriveStorage\FileStorage::class)->transfer($gpx->drive_stored_file_id);
+        app(FileStorage::class)->transfer($gpx->drive_stored_file_id);
         Storage::disk('local')->assertMissing($gpx->path);
         (new ProcessSourceFile($gpx->id))->handle(app(GpxParser::class), app(SnapshotService::class));
         $this->assertSame('ready', $gpx->fresh()->status);
@@ -170,11 +183,12 @@ class MdbWorkflowTest extends TestCase
         config(['services.google_drive.enabled' => true]);
         $this->admin->google_drive_token = ['access_token' => 'test-token', 'expires_at' => now()->addHour()->timestamp];
         $this->admin->save();
-        \Illuminate\Support\Facades\Http::preventStrayRequests();
-        \Illuminate\Support\Facades\Http::fake(function ($request) {
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
             $pdf = str_contains($request->url(), 'pdf-file-12345');
             $body = $pdf ? '%PDF-1.4 test survey' : $this->gpx();
-            return \Illuminate\Support\Facades\Http::response(str_contains($request->url(), 'alt=media') ? $body : [
+
+            return Http::response(str_contains($request->url(), 'alt=media') ? $body : [
                 'name' => $pdf ? 'survey.pdf' : 'survey.gpx', 'size' => strlen($body),
                 'mimeType' => $pdf ? 'application/pdf' : 'application/gpx+xml',
                 'version' => '7', 'capabilities' => ['canDownload' => true],
@@ -258,9 +272,9 @@ class MdbWorkflowTest extends TestCase
 
     public function test_new_roles_keep_survey_verification_and_generation_separate(): void
     {
-        $verifier = \Spatie\Permission\Models\Role::findByName('survey_data_verifier');
-        $generator = \Spatie\Permission\Models\Role::findByName('mdb_generator');
-        $mdbVerifier = \Spatie\Permission\Models\Role::findByName('mdb_verifier');
+        $verifier = Role::findByName('survey_data_verifier');
+        $generator = Role::findByName('mdb_generator');
+        $mdbVerifier = Role::findByName('mdb_verifier');
         $this->assertTrue($verifier->hasPermissionTo('MdbWorkflow:SurveyVerify'));
         $this->assertFalse($verifier->hasPermissionTo('MdbWorkflow:Edit'));
         $this->assertTrue($generator->hasPermissionTo('MdbWorkflow:Generate'));
@@ -350,14 +364,14 @@ class MdbWorkflowTest extends TestCase
         $transformer = $this->batch->transformers()->create(['code' => 'KEEP-ENTRIES', 'header' => ['pdf_source_id' => $source->id,
             'pdf_start_page' => 1, 'pages' => [['source_pdf_id' => $source->id, 'page' => 3, 'role' => 'continuation', 'confirmed' => true]]]]);
         foreach (range(1, 3) as $page) {
-            $row = $transformer->entryRows()->create(['client_uuid' => (string) \Illuminate\Support\Str::uuid(), 'save_uuid' => (string) \Illuminate\Support\Str::uuid(),
+            $row = $transformer->entryRows()->create(['client_uuid' => (string) Str::uuid(), 'save_uuid' => (string) Str::uuid(),
                 'save_hash' => str_repeat('a', 64), 'pair_number' => $page, 'designation' => 'S', 'group_number' => '01', 'row_date' => '2026-10-09',
                 'source_pdf_id' => $source->id, 'source_page' => $page, 'source_row' => '1', 'waypoint_reference' => '00'.$page,
                 'conductors' => ['R' => 'A'], 'consumers' => ['rs' => 2]]);
         }
-        $marker = \App\Models\Mdb\PdfRow::create(['source_file_id' => $source->id, 'page' => 3, 'row_number' => 1,
+        $marker = PdfRow::create(['source_file_id' => $source->id, 'page' => 3, 'row_number' => 1,
             'bounds' => ['x' => 0, 'y' => 0, 'width' => 1, 'height' => 0.1], 'entered' => true, 'entry_row_id' => $row->id]);
-        $line = \App\Models\Mdb\PdfLine::create(['source_file_id' => $source->id, 'page' => 3, 'client_uuid' => (string) \Illuminate\Support\Str::uuid(),
+        $line = PdfLine::create(['source_file_id' => $source->id, 'page' => 3, 'client_uuid' => (string) Str::uuid(),
             'start' => ['x' => 0, 'y' => 0.2], 'end' => ['x' => 1, 'y' => 0.2], 'created_by' => $this->admin->id]);
         $original = $row->fresh()->surveyData();
         $frozen = app(SnapshotService::class)->capture($this->batch, $this->admin->id);
@@ -480,7 +494,7 @@ class MdbWorkflowTest extends TestCase
         $template = Template::create(['code' => 'replacement', 'version' => '1', 'path' => 'unused', 'sha256' => str_repeat('a', 64), 'synergee_version' => '5']);
         $export = ExportJob::create(['batch_id' => $this->batch->id, 'revision_id' => $frozen->id, 'template_id' => $template->id,
             'idempotency_key' => str_repeat('e', 64), 'status' => 'generated', 'mapping_version' => '1', 'requested_by' => $this->admin->id]);
-        \Illuminate\Support\Facades\DB::table('mdb_review_checks')->insert(['batch_id' => $this->batch->id, 'transformer_id' => $transformer->id,
+        DB::table('mdb_review_checks')->insert(['batch_id' => $this->batch->id, 'transformer_id' => $transformer->id,
             'reviewer_id' => $this->admin->id, 'field_key' => 'header.code', 'value_hash' => str_repeat('a', 64)]);
         $this->put(route('mdb-workflow.sources.replace', [$this->batch, $source]), ['revision' => 1, 'reason' => 'Fix illegible scan', 'file' => $this->replacementPdf()])
             ->assertRedirect()->assertSessionHasNoErrors();
@@ -651,6 +665,93 @@ class MdbWorkflowTest extends TestCase
         $this->assertSame($this->admin->id, $point->fresh()->correction_approved_by);
     }
 
+    public function test_starting_elevation_correction_preserves_original_and_axes_and_requires_revision_and_verifier(): void
+    {
+        $choice = ['version' => 1, 'source' => 'registered_transformer', 'registered_transformer_id' => 42,
+            'latitude' => 34.3473424, 'longitude' => 73.1928082, 'elevation' => 0];
+        $transformer = $this->batch->transformers()->create(['code' => 'ELEVATION-TEST',
+            'header' => ['registered_transformer_id' => 42, 'starting_pole_coordinates' => $choice]]);
+        $url = route('mdb-workflow.transformers.starting-elevation', [$this->batch, $transformer]);
+        $this->post($url, ['revision' => 1, 'elevation' => null, 'reason' => 'KMZ altitude is an unknown placeholder', 'evidence' => 'Client source note 12',
+            'latitude' => 0, 'longitude' => 0])->assertRedirect()->assertSessionHasNoErrors();
+        $updated = $transformer->fresh()->header['starting_pole_coordinates'];
+        $this->assertNull($updated['elevation']);
+        $this->assertSame(0, $updated['source_elevation']);
+        $this->assertSame($choice['latitude'], $updated['latitude']);
+        $this->assertSame($choice['longitude'], $updated['longitude']);
+        $this->assertSame($this->admin->id, $updated['elevation_correction']['approved_by']);
+        $this->assertSame(2, $this->batch->fresh()->revision);
+        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->post($url, ['revision' => 1, 'elevation' => 1006, 'reason' => 'Stale correction request', 'evidence' => 'Field log'])->assertRedirect()->assertSessionHasErrors('revision');
+        $this->post($url, ['revision' => 2, 'elevation' => 20000, 'reason' => 'Invalid source altitude', 'evidence' => 'Field log'])->assertSessionHasErrors('elevation');
+        $this->get(route('mdb-workflow.advanced', [$this->batch, 'transformer_id' => $transformer->id]))->assertOk()->assertSee('Starting pole elevation')->assertSee('Record correction and invalidate previous approval');
+        $this->actingAs(User::factory()->create(['role' => UserRole::Surveyor]));
+        $this->post($url, ['revision' => 2, 'elevation' => 1006, 'reason' => 'Unauthorized correction', 'evidence' => 'Field log'])->assertForbidden();
+    }
+
+    public function test_saved_pdf_elevation_conflict_is_in_editor_and_blocks_completion_until_corrected(): void
+    {
+        $source = $this->source();
+        (new ProcessSourceFile($source->id))->handle(app(GpxParser::class), app(SnapshotService::class));
+        $point = $source->waypoints()->first();
+        $point->update(['elevation' => 1006.3679]);
+        $fixture = json_decode(file_get_contents(base_path('tests/Fixtures/r754-elevation-conflict.json')), true);
+        $header = $fixture['transformer']['header'];
+        $header['registered_transformer_id'] = 42;
+        $header['starting_pole_coordinates'] = ['version' => 1, 'source' => 'registered_transformer', 'registered_transformer_id' => 42,
+            'latitude' => (float) $point->latitude, 'longitude' => (float) $point->longitude, 'elevation' => 0,
+            'elevation_correction' => ['approved_by' => $this->admin->id, 'approved_at' => '2026-12-14', 'evidence' => 'Explicitly verified elevation zero']];
+        $transformer = $this->batch->transformers()->create(['code' => 'ELEVATION-ENTRY', 'header' => $header, 'capacity_kva' => 200, 'source_waypoint_id' => $point->id]);
+        $section = $transformer->sections()->create(['start_reference' => '398', 'end_reference' => $point->name, 'original_entry' => ['entry_rows_managed' => true, 'entry_pair_number' => 1]]);
+        foreach ($fixture['transformer']['entry_rows'] as $row) {
+            unset($row['id'], $row['consumer_phases']);
+            $row['save_uuid'] = (string) \Illuminate\Support\Str::uuid();
+            $row['save_hash'] = hash('sha256', json_encode($row));
+            $row['section_id'] = $section->id;
+            $row['transformer_id'] = $transformer->id;
+            $row['source_pdf_id'] = null;
+            $row['gpx_source_id'] = $row['designation'] === 'E' ? $source->id : null;
+            if ($row['designation'] === 'E') {
+                $row['waypoint_reference'] = $point->name;
+            }
+            $transformer->entryRows()->create($row);
+        }
+        $service = app(EntryService::class);
+        $editor = $service->editorData($this->batch->fresh());
+        $this->assertNotEmpty($editor['span_length_reviews'][0]['messages']);
+        $this->assertContains('span_elevation_conflict', array_column($editor['issues'], 'code'));
+        try {
+            $service->assertComplete($this->batch->fresh());
+            $this->fail('A flagged span must not be submitted.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('Elevation changes', implode(' ', $exception->errors()['rows']));
+        }
+        $this->get(route('mdb-workflow.show', [$this->batch, 'transformer_id' => $transformer->id]))->assertOk()->assertSee('entry-span-elevation-warning', false)->assertSee('entry-span-lengths', false);
+        $section = $service->synchronizePair($transformer, 1);
+        $section->update(['measured_length_m' => 5.2, 'measured_length_reason' => 'Field tape measurement', 'length_approved_by' => $this->admin->id]);
+        $service->synchronizePair($transformer, 1);
+        $this->assertSame($this->admin->id, $section->fresh()->length_approved_by, 'Unchanged resynchronization must preserve measured-length approval.');
+        $this->assertNotContains('span_elevation_conflict', array_column($service->issues($this->batch->fresh()), 'code'));
+        $transformer->entryRows()->where('designation', 'E')->first()->update(['waypoint_reference' => '002']);
+        $service->synchronizePair($transformer, 1);
+        $this->assertNull($section->fresh()->length_approved_by, 'A changed physical endpoint needs fresh measurement approval.');
+    }
+
+    public function test_approved_gpx_elevation_correction_keeps_raw_source_and_survives_a_later_coordinate_only_correction(): void
+    {
+        $source = $this->source();
+        (new ProcessSourceFile($source->id))->handle(app(GpxParser::class), app(SnapshotService::class));
+        $point = $source->waypoints()->first();
+        $raw = $point->elevation;
+        $url = route('mdb-workflow.waypoints.corrections.store', [$this->batch, $point]);
+        $payload = ['latitude' => $point->latitude, 'longitude' => $point->longitude, 'reason' => 'Resurveyed elevation evidence', 'evidence' => 'Field log 123'];
+        $this->post($url, $payload + ['revision' => 3, 'elevation' => 1012.5])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEquals(1012.5, $point->fresh()->correction['elevation']);
+        $this->assertSame($raw, $point->fresh()->elevation);
+        $this->post($url, $payload + ['revision' => 4])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEquals(1012.5, $point->fresh()->correction['elevation']);
+    }
+
     public function test_advanced_review_shows_horizontal_and_elevation_adjusted_lengths_and_fallback(): void
     {
         $transformer = $this->batch->transformers()->create(['code' => 'TX-elevation', 'capacity_kva' => 100]);
@@ -695,7 +796,7 @@ class MdbWorkflowTest extends TestCase
         config(['drive_storage.enabled' => false]);
         $source = $this->source();
         config(['drive_storage.enabled' => true]);
-        $storage = app(\App\Services\DriveStorage\FileStorage::class);
+        $storage = app(FileStorage::class);
         $archive = $storage->register($source->disk, $source->path, $source->original_name, $source->mime, []);
         $source->update(['drive_stored_file_id' => $archive->id]);
 

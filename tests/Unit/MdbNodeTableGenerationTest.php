@@ -8,6 +8,7 @@ use App\Services\Mdb\AccessPowerShell;
 use App\Services\Mdb\ExportPayloadBuilder;
 use App\Services\Mdb\ProjectionService;
 use App\Services\Mdb\ReadbackVerifier;
+use App\Services\Mdb\SurveyNodeMode;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,8 +26,9 @@ class MdbNodeTableGenerationTest extends TestCase
         $snapshot['configuration']['settings']['mapping']['networks'] = [];
         $snapshot['configuration']['settings']['mapping']['table_values']['InstPrimaryTransformers'] = ['ConnectedPhases' => 'RYB'];
         $snapshot['configuration']['settings']['mapping']['table_values']['Node'] = ['IsPadMountGear' => 99];
-        $snapshot['waypoints'][0] = array_replace($snapshot['waypoints'][0], ['latitude' => 34.163890, 'longitude' => 73.257410]);
-        $snapshot['waypoints'][1] = array_replace($snapshot['waypoints'][1], ['latitude' => 34.163863, 'longitude' => 73.257402]);
+        // These nearby synthetic poles need plausible vertical evidence as well as map coordinates.
+        $snapshot['waypoints'][0] = array_replace($snapshot['waypoints'][0], ['latitude' => 34.163890, 'longitude' => 73.257410, 'elevation' => 10]);
+        $snapshot['waypoints'][1] = array_replace($snapshot['waypoints'][1], ['latitude' => 34.163863, 'longitude' => 73.257402, 'elevation' => 11]);
         $transformer = &$snapshot['transformers'][0];
         $transformer['header']['feeder_identifier'] = '407';
         $section = $transformer['sections'][0];
@@ -250,7 +252,7 @@ class MdbNodeTableGenerationTest extends TestCase
                 $snapshot = self::snapshot();
                 $snapshot['transformers'][0]['header']['mounting'] = $mounting;
                 $poleOnly = $mounting === 'Double Pole';
-                $payload = $this->build($snapshot, $poleOnly ? \App\Services\Mdb\SurveyNodeMode::POLES : null);
+                $payload = $this->build($snapshot, $poleOnly ? SurveyNodeMode::POLES : null);
                 $input = $directory.'/'.$index.'.json';
                 $output = $directory.'/'.$index.'.mdb';
                 file_put_contents($input, json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));

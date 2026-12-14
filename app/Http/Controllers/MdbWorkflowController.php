@@ -9,6 +9,7 @@ use App\Models\Mdb\Configuration;
 use App\Models\Mdb\Consumer;
 use App\Models\Mdb\EntryRow;
 use App\Models\Mdb\ExportJob;
+use App\Models\Mdb\GenerationInput;
 use App\Models\Mdb\ModelValidation;
 use App\Models\Mdb\NetworkSection;
 use App\Models\Mdb\NetworkTransformer;
@@ -22,15 +23,20 @@ use App\Models\Mdb\Waypoint;
 use App\Models\Project;
 use App\Models\SurveyTeam;
 use App\Models\User;
+use App\Services\Audit\Payload;
 use App\Services\AuditService;
 use App\Services\DriveStorage\FileStorage;
+use App\Services\Mdb\ApprovedWarehouse;
 use App\Services\Mdb\EngineeringDefaults;
 use App\Services\Mdb\EntryService;
 use App\Services\Mdb\ExporterFactory;
 use App\Services\Mdb\ExportService;
 use App\Services\Mdb\NetworkValidator;
 use App\Services\Mdb\SnapshotService;
+use App\Services\Mdb\SourceReplacement;
 use App\Services\Mdb\SourceService;
+use App\Services\Mdb\StartingPoleCoordinates;
+use App\Services\Mdb\SurveyNodeMode;
 use App\Services\Mdb\SurveyPhaseConsistency;
 use App\Services\Mdb\TransformerIdentity;
 use App\Services\Mdb\WorkflowAccess;
@@ -332,7 +338,7 @@ class MdbWorkflowController extends Controller
                     ->orWhere(fn ($scope) => $scope->where('auditable_type', (new ExportJob)->getMorphClass())->whereIn('auditable_id', $batch->exports()->select('id')));
             })->whereIn('action', ['mdb.verifier_row_corrected', 'mdb.verifier_header_corrected', 'mdb.survey_submit', 'mdb.survey_approve', 'mdb.survey_return', 'mdb.survey_flag', 'mdb.survey_reopened', 'mdb_workflow.export_requested',
                 'mdb_workflow.export_generated', 'mdb_workflow.export_retried', 'mdb_workflow.export_failed', 'mdb.output_downloaded'])->orderBy('id')->get()
-                ->each(fn ($event) => $event->setAttribute('reason', (new \App\Services\Audit\Payload)->text($event->reason)))]);
+                ->each(fn ($event) => $event->setAttribute('reason', (new Payload)->text($event->reason)))]);
     }
 
     public function advanced(Request $request, SurveyBatch $batch)
@@ -378,7 +384,7 @@ class MdbWorkflowController extends Controller
         $this->access->authorize($request->user(), $batch);
         abort_unless($source->batch_id === $batch->id, 404);
         $data = $request->validate(['file' => 'required|file', 'revision' => 'required|integer', 'reason' => 'required|string|min:5|max:2000']);
-        app(\App\Services\Mdb\SourceReplacement::class)->replace($batch, $source, $request->user(), $request->file('file'), (int) $data['revision'], $data['reason']);
+        app(SourceReplacement::class)->replace($batch, $source, $request->user(), $request->file('file'), (int) $data['revision'], $data['reason']);
 
         return to_route('mdb-workflow.show', $batch)->with('success', 'Source file replaced. Saved entries and source links were preserved. Review the entries against the new file; operators should refresh saved records before continuing.');
     }
@@ -454,7 +460,7 @@ class MdbWorkflowController extends Controller
         $data = $request->validate(['start_reference' => 'nullable|string|max:255', 'end_reference' => 'nullable|string|max:255',
             'start_source_file_id' => 'nullable|integer', 'end_source_file_id' => 'nullable|integer', 'start_waypoint_id' => 'nullable|integer', 'end_waypoint_id' => 'nullable|integer',
             'phases' => 'nullable|array|max:4', 'phases.*' => 'required|in:R,Y,B,N', 'conductors' => 'nullable|array',
-            'conductors.*' => ['nullable', 'string', 'max:255', Rule::in(\App\Services\Mdb\ApprovedWarehouse::conductors())],
+            'conductors.*' => ['nullable', 'string', 'max:255', Rule::in(ApprovedWarehouse::conductors())],
             'equipment_type' => 'nullable|string|max:255', 'equipment_ref' => 'nullable|string|max:255', 'pole_class' => 'nullable|string|max:255', 'pole_height' => ($entryRowsOwnHeight ? 'nullable|' : 'required|').'numeric|gt:0|max:10000',
             'pole_height_unit' => 'nullable|in:m,ft', 'source_pdf_id' => 'nullable|integer', 'source_page' => 'nullable|integer|min:1', 'source_row' => 'nullable|string|max:60',
             'original_entry' => 'nullable|array', 'geometry_json' => 'nullable|json', 'measured_length_m' => 'nullable|numeric|min:0.001|max:1000000', 'measured_length_reason' => 'nullable|string|max:4000',
@@ -617,14 +623,39 @@ class MdbWorkflowController extends Controller
         $this->access->authorize($request->user(), $batch, 'verify');
         abort_unless($waypoint->batch_id === $batch->id, 404);
         $data = $request->validate(['latitude' => 'required|numeric|between:-90,90', 'longitude' => 'required|numeric|between:-180,180',
+            'elevation' => 'sometimes|nullable|numeric|between:-500,9000',
             'reason' => 'required|string|min:5|max:4000', 'evidence' => 'required|string|min:3|max:4000']);
         $this->mutate($request, $batch, function () use ($waypoint, $data, $request) {
-            $waypoint->update(['correction' => $data, 'correction_approved_by' => $request->user()->id, 'correction_approved_at' => now('UTC')]);
+            $waypoint->update(['correction' => array_replace($waypoint->correction ?? [], $data), 'correction_approved_by' => $request->user()->id, 'correction_approved_at' => now('UTC')]);
 
             return $waypoint;
         }, $data['reason']);
 
         return back()->with('success', 'Verifier-approved correction recorded; original WGS84 coordinates are preserved.');
+    }
+
+    public function correctStartingElevation(Request $request, SurveyBatch $batch, NetworkTransformer $transformer)
+    {
+        $this->access->authorize($request->user(), $batch, 'verify');
+        abort_unless($transformer->batch_id === $batch->id, 404);
+        abort_unless(app(StartingPoleCoordinates::class)->registered($transformer->toArray()), 422, 'No captured registered starting coordinate is available.');
+        $data = $request->validate(['elevation' => 'present|nullable|numeric|between:-500,9000',
+            'reason' => 'required|string|min:5|max:4000', 'evidence' => 'required|string|min:3|max:4000']);
+        $this->mutate($request, $batch, function () use ($transformer, $data, $request) {
+            $header = $transformer->fresh()->header;
+            $choice = $header['starting_pole_coordinates'];
+            if (! array_key_exists('source_elevation', $choice)) {
+                $choice['source_elevation'] = $choice['elevation'] ?? null;
+            }
+            $choice['elevation'] = $data['elevation'] === null ? null : (float) $data['elevation'];
+            $choice['elevation_correction'] = $data + ['approved_by' => $request->user()->id, 'approved_at' => now('UTC')->toIso8601String()];
+            $header['starting_pole_coordinates'] = $choice;
+            $transformer->update(['header' => $header]);
+
+            return $transformer;
+        }, $data['reason']);
+
+        return back()->with('success', 'Starting elevation correction recorded. Latitude/longitude and original source elevation are preserved; verify a fresh revision before generation.');
     }
 
     public function storeKmzWaypoint(Request $request, SurveyBatch $batch)
@@ -655,7 +686,7 @@ class MdbWorkflowController extends Controller
         return back()->with('success', 'Verified KMZ waypoint recorded. Submit the changed survey revision for verification; the matching first S point will use these coordinates.');
     }
 
-    private function assertKmzInputIntegrity(\App\Models\Mdb\GenerationInput $input): void
+    private function assertKmzInputIntegrity(GenerationInput $input): void
     {
         $disk = Storage::disk($input->disk);
         if (! $disk->exists($input->path) || ! hash_equals($input->sha256, hash_file('sha256', $disk->path($input->path)))) {
@@ -840,13 +871,13 @@ class MdbWorkflowController extends Controller
     {
         $this->access->authorize($request->user(), $batch, 'export');
         $request->validate(['revision' => 'required|integer', 'transformer_id' => 'nullable|integer', 'template_id' => 'nullable|integer',
-            'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
+            'survey_node_mode' => SurveyNodeMode::RULE]);
         $this->assertRevision($batch, (int) $request->input('revision'));
         if ($request->filled('template_id') && (int) $request->input('template_id') !== ($batch->approvedRevision?->snapshot['template']['id'] ?? null)) {
             throw ValidationException::withMessages(['template_id' => 'Use the template frozen in the approved revision; changing templates requires a new approval.']);
         }
         $transformerId = $request->filled('transformer_id') ? (int) $request->input('transformer_id') : null;
-        $surveyNodeMode = $request->input('survey_node_mode') ?? \App\Services\Mdb\SurveyNodeMode::defaultFor(
+        $surveyNodeMode = $request->input('survey_node_mode') ?? SurveyNodeMode::defaultFor(
             $batch->approvedRevision?->snapshot['transformers'] ?? [], $transformerId);
         $export = app(ExportService::class)->request($batch, $request->user(), $transformerId, $surveyNodeMode);
 
@@ -1077,10 +1108,11 @@ class MdbWorkflowController extends Controller
         DB::transaction(function () use ($request, $batch, $operation, $reason) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
             if ($locked->staged_workflow) {
-                $entryRoute = $request->routeIs('mdb-workflow.transformers.*', 'mdb-workflow.pages.*');
+                $elevationRoute = $request->routeIs('mdb-workflow.transformers.starting-elevation');
+                $entryRoute = ! $elevationRoute && $request->routeIs('mdb-workflow.transformers.*', 'mdb-workflow.pages.*');
                 $sourceRoute = $request->routeIs('mdb-workflow.sources.*');
                 $kmzWaypointRoute = $request->routeIs('mdb-workflow.kmz-waypoints.store');
-                $ability = $kmzWaypointRoute ? 'surveyVerify' : ($entryRoute ? 'edit' : ($sourceRoute ? 'upload' : 'process'));
+                $ability = $elevationRoute ? 'verify' : ($kmzWaypointRoute ? 'surveyVerify' : ($entryRoute ? 'edit' : ($sourceRoute ? 'upload' : 'process')));
                 $this->access->authorize($request->user(), $locked, $ability);
                 if ($entryRoute) {
                     $this->access->recordEntry($locked, $request->user());

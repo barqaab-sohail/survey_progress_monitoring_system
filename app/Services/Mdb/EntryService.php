@@ -9,6 +9,7 @@ use App\Models\Mdb\NetworkTransformer;
 use App\Models\Mdb\PdfLine;
 use App\Models\Mdb\PdfRow;
 use App\Models\Mdb\SurveyBatch;
+use App\Services\TransformerRegistryService;
 use Illuminate\Validation\ValidationException;
 
 class EntryService
@@ -29,6 +30,12 @@ class EntryService
         $feeder = $batch->feeder;
 
         return ['batch_id' => $batch->id, 'revision' => $batch->revision, 'status' => $batch->status,
+            'span_length_reviews' => $batch->transformers->flatMap(fn ($t) => app(SpanElevationReview::class)->transformer([
+                'id' => $t->id, 'header' => $t->header, 'entry_rows' => $t->entryRows->map->surveyData()->all(),
+                'sections' => $t->sections->toArray(),
+            ], $batch->waypoints->toArray()))->values()->all(),
+            'elevation_review_limits' => ['minElevation' => SpanElevationReview::MIN_ELEVATION_M, 'maxElevation' => SpanElevationReview::MAX_ELEVATION_M,
+                'minVerticalChange' => SpanElevationReview::MIN_VERTICAL_CHANGE_M, 'maxLengthRatio' => SpanElevationReview::MAX_LENGTH_RATIO],
             'entry_corrections' => $batch->entryCorrections()->latest('id')->get()->toArray(),
             'service_cables_can_enter' => auth()->user()?->canEnterConsumerServiceCables() ?? false,
             'staged_workflow' => $batch->staged_workflow, 'survey_status' => $batch->survey_status,
@@ -50,8 +57,8 @@ class EntryService
                     'capacity_verification_status' => $transformer->capacity_verification_status, 'code_verification_status' => $transformer->code_verification_status,
                     'source_transformer_code' => $transformer->source_transformer_code])->all() ?? [],
             'entry_settings' => app(SurveyWaypoint::class)->settings($batch->project_id),
-            'waypoints' => $batch->waypoints->map(fn ($point) => $point->only(['id', 'name', 'source_file_id', 'latitude', 'longitude', 'elevation']) + ['recorded_at' => $point->recorded_at?->utc()->toIso8601String(), 'service_coordinates' => app(ServiceCableService::class)->previewCoordinates($point->toArray())])->values()->all(),
-            'transformers' => $batch->transformers->map(fn ($transformer) => app(SurveyWaypoint::class)->transformerLocation(app(\App\Services\TransformerRegistryService::class)->freeze([
+            'waypoints' => $batch->waypoints->map(fn ($point) => $point->only(['id', 'name', 'source_file_id', 'latitude', 'longitude', 'elevation', 'correction', 'correction_approved_by', 'correction_approved_at']) + ['recorded_at' => $point->recorded_at?->utc()->toIso8601String(), 'service_coordinates' => app(ServiceCableService::class)->previewCoordinates($point->toArray())])->values()->all(),
+            'transformers' => $batch->transformers->map(fn ($transformer) => app(SurveyWaypoint::class)->transformerLocation(app(TransformerRegistryService::class)->freeze([
                 'id' => $transformer->id, 'code' => $transformer->code, 'capacity_kva' => $transformer->capacity_kva,
                 'source_waypoint_id' => $transformer->source_waypoint_id, 'header' => $transformer->header,
                 'rows' => $transformer->entryRows->map->surveyData()->values()->all(),
@@ -176,14 +183,24 @@ class EntryService
             'source_pdf_id' => $start?->source_pdf_id ?? $end?->source_pdf_id,
             'source_page' => $start?->source_page ?? $end?->source_page,
             'source_row' => mb_substr('Pair '.$pairNumber.' ('.($start?->source_row ?? 'S').'/'.($end?->source_row ?? 'E').')', 0, 60), 'original_entry' => $original];
+        // Submission synchronizes unchanged rows again; do not revoke a measured span's approval in that pass.
+        $sameEndpoints = $section && collect(['start_reference', 'end_reference', 'start_source_file_id', 'end_source_file_id'])
+            ->every(fn ($key) => $section->$key == $values[$key]);
+        foreach (['start_survey_identifier', 'end_survey_identifier', 'start_coordinate_source'] as $key) {
+            $sameEndpoints = $sameEndpoints && ($section?->original_entry[$key] ?? null) === ($original[$key] ?? null);
+        }
+        $values['length_approved_by'] = $sameEndpoints ? $section->length_approved_by : null;
         $section = $section ? tap($section)->update($values) : $transformer->sections()->create($values);
         $rows->each(fn ($row) => $row->updateQuietly(['section_id' => $section->id]));
         $section->updateQuietly(['original_entry' => array_replace($section->original_entry, ['entry_rows' => $rows->map->surveyData()->values()->all()])]);
         foreach (array_diff(array_keys(EntryLookups::CONSUMERS), ['pv']) as $category) {
             $entered = $rows->map(function ($row) use ($transformer, $category) {
                 $count = $row->consumers[$category] ?? null;
-                if ($count !== null || $row->designation !== 'E') return $count;
+                if ($count !== null || $row->designation !== 'E') {
+                    return $count;
+                }
                 $cables = $transformer->serviceCables()->where('entry_row_id', $row->id)->where('category', $category)->count();
+
                 return $cables > 0 ? $cables : null;
             })->filter(fn ($value) => $value !== null);
             $count = $entered->isEmpty() ? null : $entered->sum();
@@ -231,6 +248,15 @@ class EntryService
                 'section_id' => $row->section_id, 'source_pdf_id' => $row->source_pdf_id, 'source_page' => $row->source_page, 'source_row' => $row->source_row];
         };
         foreach ($data['transformers'] ?? [] as $transformerData) {
+            foreach (app(SpanElevationReview::class)->transformer($transformerData, $data['waypoints'] ?? []) as $span) {
+                if ($span['approved_measurement']) {
+                    continue;
+                }
+                foreach ($span['messages'] as $message) {
+                    $issues[] = ['code' => 'span_elevation_conflict', 'message' => 'Span '.$span['start_reference'].' → '.$span['end_reference'].': '.$message.' Correct the source or record a measured length with evidence and obtain verifier approval before submission.',
+                        ...array_intersect_key($span, array_flip(['transformer_id', 'section_id', 'entry_row_id', 'source_pdf_id', 'source_page', 'source_row']))];
+                }
+            }
             array_push($issues, ...app(ServiceCableService::class)->issues($transformerData, $data['waypoints'] ?? [], $data['sources'] ?? [], $data));
             $transformerData = app(SurveyWaypoint::class)->transformerLocation($transformerData, $data['waypoints'] ?? []);
             $transformer = (object) $transformerData;
