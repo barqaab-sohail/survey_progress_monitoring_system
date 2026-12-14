@@ -18,7 +18,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'first-span-level-assumption-v1';
+    public const EXPORT_REVISION = 'configured-horizontal-span-v2';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -31,6 +31,8 @@ class ExportPayloadBuilder
         $this->simple = GenerationMode::simple($configuration);
         $this->omissions = [];
         $settings = $configuration['settings'] ?? [];
+        $lengthMethod = SpanLengthMethod::fromConfiguration($configuration);
+        $horizontalOnly = $lengthMethod === SpanLengthMethod::HORIZONTAL;
         $mapping = $settings['mapping'] ?? [];
         $this->engineering(! empty($configuration['approved_by']) && ! empty($configuration['approved_at']), 'Project configuration needs engineering approval.');
         $version = $mapping['version'] ?? ($this->simple ? self::EXTENDED_VERSION : '');
@@ -282,20 +284,23 @@ class ExportPayloadBuilder
                 }
                 $points[] = $this->point($waypoints, $section['end_waypoint_id']);
                 $elevationAssumption = $points[0]['elevation_assumption'] ?? null;
-                if ($elevationAssumption) {
+                if ($elevationAssumption && ! $horizontalOnly) {
                     $this->omissions[] = 'First span '.$section['start_reference'].' → '.$section['end_reference'].' uses the first E GPX elevation at both endpoints as a level-span modelling assumption. Original KMZ elevation is preserved.';
                 }
                 $firstSurveySpan = $surveyNodeMode !== null && $surveyWaypoints->isFirstPairSection($section, $firstPair);
                 $elevationReview = new SpanElevationReview;
-                $elevationMessages = $elevationReview->inspect($points)['messages'];
-                $this->require($elevationMessages === [] || $elevationReview->approvedMeasurement($section),
+                $elevationMessages = $elevationReview->inspect($points, $lengthMethod)['messages'];
+                if ($horizontalOnly && $elevationMessages !== []) {
+                    $this->omissions[] = 'Span '.$section['start_reference'].' → '.$section['end_reference'].': '.implode(' ', $elevationMessages).' Source note only; elevations are excluded from length.';
+                }
+                $this->require($horizontalOnly || $elevationMessages === [] || $elevationReview->approvedMeasurement($section),
                     'Transformer '.$transformer['code'].', span '.$section['start_reference'].' → '.$section['end_reference'].': '
                     .implode(' ', $elevationMessages).' Correct the source elevations or obtain a verifier-approved measured length, then verify a new revision.');
-                $length = $this->length($points, $epsg);
+                $length = $this->length($points, $epsg, $lengthMethod);
                 $sag = SagAllowance::apply($length, $settings['engineering']['sag_allowance_percent'] ?? null);
                 $length = $sag['length_m'];
                 $sagStatus = $sag['sag_allowance_percent'] === null ? 'not_configured' : ($length === null ? 'unresolved' : 'applied');
-                $elevationStatus = ProjectionService::elevationStatus($points);
+                $elevationStatus = ProjectionService::elevationStatus($points, $lengthMethod);
                 $lengthSource = count($points) > 2 ? 'survey_geometry' : 'endpoint_estimate';
                 if (($section['measured_length_m'] ?? null) !== null) {
                     $approvedMeasurement = ! empty($section['length_approved_by']) && ! empty($section['measured_length_reason']);
@@ -312,7 +317,7 @@ class ExportPayloadBuilder
                     $sag['sag_addition_m'] = 0.0;
                     $sagStatus = 'measured_override';
                 }
-                if ($length !== null && $lengthSource !== 'approved_measured' && $elevationStatus !== 'elevation_adjusted') {
+                if ($length !== null && $lengthSource !== 'approved_measured' && ! in_array($elevationStatus, ['elevation_adjusted', 'horizontal_configured'], true)) {
                     $this->omissions[] = 'Section #'.$section['id'].' uses a horizontal base span: elevation is missing or invalid at one or more route points.';
                 }
                 $conductors = $section['conductors'] ?? [];
@@ -339,7 +344,7 @@ class ExportPayloadBuilder
                 if ($sectionLoads !== []) {
                     $tables['Loads'][] = $this->combinedLoad($sectionLoads);
                 }
-                $provenance[] = ['section_id' => $id, 'survey_section_id' => $section['id'], 'pdf_id' => $section['source_pdf_id'] ?? null, 'page' => $section['source_page'] ?? null, 'row' => $section['source_row'] ?? null, 'length_source' => $lengthSource, 'elevation_status' => $length === null ? null : ($lengthSource === 'approved_measured' ? 'measured_override' : $elevationStatus), 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus];
+                $provenance[] = ['section_id' => $id, 'survey_section_id' => $section['id'], 'pdf_id' => $section['source_pdf_id'] ?? null, 'page' => $section['source_page'] ?? null, 'row' => $section['source_row'] ?? null, 'length_source' => $lengthSource, 'length_method' => $lengthSource === 'approved_measured' ? 'approved_measured' : $lengthMethod, 'elevation_status' => $length === null ? null : ($lengthSource === 'approved_measured' ? 'measured_override' : $elevationStatus), 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus];
                 if ($elevationAssumption) {
                     $provenance[array_key_last($provenance)]['elevation_assumption'] = $elevationAssumption;
                 }
@@ -414,7 +419,7 @@ class ExportPayloadBuilder
             $parent[$toRoot] = $fromRoot;
         }
         $tables = (new NodeTableGeneration($this->projection))->apply($tables, $nodeContexts, $snapshot['sources'] ?? [], $epsg, $snapshot);
-        $generated = (new InstSectionGeneration)->apply($tables, $nodeContexts, $provenance, $loadProvenance, isset($settings['mdb_table_defaults']) ? $profiles['InstSection'] : null, $snapshot['waypoints'] ?? []);
+        $generated = (new InstSectionGeneration)->apply($tables, $nodeContexts, $provenance, $loadProvenance, isset($settings['mdb_table_defaults']) ? $profiles['InstSection'] : null, $snapshot['waypoints'] ?? [], $lengthMethod);
         $tables = $generated['tables'];
         $provenance = $generated['provenance'];
         if ($surveyNodeMode !== null) {
@@ -450,7 +455,7 @@ class ExportPayloadBuilder
             'payload_version' => 1, 'mapping_version' => $version, 'idempotency_key' => $idempotencyKey,
             'revision' => ['id' => $revision->id, 'number' => $revision->number, 'sha256' => $revision->sha256],
             'template' => ['code' => $template->code, 'version' => $template->version, 'sha256' => $template->sha256, 'synergee_version' => $template->synergee_version, 'permitted_static_tables' => $template->metadata['permitted_static_tables'] ?? []],
-            'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'export_revision' => self::EXPORT_REVISION,
+            'settings' => ['epsg' => $epsg ?: null, 'configuration_revision' => $configuration['revision'] ?? null, 'electrical' => $settings, 'simple_mdb_generation' => $this->simple, 'length_calculation' => ProjectionService::LENGTH_METHOD, 'length_method' => $lengthMethod, 'export_revision' => self::EXPORT_REVISION,
                 'duplicate_transformer_meter_rows' => false, 'meter_points_at_first_e' => $surveyNodeMode === null,
                 'meter_points_at_transformer_links' => $surveyNodeMode !== null, 'switch_positions_at_meter_points' => $surveyNodeMode !== null]
                 + ($surveyNodeMode === null ? [] : ['survey_node_mode' => $surveyNodeMode]),
@@ -621,13 +626,13 @@ class ExportPayloadBuilder
         }
     }
 
-    private function length(array $points, int $epsg): ?float
+    private function length(array $points, int $epsg, string $method): ?float
     {
         if ($this->simple && $epsg <= 0) {
             return null;
         }
         try {
-            return $this->projection->length($points, $epsg);
+            return $this->projection->length($points, $epsg, $method);
         } catch (\Throwable $exception) {
             if (! $this->simple) {
                 throw $exception;

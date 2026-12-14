@@ -1,5 +1,7 @@
 # Preventing inflated conductor lengths during PDF entry
 
+For the explicit horizontal calculation setting added later, see [Horizontal pole-span length](HORIZONTAL_LENGTH.md). In that mode, elevations remain source evidence but are excluded from length and elevation-only reviews do not block submission or generation. The elevation-mode protections below remain available.
+
 Implemented locally on 14 December 2026 using the supplied transformer T-1140217398, batch 60, revision 754 JSON as a regression case.
 
 ## First span: equal-elevation modelling policy

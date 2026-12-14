@@ -28,14 +28,16 @@ class EntryService
         $batch->load(['feeder.gridStation', 'feeder.division', 'feeder.subDivision', 'surveyTeam', 'sources', 'waypoints',
             'transformers.entryRows', 'transformers.sections.consumers', 'transformers.pvRecords', 'transformers.serviceCables']);
         $feeder = $batch->feeder;
+        $lengthMethod = SpanLengthMethod::fromConfiguration(Configuration::where('project_id', $batch->project_id)->first()?->toArray());
 
         return ['batch_id' => $batch->id, 'revision' => $batch->revision, 'status' => $batch->status,
             'span_length_reviews' => $batch->transformers->flatMap(fn ($t) => app(SpanElevationReview::class)->transformer([
                 'id' => $t->id, 'header' => $t->header, 'entry_rows' => $t->entryRows->map->surveyData()->all(),
                 'sections' => $t->sections->toArray(),
-            ], $batch->waypoints->toArray()))->values()->all(),
+            ], $batch->waypoints->toArray(), $lengthMethod))->values()->all(),
+            'length_method' => $lengthMethod,
             'elevation_review_limits' => ['minElevation' => SpanElevationReview::MIN_ELEVATION_M, 'maxElevation' => SpanElevationReview::MAX_ELEVATION_M,
-                'minVerticalChange' => SpanElevationReview::MIN_VERTICAL_CHANGE_M, 'maxLengthRatio' => SpanElevationReview::MAX_LENGTH_RATIO],
+                'minVerticalChange' => SpanElevationReview::MIN_VERTICAL_CHANGE_M, 'maxLengthRatio' => SpanElevationReview::MAX_LENGTH_RATIO, 'lengthMethod' => $lengthMethod],
             'entry_corrections' => $batch->entryCorrections()->latest('id')->get()->toArray(),
             'service_cables_can_enter' => auth()->user()?->canEnterConsumerServiceCables() ?? false,
             'staged_workflow' => $batch->staged_workflow, 'survey_status' => $batch->survey_status,
@@ -241,6 +243,7 @@ class EntryService
             $data = $input;
         }
         $simple = GenerationMode::simple($data['configuration'] ?? null);
+        $lengthMethod = SpanLengthMethod::fromConfiguration($data['configuration'] ?? null);
         $mobileRows = MobileSurveyProvenance::rows($data);
         $issues = [];
         $add = function (string $code, string $message, object $row) use (&$issues): void {
@@ -248,8 +251,8 @@ class EntryService
                 'section_id' => $row->section_id, 'source_pdf_id' => $row->source_pdf_id, 'source_page' => $row->source_page, 'source_row' => $row->source_row];
         };
         foreach ($data['transformers'] ?? [] as $transformerData) {
-            foreach (app(SpanElevationReview::class)->transformer($transformerData, $data['waypoints'] ?? []) as $span) {
-                if ($span['approved_measurement']) {
+            foreach (app(SpanElevationReview::class)->transformer($transformerData, $data['waypoints'] ?? [], $lengthMethod) as $span) {
+                if ($span['approved_measurement'] || ! $span['blocking']) {
                     continue;
                 }
                 foreach ($span['messages'] as $message) {

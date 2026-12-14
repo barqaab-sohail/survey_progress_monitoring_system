@@ -727,6 +727,18 @@ class MdbWorkflowTest extends TestCase
             $this->assertStringContainsString('Elevation changes', implode(' ', $exception->errors()['rows']));
         }
         $this->get(route('mdb-workflow.show', [$this->batch, 'transformer_id' => $transformer->id]))->assertOk()->assertSee('entry-span-elevation-warning', false)->assertSee('entry-span-lengths', false);
+        $configuration = Configuration::firstOrCreate(['project_id' => $this->batch->project_id], ['revision' => 1, 'settings' => []]);
+        $settings = $configuration->settings ?? [];
+        $previousSettings = $settings;
+        $settings['engineering']['length_method'] = 'horizontal';
+        $configuration->update(['settings' => $settings]);
+        $horizontalEditor = $service->editorData($this->batch->fresh());
+        $this->assertSame('horizontal', $horizontalEditor['length_method']);
+        $this->assertSame('horizontal', $horizontalEditor['elevation_review_limits']['lengthMethod']);
+        $this->assertFalse($horizontalEditor['span_length_reviews'][0]['blocking']);
+        $this->assertNotEmpty($horizontalEditor['span_length_reviews'][0]['messages']);
+        $this->assertNotContains('span_elevation_conflict', array_column($horizontalEditor['issues'], 'code'));
+        $configuration->update(['settings' => $previousSettings]);
         $section = $service->synchronizePair($transformer, 1);
         $section->update(['measured_length_m' => 5.2, 'measured_length_reason' => 'Field tape measurement', 'length_approved_by' => $this->admin->id]);
         $service->synchronizePair($transformer, 1);

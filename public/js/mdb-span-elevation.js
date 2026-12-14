@@ -12,6 +12,7 @@ export function modelStartingElevation(registered,firstEnd,limits={}) {
 }
 export function reviewElevationRoute(route, limits = {}) {
     const {minElevation=-500,maxElevation=9000,minVerticalChange=3,maxLengthRatio=2}=limits;
+    const method=limits.lengthMethod ?? 'elevation',horizontalOnly=method==='horizontal';
     route=route.map(effectiveElevationPoint);
     const numeric=v=>v!==null && v!==undefined && v!=='' && Number.isFinite(Number(v));
     let horizontal=0,calculated=0,complete=route.length>=2;const messages=[];
@@ -24,11 +25,14 @@ export function reviewElevationRoute(route, limits = {}) {
         const rad=n=>Number(n)*Math.PI/180,lat1=rad(previous.latitude),lat2=rad(point.latitude);
         const a=Math.sin((lat2-lat1)/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(rad(point.longitude-previous.longitude)/2)**2;
         const distance=6371008.8*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))));horizontal+=distance;
-        if(!numeric(z) || !numeric(old)){complete=false;return;}
-        const change=Math.abs(z-old),length=Math.hypot(distance,change);calculated+=length;
-        if(change>=minVerticalChange && length>maxLengthRatio*distance) messages.push(`Elevation changes from ${Number(old).toFixed(2)} m to ${Number(z).toFixed(2)} m over approximately ${distance.toFixed(2)} m horizontally, producing ${length.toFixed(2)} m of conductor. Check the elevation source/units; a KMZ altitude of zero may be unrecorded.`);
+        if(horizontalOnly)calculated+=distance;
+        if(!numeric(z) || !numeric(old)){if(!horizontalOnly)complete=false;return;}
+        const change=Math.abs(z-old),length=Math.hypot(distance,change);if(!horizontalOnly)calculated+=length;
+        if(change>=minVerticalChange && length>maxLengthRatio*distance) messages.push(horizontalOnly
+            ? `Recorded elevation changes from ${Number(old).toFixed(2)} m to ${Number(z).toFixed(2)} m over approximately ${distance.toFixed(2)} m horizontally. Elevation is excluded from the configured horizontal length.`
+            : `Elevation changes from ${Number(old).toFixed(2)} m to ${Number(z).toFixed(2)} m over approximately ${distance.toFixed(2)} m horizontally, producing ${length.toFixed(2)} m of conductor. Check the elevation source/units; a KMZ altitude of zero may be unrecorded.`);
     });
-    return {messages:[...new Set(messages)],horizontal_m:horizontal,calculated_m:complete ? calculated : null};
+    return {messages:[...new Set(messages)],horizontal_m:horizontal,calculated_m:complete ? calculated : null,length_method:method,blocking:!horizontalOnly};
 }
 
 export function entrySpanReview(transformer, points, draft, rowId, matches, registered, limits, savedReviews = []) {

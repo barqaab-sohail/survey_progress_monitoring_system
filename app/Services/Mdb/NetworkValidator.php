@@ -51,6 +51,8 @@ class NetworkValidator
         };
         $config = is_array($data['configuration'] ?? null) ? $data['configuration'] : [];
         $settings = is_array($config['settings'] ?? null) ? $config['settings'] : [];
+        $lengthMethod = SpanLengthMethod::fromConfiguration($config);
+        $horizontalOnly = $lengthMethod === SpanLengthMethod::HORIZONTAL;
         try {
             $sagPercent = SagAllowance::percent($settings['engineering']['sag_allowance_percent'] ?? null);
         } catch (\InvalidArgumentException $exception) {
@@ -372,13 +374,13 @@ class NetworkValidator
                         $alreadyFlagged = collect($errors)->contains(fn ($error) => ($error['code'] ?? null) === 'span_elevation_conflict'
                             && ($error['section_id'] ?? null) == $sid && ($error['transformer_id'] ?? null) == $tid);
                         if (! $alreadyFlagged && ! $elevationReview->approvedMeasurement($section)) {
-                            foreach ($elevationReview->inspect($route)['messages'] as $message) {
-                                $issue('span_elevation_conflict', $message.' Correct the source or obtain a verifier-approved measured length.', $sc);
+                            foreach ($elevationReview->inspect($route, $lengthMethod)['messages'] as $message) {
+                                $issue('span_elevation_conflict', $message.($horizontalOnly ? ' Source note only: elevation is excluded from length.' : ' Correct the source or obtain a verifier-approved measured length.'), $sc, $horizontalOnly);
                             }
                         }
                         $lengths = ! empty($section['geometry'])
-                            ? $this->projection->lengthDetails($route, (int) $epsg)
-                            : ProjectionService::lengthFromProjected($route, [$projected[$start], $projected[$end]]);
+                            ? $this->projection->lengthDetails($route, (int) $epsg, $lengthMethod)
+                            : ProjectionService::lengthFromProjected($route, [$projected[$start], $projected[$end]], $lengthMethod);
                         $estimate = $lengths['length_m'];
                         $horizontalLength = $lengths['horizontal_length_m'];
                         $elevationStatus = $lengths['elevation_status'];
@@ -393,7 +395,7 @@ class NetworkValidator
                 }
                 $estimate = $sag['length_m'];
                 $sagStatus = $measured !== null ? 'measured_override' : ($sagPercent === null ? 'not_configured' : ($estimate === null ? 'unresolved' : 'applied'));
-                if ($measured === null && $elevationStatus !== null && $elevationStatus !== 'elevation_adjusted') {
+                if ($measured === null && $elevationStatus !== null && ! in_array($elevationStatus, ['elevation_adjusted', 'horizontal_configured'], true)) {
                     $issue('length_elevation_unavailable', 'Base span uses horizontal distance because elevation is missing or invalid at one or more route points. Elevation was not assumed to be zero.', $sc, true);
                 }
                 if ($measured !== null && (! is_numeric($measured) || $measured <= 0 || empty($section['measured_length_reason']) || empty($section['length_approved_by']))) {
@@ -404,7 +406,7 @@ class NetworkValidator
                 if ($length !== null && ! ($sharedFirstPair && $length === 0.0) && ($length < 0.5 || $length > (float) ($settings['review_length_above_m'] ?? 2000))) {
                     $issue('suspicious_length', 'Section length is unusual and requires engineering review.', $sc, true);
                 }
-                $edges[] = ['section_id' => $sid, 'id' => $this->stableId('S', $data, $tid, $sid), 'from' => $this->stableId('N', $data, $tid, $start), 'to' => $this->stableId('N', $data, $tid, $end), 'start_waypoint_id' => $points[$start]['id'], 'end_waypoint_id' => $points[$end]['id'], 'estimated_length_m' => $estimate, 'horizontal_length_m' => $horizontalLength, 'elevation_status' => $elevationStatus, 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus, 'length_m' => $length, 'length_kind' => $measured !== null ? 'approved_measured' : (! empty($section['geometry']) ? 'geometry_estimate' : 'endpoint_estimate')];
+                $edges[] = ['section_id' => $sid, 'id' => $this->stableId('S', $data, $tid, $sid), 'from' => $this->stableId('N', $data, $tid, $start), 'to' => $this->stableId('N', $data, $tid, $end), 'start_waypoint_id' => $points[$start]['id'], 'end_waypoint_id' => $points[$end]['id'], 'estimated_length_m' => $estimate, 'horizontal_length_m' => $horizontalLength, 'elevation_status' => $elevationStatus, 'length_method' => $measured !== null ? 'approved_measured' : $lengthMethod, 'span_length_m' => $sag['span_length_m'], 'sag_allowance_percent' => $sag['sag_allowance_percent'], 'sag_addition_m' => $sag['sag_addition_m'], 'sag_status' => $sagStatus, 'length_m' => $length, 'length_kind' => $measured !== null ? 'approved_measured' : (! empty($section['geometry']) ? 'geometry_estimate' : 'endpoint_estimate')];
                 if (! empty($points[$start]['elevation_assumption'])) {
                     $edges[array_key_last($edges)]['elevation_assumption'] = $points[$start]['elevation_assumption'];
                 }

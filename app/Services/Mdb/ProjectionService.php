@@ -8,7 +8,7 @@ use Symfony\Component\Process\Process;
 
 class ProjectionService
 {
-    public const LENGTH_METHOD = 'gpx-elevation-sag-allowance-v2';
+    public const LENGTH_METHOD = 'configured-span-length-sag-v3';
 
     public function project(float $latitude, float $longitude, int $epsg): array
     {
@@ -55,22 +55,25 @@ class ProjectionService
     }
 
     /** Geometry includes endpoints. Missing elevations retain a horizontal estimate. */
-    public function length(array $points, int $epsg): float
+    public function length(array $points, int $epsg, string $method = SpanLengthMethod::ELEVATION): float
     {
-        return $this->lengthDetails($points, $epsg)['length_m'];
+        return $this->lengthDetails($points, $epsg, $method)['length_m'];
     }
 
-    public function lengthDetails(array $points, int $epsg): array
+    public function lengthDetails(array $points, int $epsg, string $method = SpanLengthMethod::ELEVATION): array
     {
         if (count($points) < 2) {
             throw new InvalidArgumentException('Length requires at least two geometry points.');
         }
 
-        return self::lengthFromProjected($points, $this->projectMany($points, $epsg));
+        return self::lengthFromProjected($points, $this->projectMany($points, $epsg), $method);
     }
 
-    public static function elevationStatus(array $points): string
+    public static function elevationStatus(array $points, string $method = SpanLengthMethod::ELEVATION): string
     {
+        if (SpanLengthMethod::validate($method) === SpanLengthMethod::HORIZONTAL) {
+            return 'horizontal_configured';
+        }
         $missing = false;
         foreach ($points as $point) {
             $value = $point['elevation'] ?? null;
@@ -85,7 +88,7 @@ class ProjectionService
     }
 
     /** Reuse projected coordinates so validation and export apply identical maths. */
-    public static function lengthFromProjected(array $points, array $projected): array
+    public static function lengthFromProjected(array $points, array $projected, string $method = SpanLengthMethod::ELEVATION): array
     {
         if (count($points) < 2) {
             throw new InvalidArgumentException('Length requires at least two geometry points.');
@@ -95,7 +98,7 @@ class ProjectionService
         }
         $points = array_values($points);
         $projected = array_values($projected);
-        $status = self::elevationStatus($points);
+        $status = self::elevationStatus($points, $method);
         $horizontalLength = $length = 0.0;
         foreach ($projected as $index => $point) {
             if ($index > 0) {
@@ -108,6 +111,6 @@ class ProjectionService
             }
         }
 
-        return ['length_m' => $length, 'horizontal_length_m' => $horizontalLength, 'elevation_status' => $status];
+        return ['length_m' => $length, 'horizontal_length_m' => $horizontalLength, 'elevation_status' => $status, 'length_method' => $method];
     }
 }

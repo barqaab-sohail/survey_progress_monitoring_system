@@ -131,6 +131,24 @@ class MdbNetworkValidatorTest extends TestCase
         self::assertSame('elevation_adjusted', $edge['elevation_status']);
     }
 
+    public function test_horizontal_policy_keeps_geometry_sag_and_measurements_and_demotes_elevation_conflicts(): void
+    {
+        $data = $this->fixture();
+        $data['configuration']['settings']['engineering'] = ['length_method' => 'horizontal', 'sag_allowance_percent' => 2.5];
+        $data['waypoints'][0]['elevation'] = 20000;
+        $data['waypoints'][1]['elevation'] = 13715;
+        $data['transformers'][0]['sections'][0]['geometry'] = [['latitude' => 31.7005, 'longitude' => 73.5005, 'elevation' => 40000]];
+        $result = $this->validator()->validate($data);
+        self::assertTrue($result['valid'], json_encode($result['errors']));
+        self::assertContains('span_elevation_conflict', array_column($result['warnings'], 'code'));
+        $edge = $result['topology'][0]['sections'][0];
+        self::assertEqualsWithDelta(2 * hypot(50, 50) * 1.025, $edge['length_m'], 0.001);
+        self::assertSame('horizontal_configured', $edge['elevation_status']);
+        self::assertSame('horizontal', $edge['length_method']);
+        $data['transformers'][0]['sections'][0] += ['measured_length_m' => 120, 'measured_length_reason' => 'Verified measurement', 'length_approved_by' => 1];
+        self::assertSame(120.0, $this->validator()->validate($data)['topology'][0]['sections'][0]['length_m']);
+    }
+
     public function test_optional_admin_sag_allowance_is_applied_after_elevation_and_measured_lengths_take_priority(): void
     {
         $data = $this->fixture();

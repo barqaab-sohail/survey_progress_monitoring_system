@@ -20,8 +20,9 @@ class SpanElevationReview
             ? array_replace($point, $point['correction']) : $point;
     }
 
-    public function inspect(array $route): array
+    public function inspect(array $route, string $method = SpanLengthMethod::ELEVATION): array
     {
+        $horizontalOnly = SpanLengthMethod::validate($method) === SpanLengthMethod::HORIZONTAL;
         $route = array_map($this->effective(...), array_values($route));
         $messages = [];
         $horizontal = $calculated = 0.0;
@@ -39,7 +40,8 @@ class SpanElevationReview
             foreach ([$previous, $point] as $endpoint) {
                 foreach (['latitude', 'longitude'] as $axis) {
                     if (! is_numeric($endpoint[$axis] ?? null) || ! is_finite((float) $endpoint[$axis])) {
-                        return ['messages' => array_values(array_unique($messages)), 'horizontal_m' => null, 'calculated_m' => null];
+                        return ['messages' => array_values(array_unique($messages)), 'horizontal_m' => null, 'calculated_m' => null,
+                            'length_method' => $method, 'blocking' => ! $horizontalOnly];
                     }
                 }
             }
@@ -49,23 +51,30 @@ class SpanElevationReview
                 * sin(deg2rad((float) $point['longitude'] - (float) $previous['longitude']) / 2) ** 2;
             $distance = 6371008.8 * 2 * asin(sqrt(min(1, max(0, $a))));
             $horizontal += $distance;
+            if ($horizontalOnly) {
+                $calculated += $distance;
+            }
             $oldElevation = $previous['elevation'] ?? null;
             if (! is_numeric($elevation) || ! is_numeric($oldElevation)
                 || ! is_finite((float) $elevation) || ! is_finite((float) $oldElevation)) {
-                $complete = false;
+                $complete = $horizontalOnly && $complete;
 
                 continue;
             }
             $change = abs((float) $elevation - (float) $oldElevation);
             $length = hypot($distance, $change);
-            $calculated += $length;
+            if (! $horizontalOnly) {
+                $calculated += $length;
+            }
             if ($change >= self::MIN_VERTICAL_CHANGE_M && $length > self::MAX_LENGTH_RATIO * $distance) {
-                $messages[] = sprintf('Elevation changes from %.2f m to %.2f m over approximately %.2f m horizontally, producing %.2f m of conductor. Check the elevation source/units; a KMZ altitude of zero may be unrecorded.', $oldElevation, $elevation, $distance, $length);
+                $messages[] = $horizontalOnly
+                    ? sprintf('Recorded elevation changes from %.2f m to %.2f m over approximately %.2f m horizontally. Elevation is excluded from the configured horizontal length.', $oldElevation, $elevation, $distance)
+                    : sprintf('Elevation changes from %.2f m to %.2f m over approximately %.2f m horizontally, producing %.2f m of conductor. Check the elevation source/units; a KMZ altitude of zero may be unrecorded.', $oldElevation, $elevation, $distance, $length);
             }
         }
 
         return ['messages' => array_values(array_unique($messages)), 'horizontal_m' => $horizontal,
-            'calculated_m' => $complete ? $calculated : null];
+            'calculated_m' => $complete ? $calculated : null, 'length_method' => $method, 'blocking' => ! $horizontalOnly];
     }
 
     public function approvedMeasurement(array $section): bool
@@ -77,7 +86,7 @@ class SpanElevationReview
     }
 
     /** Resolve saved S/E rows independently, so one incomplete pair cannot hide other bad spans. */
-    public function transformer(array $transformer, array $points): array
+    public function transformer(array $transformer, array $points, string $method = SpanLengthMethod::ELEVATION): array
     {
         $rows = $transformer['entry_rows'] ?? $transformer['rows'] ?? [];
         $waypoints = new SurveyWaypoint;
@@ -113,7 +122,7 @@ class SpanElevationReview
             if ($registered && count($startRows) === 1 && $first['number'] !== null && $startRows[0]['pair_number'] == $first['number']) {
                 $start = app(StartingPoleCoordinates::class)->modelPoint($registered, $end);
             }
-            $review = $this->inspect([$start, ...($section['geometry'] ?? []), $end]);
+            $review = $this->inspect([$start, ...($section['geometry'] ?? []), $end], $method);
             $reviews[] = $review + ['section_id' => $section['id'], 'pair_number' => $endRows[0]['pair_number'] ?? null,
                 'entry_row_id' => $endRows[0]['id'] ?? null, 'transformer_id' => $transformer['id'],
                 'start_reference' => $section['start_reference'], 'end_reference' => $section['end_reference'],

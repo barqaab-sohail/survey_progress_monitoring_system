@@ -13,7 +13,7 @@ class InstSectionGeneration
 
     private array $profile;
 
-    public function apply(array $tables, array $contexts, array $provenance, array $loadProvenance, ?array $profile = null, array $waypoints = []): array
+    public function apply(array $tables, array $contexts, array $provenance, array $loadProvenance, ?array $profile = null, array $waypoints = [], string $lengthMethod = SpanLengthMethod::ELEVATION): array
     {
         $this->profile = $profile ?? (new MdbTableDefaults)->table('InstSection');
         $options = $this->profile['options'];
@@ -97,12 +97,12 @@ class InstSectionGeneration
                 $length = $old['SectionLength_MUL'] ?? null;
                 $span = collect($provenance)->firstWhere('section_id', $oldId);
                 $elevation = $span['elevation_status'] ?? null;
-                if ($isFirst && ($mode === null || $length === null || $length <= 0)) {
+                if ($isFirst && (($mode === null && $lengthMethod !== SpanLengthMethod::HORIZONTAL) || $length === null || $length <= 0)) {
                     $length = $options['FirstPoleLengthM'];
                     $staticLengths[$oldId] = $length;
                 }
-                $this->check($isFirst || ($length !== null && ($elevation === 'elevation_adjusted' || ($survey['measured_length_m'] ?? null) !== null)),
-                    $label.', E '.$entry['waypoint_reference'].': pole span requires recorded elevation or an approved measured length.');
+                $this->check($isFirst || ($length !== null && (in_array($elevation, ['elevation_adjusted', 'horizontal_configured'], true) || ($survey['measured_length_m'] ?? null) !== null)),
+                    $label.', E '.$entry['waypoint_reference'].': pole span requires the configured horizontal method, recorded elevation or an approved measured length.');
                 $assignments = $mode === SurveyNodeMode::POLES ? [] : SurveyNodeMode::connections($survey, $transformer, $label.', E '.$entry['waypoint_reference'], $mode);
                 $phases = $this->phases($survey, $label);
                 $conductors = [];

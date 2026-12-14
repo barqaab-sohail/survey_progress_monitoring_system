@@ -85,6 +85,51 @@ class SynergeeOfflineTest extends TestCase
         $this->assertSame($manifest['schema_extension']['legacy_schema_sha256'], $read['schema_sha256']);
     }
 
+    public function test_horizontal_policy_survives_compact_json_preview_and_native_mdb_readback(): void
+    {
+        $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
+            $snapshot['configuration']['settings']['engineering'] = ['length_method' => 'horizontal',
+                'transformer_types' => ['100' => '100 KVA'], 'sag_allowance_percent' => 2.5];
+            $snapshot['template']['metadata']['equipment_references']['transformers'] = ['100 KVA'];
+            $snapshot['configuration']['settings']['mapping']['networks']['T-SYNTHETIC']['transformer_fields']['TransformerType'] = '100 KVA';
+            $snapshot['waypoints'][0]['elevation'] = 20000;
+            $snapshot['waypoints'][1]['elevation'] = 13715.876953;
+
+            return $snapshot;
+        });
+        $before = $batch->approvedRevision->snapshot;
+        $response = $this->get(route('mdb-workflow.synergee-json.download', [$batch,
+            'transformer_id' => 1, 'revision_sha256' => $batch->approvedRevision->sha256]))->assertOk();
+        $json = $response->streamedContent();
+        $transfer = app(SynergeeTransfer::class);
+        $package = $transfer->read($json);
+        $this->assertSame(2, $package['version']);
+        $this->assertSame('horizontal', $package['snapshot']['configuration']['settings']['engineering']['length_method']);
+        $this->assertSame($before['waypoints'], $package['snapshot']['waypoints']);
+        $inspection = $transfer->inspect($package);
+        $this->assertSame([], $inspection['issues'], json_encode($inspection['issues']));
+        $payload = $inspection['payload'];
+        $this->assertSame('horizontal', $payload['settings']['length_method']);
+        $span = $payload['provenance'][0];
+        $rows = array_column($payload['tables']['InstSection'], null, 'SectionId');
+        $horizontal = app(ProjectionService::class)->length($package['snapshot']['waypoints'], 32643, 'horizontal');
+        $this->assertEqualsWithDelta($horizontal * 1.025, $rows[$span['section_id']]['SectionLength_MUL'], 1e-8);
+        config(['mdb_workflow.offline_enabled' => true]);
+        $this->post(route('mdb-workflow.offline-synergee.preview'), ['file' => UploadedFile::fake()->createWithContent('horizontal.json', $json)])
+            ->assertOk()->assertSee('Horizontal length')->assertSee('Recorded elevations are preserved');
+        if (PHP_OS_FAMILY === 'Windows' && is_file(AccessPowerShell::defaultPath())) {
+            config(['mdb_workflow.export.powershell' => AccessPowerShell::defaultPath()]);
+            $path = $transfer->generate($package); // Reopens MDB and verifies all payload values and relationships.
+            try {
+                $this->assertFileExists($path);
+                $this->assertGreaterThan(4096, filesize($path));
+            } finally {
+                unlink($path);
+            }
+        }
+        $this->assertSame($before, $batch->approvedRevision->fresh()->snapshot);
+    }
+
     public function test_json_upload_accepts_three_phase_consumers_and_pv_on_one_or_two_conductors(): void
     {
         Storage::fake('local');

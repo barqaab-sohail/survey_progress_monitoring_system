@@ -266,6 +266,30 @@ class EngineeringConfigurationTest extends TestCase
         }
     }
 
+    public function test_length_policy_saves_freezes_preserves_on_partial_updates_and_validates_values(): void
+    {
+        $this->put(route('engineering.update', $this->project), $this->payload() + ['length_method' => 'horizontal'])->assertSessionHasNoErrors();
+        $configuration = Configuration::firstOrFail();
+        $this->assertSame('horizontal', $configuration->settings['engineering']['length_method']);
+        $this->get(route('engineering.edit', $this->project))->assertOk()->assertSee('Pole-span length method')->assertSee('Horizontal length');
+        $revision = app(SnapshotService::class)->capture($this->batch->fresh(), $this->admin->id);
+        $frozen = $revision->snapshot;
+        $this->assertSame('horizontal', $frozen['configuration']['settings']['engineering']['length_method']);
+        $this->put(route('engineering.update', $this->project), array_replace($this->payload(), ['revision' => $configuration->revision]))->assertSessionHasNoErrors();
+        $this->assertSame('horizontal', $configuration->fresh()->settings['engineering']['length_method']);
+        foreach (['draft', null] as $action) {
+            $this->put(route('engineering.update', $this->project), array_replace($this->payload(), [
+                'revision' => $configuration->fresh()->revision, 'save_action' => $action, 'length_method' => 'unknown',
+            ]))->assertSessionHasErrors('length_method');
+        }
+        $this->put(route('engineering.update', $this->project), [
+            'revision' => $configuration->fresh()->revision, 'save_action' => 'draft', 'length_method' => 'elevation', 'reason' => 'Reviewed reliable elevations',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('elevation', $configuration->fresh()->settings['engineering']['length_method']);
+        $this->assertNull($configuration->fresh()->approved_by);
+        $this->assertSame($frozen, $revision->fresh()->snapshot);
+    }
+
     public function test_sag_allowance_is_optional_for_drafts_and_invalid_percentages_are_rejected(): void
     {
         $configuration = $this->saveConfiguration();

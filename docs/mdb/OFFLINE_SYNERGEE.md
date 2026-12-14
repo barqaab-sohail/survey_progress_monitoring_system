@@ -1,5 +1,7 @@
 # Production JSON to local SynerGEE MDB
 
+Pole-span length can now be configured as **Horizontal length — ignore elevation** in the source project's Engineering Configuration. Save, reverify/approve and export fresh JSON; update the local converter too. The frozen choice applies to preview, validation and MDB generation. Original elevations remain preserved. See [Horizontal pole-span length](HORIZONTAL_LENGTH.md) for sag, measured overrides and compatibility details.
+
 ## What was established before implementation
 
 The working data-entry path is `TransformerTransfer` → `OfflineMdbController` → `DataEntryMdbExport`/`export-data-entry.ps1`. It exports original manually verified PDF observations and writes the separate legacy `Field_Data`/`GPS_Points` schema. It is unchanged by this feature.

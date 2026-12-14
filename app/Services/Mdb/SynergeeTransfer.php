@@ -104,6 +104,7 @@ class SynergeeTransfer
             'snapshot.waypoints.*.latitude' => 'nullable|numeric|between:-90,90',
             'snapshot.waypoints.*.longitude' => 'nullable|numeric|between:-180,180',
             'snapshot.waypoints.*.elevation' => 'nullable|numeric', 'snapshot.waypoints.*.correction' => 'nullable|array',
+            'snapshot.configuration.settings.engineering.length_method' => 'sometimes|required|in:horizontal,elevation',
             'snapshot.waypoints.*.recorded_at' => 'nullable|date',
             'snapshot.transformers' => 'required|array|list|min:1|max:1000', 'snapshot.transformers.*' => 'required|array',
             'snapshot.transformers.*.id' => 'required|integer|min:1|distinct', 'snapshot.transformers.*.code' => 'required|string',
