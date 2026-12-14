@@ -2,12 +2,12 @@
     $approvedTransformers = $batch->approvedRevision?->snapshot['transformers'] ?? [];
     $mode = \App\Services\Mdb\SurveyNodeMode::class;
     $scope = $surveyScope ?? null;
-    $defaultMode = $mode::defaultFor($approvedTransformers, $scope);
+    $defaultMode = $surveyDefaultMode ?? $mode::defaultFor($approvedTransformers, $scope);
     $customerScopes = array_values(array_map('strval', array_column(array_filter($approvedTransformers,
         fn ($transformer) => $mode::defaultFor([$transformer]) === $mode::CUSTOMERS), 'id')));
 @endphp
 <label>Survey type
-    <select name="survey_node_mode" data-customer-scopes="{{ json_encode($customerScopes, JSON_THROW_ON_ERROR) }}" required>
+    <select name="survey_node_mode" @if(!isset($surveyDefaultMode)) data-customer-scopes="{{ json_encode($customerScopes, JSON_THROW_ON_ERROR) }}" @endif required>
         <option value="poles" @selected(old('survey_node_mode', $defaultMode) === 'poles')>Type 2 · Pole waypoints with customer counts</option>
         <option value="customer_waypoints" @selected(old('survey_node_mode', $defaultMode) === 'customer_waypoints')>Type 1 · Pole and customer waypoints</option>
     </select>

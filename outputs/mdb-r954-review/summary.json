@@ -1,0 +1,152 @@
+{
+  "mdb": "12803_t-1190117021_batch-65_r954.mdb",
+  "mdb_sha256": "91b8de1e4cb87d487e6509689a93ad42bc42173ab7ed6481026ed9d376483c2a",
+  "source_json_sha256": "0dfee15a8ef37327a5da48cd3550d6d0a4f71f1e34c3cfffa4216c7648dcf7c0",
+  "source_unchanged": true,
+  "transformer": "T-1190117021",
+  "length_method": "horizontal",
+  "section_counts": {
+    "Feeder": 1,
+    "Transformer": 1,
+    "Secondary Distribution": 40
+  },
+  "distribution_count": 40,
+  "distribution_total_m": 1457.9765266732293,
+  "distribution_min_m": 5.951864262321625,
+  "distribution_max_m": 104.3664707992402,
+  "all_sections_total_m": 1459.9765266732293,
+  "longest_spans": [
+    {
+      "section_id": "01280303081126254",
+      "description": "Secondary Distribution",
+      "start": "233",
+      "end": "254",
+      "stored_length_m": 104.3664707992402,
+      "node_distance_m": 104.3664707992402,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 4927.249042624907
+    },
+    {
+      "section_id": "01280303081126271",
+      "description": "Secondary Distribution",
+      "start": "257",
+      "end": "271",
+      "stored_length_m": 87.31999835024979,
+      "node_distance_m": 87.31999835024979,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 2405.3500856060527
+    },
+    {
+      "section_id": "01280303081126322",
+      "description": "Secondary Distribution",
+      "start": "313",
+      "end": "322",
+      "stored_length_m": 74.62434891263598,
+      "node_distance_m": 74.62434891263598,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 155.0820255170626
+    },
+    {
+      "section_id": "01280303081126631",
+      "description": "Secondary Distribution",
+      "start": "612",
+      "end": "631",
+      "stored_length_m": 70.28568163460328,
+      "node_distance_m": 70.28568163503915,
+      "ratio_to_node_distance": 0.9999999999937985,
+      "old_r949_length_m": 70.2935361429542
+    },
+    {
+      "section_id": "01280303081126257",
+      "description": "Secondary Distribution",
+      "start": "233",
+      "end": "257",
+      "stored_length_m": 58.393738810668424,
+      "node_distance_m": 58.393738810668424,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 7463.573234880149
+    },
+    {
+      "section_id": "01280303081126660",
+      "description": "Secondary Distribution",
+      "start": "648",
+      "end": "660",
+      "stored_length_m": 57.725341868528766,
+      "node_distance_m": 57.725341868506185,
+      "ratio_to_node_distance": 1.0000000000003912,
+      "old_r949_length_m": 57.72589191895194
+    },
+    {
+      "section_id": "01280303081126233",
+      "description": "Secondary Distribution",
+      "start": "225",
+      "end": "233",
+      "stored_length_m": 55.810458246289286,
+      "node_distance_m": 55.810458246289286,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 6284.3708266125295
+    },
+    {
+      "section_id": "01280303081126454",
+      "description": "Secondary Distribution",
+      "start": "439",
+      "end": "454",
+      "stored_length_m": 52.2440509038832,
+      "node_distance_m": 52.24405090434878,
+      "ratio_to_node_distance": 0.9999999999910884,
+      "old_r949_length_m": 54.186124685730555
+    }
+  ],
+  "examples": [
+    {
+      "section_id": "01280303081126233",
+      "description": "Secondary Distribution",
+      "start": "225",
+      "end": "233",
+      "stored_length_m": 55.810458246289286,
+      "node_distance_m": 55.810458246289286,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 6284.3708266125295
+    },
+    {
+      "section_id": "01280303081126244",
+      "description": "Secondary Distribution",
+      "start": "233",
+      "end": "244",
+      "stored_length_m": 7.844123749506123,
+      "node_distance_m": 7.844123749506123,
+      "ratio_to_node_distance": 1.0,
+      "old_r949_length_m": 1950.4113737303617
+    },
+    {
+      "section_id": "01280303081126287",
+      "description": "Secondary Distribution",
+      "start": "233",
+      "end": "287",
+      "stored_length_m": 5.951864262321625,
+      "node_distance_m": 5.9518642626014415,
+      "ratio_to_node_distance": 0.9999999999529868,
+      "old_r949_length_m": 11357.202759569347
+    },
+    {
+      "section_id": "01280303081126417",
+      "description": "Secondary Distribution",
+      "start": "224",
+      "end": "417",
+      "stored_length_m": 36.20772217279831,
+      "node_distance_m": 36.207722173231886,
+      "ratio_to_node_distance": 0.9999999999880254,
+      "old_r949_length_m": 18791.159883433753
+    }
+  ],
+  "ratios_above_2": [],
+  "lengths_over_2000m": [],
+  "stored_nonfinite": [],
+  "connected_nodes": 43,
+  "node_count": 43,
+  "connected_tree": true,
+  "duplicate_section_ids": 0,
+  "payload_length_differences": [],
+  "source_validation_issues": [],
+  "mdb_unchanged": true
+}

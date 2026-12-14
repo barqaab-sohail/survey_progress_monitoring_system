@@ -27,7 +27,8 @@ class SynergeeTransfer
         // Independently enforce integrity even if another export path has relaxed checks.
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The frozen revision checksum differs. Reverify the survey before export.');
         $selected = $this->selected($revision->snapshot, $transformerId);
-        $surveyNodeMode ??= SurveyNodeMode::defaultFor($selected);
+        // JSON exports default to Type 2 even when the source contains customer waypoints.
+        $surveyNodeMode ??= SurveyNodeMode::POLES;
         foreach ($selected as $transformer) {
             $this->require(! empty($transformer['header']['manually_verified']), 'Verify the transformer header before exporting '.$transformer['code'].'.');
             foreach ($transformer['entry_rows'] ?? [] as $row) {

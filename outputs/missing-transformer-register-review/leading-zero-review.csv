@@ -1,0 +1,23 @@
+report_id,report_status,batch_id,feeder_code,feeder_name,reported_transformer_code,result,registry_ids,registry_codes,registry_feeders,capacity_kva,leading_zero_candidates,survey_ids,ht_update_ids,pdf_name,gpx_name
+84,pending,131,12815,LASSAN NAWAB,T-03060418260,leading_zero_candidate,,,,,T-3060418260,,,L_171126_9.pdf,L_171126_9.gpx
+86,pending,131,12815,LASSAN NAWAB,T-03060418271,leading_zero_candidate,,,,,T-3060418271,,,L_171126_9.pdf,L_171126_9.gpx
+87,pending,131,12815,LASSAN NAWAB,T-03060418277,leading_zero_candidate,,,,,T-3060418277,,,L_171126_9.pdf,L_171126_9.gpx
+90,pending,131,12815,LASSAN NAWAB,T-03060418286,leading_zero_candidate,,,,,T-3060418286,,,L_171126_9.pdf,L_171126_9.gpx
+92,pending,131,12815,LASSAN NAWAB,T-03110418289,leading_zero_candidate,,,,,T-3110418289,,,L_171126_9.pdf,L_171126_9.gpx
+94,pending,131,12815,LASSAN NAWAB,T-03110418312,leading_zero_candidate,,,,,T-3110418312,,,L_171126_9.pdf,L_171126_9.gpx
+95,pending,131,12815,LASSAN NAWAB,T-03110418317,leading_zero_candidate,,,,,T-3110418317,,,L_171126_9.pdf,L_171126_9.gpx
+96,pending,143,12815,LASSAN NAWAB,T-03040418219,leading_zero_candidate,,,,,T-3040418219,,,L_181126_8.pdf,L_181126_8.gpx
+97,pending,143,12815,LASSAN NAWAB,T-03040418230,leading_zero_candidate,,,,,T-3040418230,,,L_181126_8.pdf,L_181126_8.gpx
+98,pending,143,12815,LASSAN NAWAB,T-03040418252,leading_zero_candidate,,,,,T-3040418252,,,L_181126_8.pdf,L_181126_8.gpx
+103,pending,143,12815,LASSAN NAWAB,T-03010418194,leading_zero_candidate,,,,,T-3010418194,,,L_181126_8.pdf,L_181126_8.gpx
+104,pending,143,12815,LASSAN NAWAB,T-03160518083,leading_zero_candidate,,,,,T-3160518083,,,L_181126_8.pdf,L_181126_8.gpx
+105,completed,146,12815,LASSAN NAWAB,T-03110418325,leading_zero_candidate,,,,,T-3110418325,,,L_201126_12.pdf,L_201126_12.gpx
+106,completed,146,12815,LASSAN NAWAB,T-03110418330,leading_zero_candidate,,,,,T-3110418330,,,L_201126_12.pdf,L_201126_12.gpx
+107,completed,146,12815,LASSAN NAWAB,T-03110418338,leading_zero_candidate,,,,,T-3110418338,,,L_201126_12.pdf,L_201126_12.gpx
+108,completed,146,12815,LASSAN NAWAB,T-03160518087,leading_zero_candidate,,,,,T-3160518087,,,L_201126_12.pdf,L_201126_12.gpx
+109,completed,146,12815,LASSAN NAWAB,T-03160518096,leading_zero_candidate,,,,,T-3160518096,,,L_201126_12.pdf,L_201126_12.gpx
+110,completed,146,12815,LASSAN NAWAB,T-03160518109,leading_zero_candidate,,,,,T-3160518109,,,L_201126_12.pdf,L_201126_12.gpx
+111,completed,146,12815,LASSAN NAWAB,T-03150518035,leading_zero_candidate,,,,,T-3150518035,,,L_201126_12.pdf,L_201126_12.gpx
+113,completed,146,12815,LASSAN NAWAB,T-03150518027,leading_zero_candidate,,,,,T-3150518027,,,L_201126_12.pdf,L_201126_12.gpx
+114,pending,146,12815,LASSAN NAWAB,T-03150518022,leading_zero_candidate,,,,,T-3150518022,,,L_201126_12.pdf,L_201126_12.gpx
+115,completed,146,12815,LASSAN NAWAB,T-03150518012,leading_zero_candidate,,,,,T-3150518012,,,L_201126_12.pdf,L_201126_12.gpx

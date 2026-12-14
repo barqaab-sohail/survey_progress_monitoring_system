@@ -1,5 +1,7 @@
 # Production JSON to local SynerGEE MDB
 
+New JSON downloads and Google Drive saves default to **Type 2 · Pole waypoints with customer counts**, including transformers with recorded customer waypoints and whole-feeder exports. Changing export scope keeps the chosen survey type. Type 1 remains selectable explicitly. Existing uploaded JSON keeps its saved survey type.
+
 Pole-span length can now be configured as **Horizontal length — ignore elevation** in the source project's Engineering Configuration. Save, reverify/approve and export fresh JSON; update the local converter too. The frozen choice applies to preview, validation and MDB generation. Original elevations remain preserved. See [Horizontal pole-span length](HORIZONTAL_LENGTH.md) for sag, measured overrides and compatibility details.
 
 ## What was established before implementation

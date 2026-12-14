@@ -1,0 +1,102 @@
+report_id,report_status,batch_id,feeder_code,feeder_name,reported_transformer_code,result,registry_ids,registry_codes,registry_feeders,capacity_kva,leading_zero_candidates,survey_ids,ht_update_ids,pdf_name,gpx_name
+1,pending,95,12803,CITY MANSEHRA,1200117123,no_code_match,,,,,,,,L_121126_3.pdf,L_121126_3.gpx
+2,pending,75,401,11-KV DHAMTOUR,401,no_code_match,,,,,,,,I_121026_8.pdf,I_121026_8.gpx
+3,pending,101,82902,THAKOT,03231126017,no_code_match,,,,,,,,C_231126_13_3.pdf,C_231126_13_3.gpx
+4,pending,100,91905,DILBORI,20010718075,no_code_match,,,,,,,,A_241126_6.pdf,A_241126_6.gpx
+5,pending,101,82902,THAKOT,11030919334,no_code_match,,,,,,,,C_231126_13_3.pdf,C_231126_13_3.gpx
+6,pending,101,82902,THAKOT,03231126018,no_code_match,,,,,,,,C_231126_13_3.pdf,C_231126_13_3.gpx
+8,pending,101,82902,THAKOT,03231126017,no_code_match,,,,,,,,C_231126_13_3.pdf,C_231126_13_3.gpx
+9,pending,101,82902,THAKOT,140309193687,no_code_match,,,,,,,,C_231126_13_3.pdf,C_231126_13_3.gpx
+10,pending,105,91905,DILBORI,19240118625,no_code_match,,,,,,,,F_231126_4.pdf,F_231126_4.gpx
+11,pending,105,91905,DILBORI,06231126126,no_code_match,,,,,,,,F_231126_4.pdf,F_231126_4.gpx
+12,pending,106,91905,DILBORI,19250118763,no_code_match,,,,,,,,E_241126_5.pdf,E_241126_5.gpx
+13,pending,106,91905,DILBORI,19250118750,no_code_match,,,,,,,,E_241126_5.pdf,E_241126_5.gpx
+14,pending,106,91905,DILBORI,19250118742,no_code_match,,,,,,,,E_241126_5.pdf,E_241126_5.gpx
+15,pending,106,91905,DILBORI,19250118781,no_code_match,,,,,,,,E_241126_5.pdf,E_241126_5.gpx
+16,pending,108,91905,DILBORI,19250118788,no_code_match,,,,,,,,E_261126_4.pdf,E_261126_4.gpx
+17,pending,108,91905,DILBORI,19250118719,no_code_match,,,,,,,,E_261126_4.pdf,E_261126_4.gpx
+18,pending,107,82902,THAKOT,03241126188,no_code_match,,,,,,,,C_241126_2.pdf,C_241126_2.gpx
+19,pending,105,91905,DILBORI,19240118625,no_code_match,,,,,,,,F_231126_4.pdf,F_231126_4.gpx
+20,pending,105,91905,DILBORI,6231126126,no_code_match,,,,,,,,F_231126_4.pdf,F_231126_4.gpx
+21,pending,113,91905,DILBORI,19150118216,no_code_match,,,,,,,,I_231126_6.pdf,I_231126_6.gpx
+22,pending,78,401,11-KV DHAMTOUR,T-11120817211,no_code_match,,,,,,,,H_121026_8.pdf,H_121026_8.gpx
+23,pending,78,401,11-KV DHAMTOUR,T-11102122004,no_code_match,,,,,,,,H_121026_8.pdf,H_121026_8.gpx
+24,pending,78,401,11-KV DHAMTOUR,T-1112081723,no_code_match,,,,,,,,H_121026_8.pdf,H_121026_8.gpx
+25,pending,78,401,11-KV DHAMTOUR,T-1112081723,no_code_match,,,,,,,,H_121026_8.pdf,H_121026_8.gpx
+27,pending,115,91905,DILBORI,19160118296,no_code_match,,,,,,,,I_241126_4.pdf,I_241126_4.gpx
+28,pending,115,91905,DILBORI,T-09241126337,no_code_match,,,,,,,,I_241126_4.pdf,I_241126_4.gpx
+29,pending,77,416,RAWALAKOT,11261222014,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+30,pending,77,416,RAWALAKOT,11261222021,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+31,pending,77,416,RAWALAKOT,11291222081,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+32,pending,77,416,RAWALAKOT,112407240533,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+33,pending,77,416,RAWALAKOT,11030223111,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+34,pending,77,416,RAWALAKOT,11240717750,no_code_match,,,,,,,,H_091026-09.pdf,H_091026_09.gpx
+35,pending,110,91905,DILBORI,1170726079,no_code_match,,,,,,,,H_261126_7.pdf,H_261126_7.gpx
+36,pending,110,91905,DILBORI,08261126464,no_code_match,,,,,,,,H_261126_7.pdf,H_261126_7.gpx
+37,pending,115,91905,DILBORI,19160118296,no_code_match,,,,,,,,I_241126_4.pdf,I_241126_4.gpx
+38,pending,115,91905,DILBORI,09241126337,no_code_match,,,,,,,,I_241126_4.pdf,I_241126_4.gpx
+39,pending,116,91905,DILBORI,T-19220118548,no_code_match,,,,,,,,I_251126_4.pdf,I_251126_4.gpx
+40,pending,116,91905,DILBORI,19220118560,no_code_match,,,,,,,,I_251126_4.pdf,I_251126_4.gpx
+41,pending,99,91905,DILBORI,T-1170726063,no_code_match,,,,,,,,A_231126_7.pdf,A_231126_7.gpx
+42,pending,99,91905,DILBORI,T-18200118398,no_code_match,,,,,,,,A_231126_7.pdf,A_231126_7.gpx
+43,pending,117,91905,DILBORI,T-19160118322,no_code_match,,,,,,,,I_261126_4.pdf,I_261126_4.gpx
+44,pending,117,91905,DILBORI,T-19200118409,no_code_match,,,,,,,,I_261126_4.pdf,I_261126_4.gpx
+45,pending,112,91905,DILBORI,19240118637,no_code_match,,,,,,,,F_261126_3.pdf,F_261126_3.gpx
+46,pending,119,407,NAWAN SHEHR,T-11220717667,no_code_match,,,,,,,,F081026.pdf,Waypoints_2026-10-08.gpx
+47,pending,120,82902,THAKOT,14190819010,no_code_match,,,,,,,,L_231126_13+6.pdf,L_231126_13+6.gpx
+48,pending,120,82902,THAKOT,14190819017,no_code_match,,,,,,,,L_231126_13+6.pdf,L_231126_13+6.gpx
+49,pending,120,82902,THAKOT,17270919375,no_code_match,,,,,,,,L_231126_13+6.pdf,L_231126_13+6.gpx
+50,pending,120,82902,THAKOT,12231126067,no_code_match,,,,,,,,L_231126_13+6.pdf,L_231126_13+6.gpx
+51,pending,120,82902,THAKOT,14190819038,no_code_match,,,,,,,,L_231126_13+6.pdf,L_231126_13+6.gpx
+52,pending,121,82902,THAKOT,14190819044,no_code_match,,,,,,,,L_241126_2+2+1.pdf,L_241126_2+2+1.gpx
+53,pending,121,82902,THAKOT,122411266169,no_code_match,,,,,,,,L_241126_2+2+1.pdf,L_241126_2+2+1.gpx
+54,pending,122,91905,DILBORI,19120118144,no_code_match,,,,,,,,A_251126_1.pdf,A_251126_1.gpx
+55,pending,124,91905,DILBORI,19150118253,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+56,pending,124,91905,DILBORI,19150118278,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+57,pending,119,407,NAWAN SHEHR,T-11220717667,no_code_match,,,,,,,,F081026.pdf,Waypoints_2026-10-08.gpx
+58,pending,124,91905,DILBORI,19150118275,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+59,pending,124,91905,DILBORI,15130825004,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+60,pending,124,91905,DILBORI,T-1915018275,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+61,pending,124,91905,DILBORI,T-15130825004,no_code_match,,,,,,,,K_231126_6.pdf,K_231126_6.gpx
+62,pending,134,85701,11 KV AYUBIA,T-05021226040,no_code_match,,,,,,,,E_021226_05.pdf,E_21226.gpx
+63,pending,134,85701,11 KV AYUBIA,15081117620,no_code_match,,,,,,,,E_021226_05.pdf,E_21226.gpx
+64,pending,134,85701,11 KV AYUBIA,T-05021226149,no_code_match,,,,,,,,E_021226_05.pdf,E_21226.gpx
+65,pending,135,85701,11 KV AYUBIA,T-15081117553,no_code_match,,,,,,,,E_021226_11.pdf,E_21226.gpx
+66,pending,135,85701,11 KV AYUBIA,T-15081117575,no_code_match,,,,,,,,E_021226_11.pdf,E_21226.gpx
+67,pending,135,85701,11 KV AYUBIA,T-05021226171,no_code_match,,,,,,,,E_021226_11.pdf,E_21226.gpx
+68,pending,137,85701,11 KV AYUBIA,T-15130724065,no_code_match,,,,,,,,H_02122602.pdf,H_21226.gpx
+69,pending,138,85701,11 KV AYUBIA,T-15130724044,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+70,pending,138,85701,11 KV AYUBIA,T-15130724046,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+71,pending,138,85701,11 KV AYUBIA,T-15130724049,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+72,pending,138,85701,11 KV AYUBIA,T-15130724061,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+73,pending,138,85701,11 KV AYUBIA,T-15130724052,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+74,pending,138,85701,11 KV AYUBIA,T-15130725057,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+75,pending,138,85701,11 KV AYUBIA,T-1250925190,no_code_match,,,,,,,,H_02122616.pdf,H_21226.gpx
+76,pending,133,91905,DILBORI,T-01170726072,no_code_match,,,,,,,,K_241126_5.pdf,K_241126_5.gpx
+77,pending,140,85701,11 KV AYUBIA,T-15151117196,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+78,pending,140,85701,11 KV AYUBIA,T-15141117166,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+79,pending,140,85701,11 KV AYUBIA,T-15141117130,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+80,pending,140,85701,11 KV AYUBIA,T-15141117127,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+81,pending,140,85701,11 KV AYUBIA,T-15141117122,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+82,pending,140,85701,11 KV AYUBIA,T-15141117105,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+83,pending,140,85701,11 KV AYUBIA,T-15141117104,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+85,pending,140,85701,11 KV AYUBIA,T-15141117086,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+88,pending,140,85701,11 KV AYUBIA,T-15101117834,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+89,pending,140,85701,11 KV AYUBIA,T-15101117836,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+91,pending,140,85701,11 KV AYUBIA,T-15101117839,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+93,pending,140,85701,11 KV AYUBIA,T-15101117894,no_code_match,,,,,,,,I_021226_22.pdf,I_21226.gpx
+99,pending,141,12819,THAKAR MERA / 11KV JEHANZEB SHAHEED,2180621054,no_code_match,,,,,,,,E_201126_4.pdf,E_201126_4.gpx
+100,pending,142,12813,11 KV SHINIARI,17160118450,no_code_match,,,,,,,,G_061126_5.pdf,G_061126_5.gpx
+101,pending,139,85701,11 KV AYUBIA,T-15101117864,no_code_match,,,,,,,,I_021226_6.pdf,I_21226.gpx
+102,pending,139,85701,11 KV AYUBIA,T-9021226246,no_code_match,,,,,,,,I_021226_6.pdf,I_21226.gpx
+112,pending,146,12815,LASSAN NAWAB,T-3150518041,no_code_match,,,,,,,,L_201126_12.pdf,L_201126_12.gpx
+116,pending,150,12815,LASSAN NAWAB,T-03180518141,no_code_match,,,,,,,,L_211126_10.pdf,L_211126_10.gpx
+117,pending,150,12815,LASSAN NAWAB,T-03180518131,no_code_match,,,,,,,,L_211126_10.pdf,L_211126_10.gpx
+118,pending,87,12803,CITY MANSEHRA,T-18220918302,no_code_match,,,,,,,,D_101126_2.pdf,D_101126_2.gpx
+119,pending,150,12815,LASSAN NAWAB,T-03180518131,no_code_match,,,,,,,,L_211126_10.pdf,L_211126_10.gpx
+120,pending,151,12813,11 KV SHINIARI,17250118689,no_code_match,,,,,,,,I_161126_10.pdf,I_161126_10.gpx
+128,pending,155,85703,11KV MAKKOL,T-01101117036,no_code_match,,,,,,,,L _021226_04 Makool.pdf,L_21226.gpx
+129,pending,157,12813,11 KV SHINIARI,10151126224,no_code_match,,,,,,,,j_151126_8.pdf,j_151126_8.gpx
+130,pending,157,12813,11 KV SHINIARI,10151126319,no_code_match,,,,,,,,j_151126_8.pdf,j_151126_8.gpx
+131,pending,157,12813,11 KV SHINIARI,17160118436,no_code_match,,,,,,,,j_151126_8.pdf,j_151126_8.gpx
+132,pending,158,12813,11 KV SHINIARI,17200118515,no_code_match,,,,,,,,j_161126_6.pdf,j_161126_6.gpx

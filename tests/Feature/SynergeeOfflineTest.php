@@ -347,7 +347,7 @@ class SynergeeOfflineTest extends TestCase
         }
     }
 
-    public function test_json_defaults_to_customer_waypoints_in_scope_and_honors_an_explicit_override(): void
+    public function test_json_defaults_to_type_two_even_with_customer_waypoints_and_honors_explicit_type_one(): void
     {
         $batch = $this->productionBatch(adjustSnapshot: function (array $snapshot): array {
             $second = $snapshot['transformers'][0];
@@ -362,9 +362,10 @@ class SynergeeOfflineTest extends TestCase
         $input = ['revision_sha256' => $batch->approvedRevision->sha256];
         foreach ([
             [['transformer_id' => 1], 'poles'],
-            [['transformer_id' => 2], 'customer_waypoints'],
-            [[], 'customer_waypoints'],
+            [['transformer_id' => 2], 'poles'],
+            [[], 'poles'],
             [['transformer_id' => 2, 'survey_node_mode' => 'poles'], 'poles'],
+            [['transformer_id' => 2, 'survey_node_mode' => 'customer_waypoints'], 'customer_waypoints'],
         ] as [$scope, $expected]) {
             $response = $this->post($url, $input + $scope)->assertOk();
             $package = app(SynergeeTransfer::class)->read($response->streamedContent());
@@ -373,6 +374,9 @@ class SynergeeOfflineTest extends TestCase
 
         $html = view('mdb-workflow.partials.survey-node-mode', ['batch' => $batch, 'surveyScope' => 2])->render();
         $this->assertMatchesRegularExpression('/<option value="customer_waypoints"\s+selected/', $html);
+        $jsonForm = view('mdb-workflow.partials.synergee-transfer', ['batch' => $batch])->render();
+        $this->assertMatchesRegularExpression('/<option value="poles"\s+selected/', $jsonForm);
+        $this->assertStringNotContainsString('data-customer-scopes=', $jsonForm, 'Changing JSON scope must not automatically switch survey type.');
     }
 
     public function test_json_uses_verified_second_start_group_when_header_group_is_blank(): void
