@@ -1,0 +1,44 @@
+# Permit only Laravel's front controller among these script types.
+<FilesMatch "(?i)\.(?:php[0-9]*|phtml|pht|phar|py|exe|suspected)(?:\.|$)">
+    Require expr "%{REQUEST_FILENAME} == '%{DOCUMENT_ROOT}/index.php'"
+</FilesMatch>
+
+# Forward bearer authentication to PHP CGI/FastCGI on production hosting.
+CGIPassAuth On
+
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase Authorization "^(.+)$" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# PDF.js and its worker are ES modules. Some production Apache MIME maps
+# serve .mjs as application/octet-stream, which browsers refuse to execute.
+<IfModule mod_mime.c>
+    AddType text/javascript .mjs
+    AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Handle Authorization Header
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Handle X-XSRF-Token Header
+    RewriteCond %{HTTP:x-xsrf-token} .
+    RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
+    # Redirect Trailing Slashes If Not A Folder...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=301]
+
+    # Send Requests To Front Controller...
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
