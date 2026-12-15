@@ -39,6 +39,7 @@ use App\Services\Mdb\StartingPoleCoordinates;
 use App\Services\Mdb\SurveyNodeMode;
 use App\Services\Mdb\SurveyPhaseConsistency;
 use App\Services\Mdb\TransformerIdentity;
+use App\Services\Mdb\TransformerApproval;
 use App\Services\Mdb\WorkflowAccess;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -66,11 +67,11 @@ class MdbWorkflowController extends Controller
         $stageCounts = [
             'entry' => (clone $stageScope)->whereIn('survey_status', ['entry', 'returned'])->count(),
             'survey_verification' => (clone $stageScope)->where('survey_status', 'awaiting_verification')->count(),
-            'mdb_creation' => (clone $stageScope)->where('survey_status', 'approved')->where('status', 'approved')->whereNotNull('approved_revision_id')->count(),
+            'mdb_creation' => (clone $stageScope)->readyForMdb()->count(),
             'draft' => (clone $stageScope)->where('survey_status', 'entry')->count(),
             'returned' => (clone $stageScope)->where('survey_status', 'returned')->count(),
             'created' => (clone $stageScope)->whereHas('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at'))->count(),
-            'verified' => (clone $stageScope)->where('survey_status', 'approved')->whereDoesntHave('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at'))->count(),
+            'verified' => (clone $stageScope)->readyForMdb()->whereDoesntHave('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at'))->count(),
         ];
         if ($request->filled('queue')) {
             $queue = $request->validate(['queue' => 'required|in:entry,survey_verification,mdb_creation,processing,mdb_verification'])['queue'];
@@ -82,7 +83,7 @@ class MdbWorkflowController extends Controller
             match ($queue) {
                 'entry' => $query->whereIn('survey_status', ['entry', 'returned']),
                 'survey_verification' => $query->where('survey_status', 'awaiting_verification'),
-                'mdb_creation' => $query->where('survey_status', 'approved')->where('status', 'approved')->whereNotNull('approved_revision_id'),
+                'mdb_creation' => $query->readyForMdb(),
                 'processing' => $query->where('survey_status', 'approved')->whereNull('approved_revision_id'),
                 'mdb_verification' => $query->whereHas('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at')),
             };
@@ -101,6 +102,8 @@ class MdbWorkflowController extends Controller
         if (! empty($filters['status'])) {
             if ($filters['status'] === 'mdb_created') {
                 $query->whereHas('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at'));
+            } elseif ($request->input('queue') === 'mdb_creation' && $filters['status'] === 'approved') {
+                $query->readyForMdb();
             } else {
                 $status = $filters['status'];
                 $query->where(fn ($q) => $q->where(fn ($legacy) => $legacy->where('staged_workflow', false)->where('status', $status))
@@ -122,7 +125,10 @@ class MdbWorkflowController extends Controller
             'surveyed_transformers' => (clone $transformers)->count(),
             'sections_entered' => NetworkSection::whereIn('transformer_id', (clone $transformers)->select('id'))->count(),
             'awaiting_verification' => (clone $query)->where('status', 'awaiting_verification')->count(),
-            'approved_transformers' => (clone $transformers)->whereHas('batch', fn ($q) => $q->whereNotNull('approved_revision_id'))->count(),
+            'approved_transformers' => (clone $transformers)->where(fn ($q) => $q
+                ->whereHas('batch', fn ($batch) => $batch->whereNotNull('approved_revision_id'))
+                ->orWhere(fn ($partial) => $partial->whereHas('batch', fn ($batch) => $batch->where('survey_status', 'awaiting_verification'))
+                    ->whereHas('approval', fn ($approval) => $approval->whereNotNull('revision_id'))))->count(),
             'export_failures' => ExportJob::whereIn('batch_id', $ids)->whereIn('status', ['failed', 'worker_not_configured'])->count(),
             'mdb_generated' => ExportJob::whereIn('batch_id', $ids)->where('status', 'generated')->whereNull('superseded_at')->count(),
             'analysis_accepted' => ModelValidation::where('status', 'accepted')->whereIn('id', ModelValidation::selectRaw('MAX(id)')->groupBy('export_job_id'))
@@ -324,20 +330,29 @@ class MdbWorkflowController extends Controller
     {
         $this->access->authorize($request->user(), $batch);
         $batch->load(['project', 'feeder', 'surveyTeam', 'sources', 'waypoints', 'transformers.entryRows', 'transformers.sections.consumers', 'exports.transformer', 'exports.revision', 'exports.generator', 'approvedRevision']);
+        $approvals = $batch->staged_workflow ? app(TransformerApproval::class)->state($batch) : null;
+        $defaultGenerationId = collect($approvals['items'] ?? [])->first(fn ($item) => $item['approved'] && $item['revision_id'])['id'] ?? null;
+        $defaultId = $this->access->allowsForBatch($request->user(), $batch, 'generate')
+            && ! $this->access->allowsForBatch($request->user(), $batch, 'surveyVerify') ? $defaultGenerationId : null;
+        $active = $batch->transformers->firstWhere('id', (int) $request->input('transformer_id', $defaultId)) ?? $batch->transformers->first();
+        $generationRevision = $batch->staged_workflow && $active ? app(TransformerApproval::class)->revision($batch, $active->id) : $batch->approvedRevision;
 
         return view('mdb-workflow.review', ['batch' => $batch, 'entryIssues' => app(EntryService::class)->issues($batch),
+            'transformerApprovals' => $approvals, 'activeTransformerId' => $active?->id, 'generationRevision' => $generationRevision,
             'canCorrect' => $this->access->allowsForBatch($request->user(), $batch, 'surveyVerify') && ! in_array($request->user()->id, $batch->entry_actor_ids ?? [], true) && ($batch->staged_workflow ? $batch->survey_status === 'awaiting_verification' : in_array($batch->status, ['draft', 'submitted', 'returned', 'awaiting_verification'], true)),
             'canEdit' => $this->access->canEdit($request->user(), $batch),
             'canVerify' => $this->access->allowsForBatch($request->user(), $batch, 'surveyVerify') && ! in_array($request->user()->id, $batch->entry_actor_ids ?? [], true),
-            'canCreateMdb' => (! $batch->staged_workflow || $batch->survey_status === 'approved') && $this->access->allowsForBatch($request->user(), $batch, $batch->staged_workflow ? 'generate' : 'export') && $this->access->allowsForBatch($request->user(), $batch, 'export'),
-            'validation' => app(NetworkValidator::class)->validate($batch), 'workerConfigured' => ExporterFactory::make()->configured(),
+            'canCreateMdb' => (! $batch->staged_workflow || $generationRevision !== null) && $this->access->allowsForBatch($request->user(), $batch, $batch->staged_workflow ? 'generate' : 'export') && $this->access->allowsForBatch($request->user(), $batch, 'export'),
+            'validation' => app(NetworkValidator::class)->validate($generationRevision && $active
+                ? app(\App\Services\Mdb\TransformerSnapshotScope::class)->select($generationRevision->snapshot, $active->id) : $batch),
+            'workerConfigured' => ExporterFactory::make()->configured(),
             'workflowHistory' => AuditLog::select(['id', 'user_id', 'action', 'created_at'])->selectRaw('SUBSTR(reason, 1, 2049) AS reason')->with('user')->where(function ($query) use ($batch) {
                 $query->where(fn ($scope) => $scope->where('auditable_type', (new NetworkTransformer)->getMorphClass())->whereIn('auditable_id', $batch->transformers()->select('id')))
                     ->orWhere(fn ($scope) => $scope->where('auditable_type', (new EntryRow)->getMorphClass())->whereIn('auditable_id', EntryRow::whereIn('transformer_id', $batch->transformers()->select('id'))->select('id')))
                     ->orWhere(fn ($scope) => $scope->where('auditable_type', $batch->getMorphClass())->where('auditable_id', $batch->id))
                     ->orWhere(fn ($scope) => $scope->where('auditable_type', (new ExportJob)->getMorphClass())->whereIn('auditable_id', $batch->exports()->select('id')));
             })->whereIn('action', ['mdb.verifier_row_corrected', 'mdb.verifier_header_corrected', 'mdb.survey_submit', 'mdb.survey_approve', 'mdb.survey_return', 'mdb.survey_flag', 'mdb.survey_reopened', 'mdb_workflow.export_requested',
-                'mdb_workflow.export_generated', 'mdb_workflow.export_retried', 'mdb_workflow.export_failed', 'mdb.output_downloaded'])->orderBy('id')->get()
+                'mdb.transformer_approved', 'mdb_workflow.export_generated', 'mdb_workflow.export_retried', 'mdb_workflow.export_failed', 'mdb.output_downloaded'])->orderBy('id')->get()
                 ->each(fn ($event) => $event->setAttribute('reason', (new Payload)->text($event->reason)))]);
     }
 
@@ -345,12 +360,16 @@ class MdbWorkflowController extends Controller
     {
         $this->access->authorize($request->user(), $batch);
         $batch->load(['project', 'feeder', 'surveyTeam', 'approvedRevision', 'sources.waypoints', 'waypoints', 'transformers.sourceWaypoint', 'transformers.sections.consumers', 'transformers.pvRecords', 'decisions.verifier', 'decisions.revision', 'exports.validations.analyst', 'exports.revision', 'exports.template', 'exports.transformer']);
+        $active = $batch->transformers->firstWhere('id', (int) $request->input('transformer_id')) ?? $batch->transformers->first();
+        $generationRevision = $batch->staged_workflow && $active ? app(TransformerApproval::class)->revision($batch, $active->id) : $batch->approvedRevision;
 
-        return view('mdb-workflow.advanced', ['batch' => $batch, 'validation' => app(NetworkValidator::class)->validate($batch),
+        return view('mdb-workflow.advanced', ['batch' => $batch, 'generationRevision' => $generationRevision,
+            'validation' => app(NetworkValidator::class)->validate($generationRevision && $active
+                ? app(\App\Services\Mdb\TransformerSnapshotScope::class)->select($generationRevision->snapshot, $active->id) : $batch),
             'canEdit' => ! $batch->staged_workflow && $this->access->allows($request->user(), 'edit'),
             'canUpload' => $this->access->canUpload($request->user(), $batch), 'entryIssues' => app(EntryService::class)->issues($batch),
             'canVerify' => $this->access->allowsForBatch($request->user(), $batch, 'surveyVerify') && ! in_array($request->user()->id, $batch->entry_actor_ids ?? [], true),
-            'canCreateMdb' => (! $batch->staged_workflow || $batch->survey_status === 'approved') && $this->access->allowsForBatch($request->user(), $batch, $batch->staged_workflow ? 'generate' : 'export'),
+            'canCreateMdb' => (! $batch->staged_workflow || $generationRevision !== null) && $this->access->allowsForBatch($request->user(), $batch, $batch->staged_workflow ? 'generate' : 'export'),
             'configuration' => Configuration::where('project_id', $batch->project_id)->first(), 'templates' => Template::where('active', true)->get(),
             'workerConfigured' => ExporterFactory::make()->configured()]);
     }
@@ -734,6 +753,7 @@ class MdbWorkflowController extends Controller
             $this->assertRevision($locked, (int) $data['revision']);
             $before = $locked->toArray();
             $this->snapshots->invalidate($locked);
+            app(TransformerApproval::class)->clear($locked);
             $locked->update(['survey_status' => 'returned', 'status' => 'returned', 'survey_remarks' => $data['remarks'],
                 'survey_verifier_id' => null, 'survey_verified_at' => null, 'entry_completed_at' => null]);
             $this->access->recordEntry($locked, $request->user());
@@ -749,13 +769,16 @@ class MdbWorkflowController extends Controller
         abort_if($request->user()->hasRole('survey_data_verifier') && in_array($request->input('action'), ['flag', 'return'], true),
             403, 'Data Verifiers must correct the survey and approve it. Flagging or returning surveys is not allowed.');
         $this->access->authorize($request->user(), $batch, $request->input('action') === 'submit' ? 'submit' : 'surveyVerify');
-        $data = $request->validate(['revision' => 'required|integer', 'action' => 'required|in:submit,approve,return,flag', 'remarks' => 'required_if:action,return,flag|nullable|string|max:10000']);
-        DB::transaction(function () use ($request, $batch, $data) {
+        $data = $request->validate(['revision' => 'required|integer', 'action' => 'required|in:submit,approve,return,flag',
+            'transformer_id' => 'nullable|integer|min:1', 'remarks' => 'required_if:action,return,flag|nullable|string|max:10000']);
+        $decisionResult = DB::transaction(function () use ($request, $batch, $data) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
             abort_unless($locked->staged_workflow, 422);
             $this->access->authorize($request->user(), $locked, $data['action'] === 'submit' ? 'submit' : 'surveyVerify');
             $this->assertRevision($locked, (int) $data['revision']);
             $before = $locked->toArray();
+            $approval = null;
+            $approvedTransformer = null;
             if ($data['action'] === 'submit') {
                 abort_unless(in_array($locked->survey_status, ['entry', 'returned'], true), 422);
                 if (! $locked->transformers()->exists()) {
@@ -767,6 +790,7 @@ class MdbWorkflowController extends Controller
                 // Entry guides are temporary; verification starts with a clean PDF.
                 PdfLine::whereIn('source_file_id', $locked->sources()->select('id'))->delete();
                 $this->snapshots->invalidate($locked);
+                app(TransformerApproval::class)->clear($locked);
                 $this->access->recordEntry($locked, $request->user());
                 $locked->update(['survey_status' => 'awaiting_verification', 'status' => 'awaiting_verification', 'entry_completed_at' => now('UTC'),
                     'survey_verifier_id' => null, 'survey_verified_at' => null]);
@@ -774,48 +798,76 @@ class MdbWorkflowController extends Controller
                 abort_unless($locked->survey_status === 'awaiting_verification', 422);
                 if ($data['action'] === 'approve') {
                     $this->access->assertSourcesReady($locked);
-                    app(EntryService::class)->assertComplete($locked);
-                    foreach ($locked->transformers()->get() as $transformer) {
-                        app(EntryService::class)->synchronizeTransformerLocation($transformer);
-                        $transformer->update(['header' => array_replace($transformer->header ?? [], ['manually_verified' => true])]);
-                        $transformer->entryRows()->update(['manually_verified' => true]);
-                        foreach ($transformer->entryRows()->pluck('pair_number')->unique() as $pair) {
-                            app(EntryService::class)->synchronizePair($transformer, $pair);
-                        }
+                    $transformerId = $data['transformer_id'] ?? ($locked->transformers()->count() === 1 ? $locked->transformers()->value('id') : null);
+                    if (! $transformerId) {
+                        throw ValidationException::withMessages(['transformer_id' => 'Select one transformer to approve. Other transformers in this batch require their own approval.']);
                     }
+                    $approvedTransformer = $locked->transformers()->findOrFail($transformerId);
+                    $approvals = app(TransformerApproval::class);
+                    abort_if($approvals->state($locked)['items'][$approvedTransformer->id]['approved'], 422, 'This transformer is already approved. Select a pending transformer.');
+                    app(EntryService::class)->assertComplete($locked, $approvedTransformer->id);
+                    app(EntryService::class)->synchronizeTransformerLocation($approvedTransformer);
+                    $approvedTransformer->update(['header' => array_replace($approvedTransformer->header ?? [], ['manually_verified' => true])]);
+                    $approvedTransformer->entryRows()->update(['manually_verified' => true]);
+                    foreach ($approvedTransformer->entryRows()->pluck('pair_number')->unique() as $pair) {
+                        app(EntryService::class)->synchronizePair($approvedTransformer, $pair);
+                    }
+                    $approval = $approvals->record($locked, $approvedTransformer->id, $request->user()->id, $data['remarks'] ?? null);
+                    if ($approval['complete']) app(EntryService::class)->assertComplete($locked);
                 }
                 if ($data['action'] === 'return') {
                     $this->snapshots->invalidate($locked);
+                    app(TransformerApproval::class)->clear($locked);
                 }
                 if ($data['action'] === 'flag') {
                     $locked->update(['survey_remarks' => $data['remarks']]);
-                } else {
+                } elseif ($data['action'] !== 'approve' || $approval['complete']) {
                     $locked->update(['survey_status' => $data['action'] === 'approve' ? 'approved' : 'returned',
                         'status' => $data['action'] === 'approve' ? 'approved' : 'returned',
                         'survey_verifier_id' => $request->user()->id, 'survey_verified_at' => now('UTC'), 'survey_remarks' => $data['remarks'] ?? null]);
                 }
             }
             $locked->increment('revision');
-            $revision = $this->snapshots->capture($locked, $request->user()->id);
+            $revision = $this->snapshots->capture($locked, $request->user()->id,
+                $approval && ! $approval['complete'] ? $approvedTransformer->id : null);
+            if ($approval) app(TransformerApproval::class)->bindRevision($locked, $approvedTransformer->id, $revision);
             VerificationDecision::create(['batch_id' => $locked->id, 'revision_id' => $revision->id,
                 'decided_by' => $request->user()->id, 'decision' => $data['action'], 'comments' => $data['remarks'] ?? null,
-                'validation' => ['entry_issues' => app(EntryService::class)->issues($locked)]]);
-            if ($data['action'] === 'approve') {
+                'validation' => ['entry_issues' => app(EntryService::class)->issues($locked)]
+                    + ($approval ? ['transformer_id' => $approvedTransformer->id, 'approved_transformers' => $approval['approved'], 'total_transformers' => $approval['total']] : [])]);
+            if ($data['action'] === 'approve' && $approval['complete']) {
                 $locked->update(['approved_revision_id' => $revision->id]);
             }
-            $this->audit->record($request->user(), 'mdb.survey_'.$data['action'], $locked, $before, $locked->toArray(), $data['remarks'] ?? null);
+            if ($approval) {
+                $this->audit->record($request->user(), 'mdb.transformer_approved', $approvedTransformer, [],
+                    ['batch_id' => $locked->id, 'transformer_id' => $approvedTransformer->id, 'code' => $approvedTransformer->code,
+                        'approved_transformers' => $approval['approved'], 'total_transformers' => $approval['total']],
+                    $approvedTransformer->code.': '.($data['remarks'] ?? 'Approved after PDF verification.'));
+            }
+            if (! $approval || $approval['complete']) {
+                $this->audit->record($request->user(), 'mdb.survey_'.$data['action'], $locked, $before, $locked->toArray(), $data['remarks'] ?? null);
+            }
+
+            return ['approval' => $approval, 'transformer_code' => $approvedTransformer?->code];
         });
 
         $message = match ($data['action']) {
             'submit' => 'Submitted for verification. Survey data is locked until returned for correction.',
-            'approve' => 'Survey approved. The data revision is frozen for MDB creation.',
+            'approve' => $decisionResult['transformer_code'].' approved. '.$decisionResult['approval']['approved'].' of '.$decisionResult['approval']['total'].' transformers approved. '
+                .($decisionResult['approval']['complete'] ? 'The batch is fully approved.' : 'Review and approve the remaining transformers individually.')
+                .' This approved transformer is available for MDB generation.',
             'return' => 'Returned for correction with comments. The operator can edit the draft again.',
             'flag' => 'Discrepancy recorded. The survey remains pending verification.',
         };
         if ($request->expectsJson()) {
             $request->session()->flash('success', $message);
 
-            return response()->json(['redirect_url' => route('mdb-workflow.index')]);
+            return response()->json(['redirect_url' => $data['action'] === 'approve' && ! $decisionResult['approval']['complete']
+                ? route('mdb-workflow.review', [$batch, 'transformer_id' => $decisionResult['approval']['next_id']]) : route('mdb-workflow.index')]);
+        }
+
+        if ($data['action'] === 'approve' && ! $decisionResult['approval']['complete']) {
+            return to_route('mdb-workflow.review', [$batch, 'transformer_id' => $decisionResult['approval']['next_id']])->with('success', $message);
         }
 
         return back()->with('success', $message);
@@ -869,16 +921,18 @@ class MdbWorkflowController extends Controller
 
     public function export(Request $request, SurveyBatch $batch)
     {
-        $this->access->authorize($request->user(), $batch, 'export');
         $request->validate(['revision' => 'required|integer', 'transformer_id' => 'nullable|integer', 'template_id' => 'nullable|integer',
             'survey_node_mode' => SurveyNodeMode::RULE]);
+        $transformerId = $request->filled('transformer_id') ? (int) $request->input('transformer_id') : null;
+        $this->access->authorize($request->user(), $batch, 'export', $transformerId);
         $this->assertRevision($batch, (int) $request->input('revision'));
-        if ($request->filled('template_id') && (int) $request->input('template_id') !== ($batch->approvedRevision?->snapshot['template']['id'] ?? null)) {
+        $revision = $batch->staged_workflow && $transformerId !== null
+            ? app(TransformerApproval::class)->revision($batch, $transformerId) : $batch->approvedRevision;
+        if ($request->filled('template_id') && (int) $request->input('template_id') !== ($revision?->snapshot['template']['id'] ?? null)) {
             throw ValidationException::withMessages(['template_id' => 'Use the template frozen in the approved revision; changing templates requires a new approval.']);
         }
-        $transformerId = $request->filled('transformer_id') ? (int) $request->input('transformer_id') : null;
         $surveyNodeMode = $request->input('survey_node_mode') ?? SurveyNodeMode::defaultFor(
-            $batch->approvedRevision?->snapshot['transformers'] ?? [], $transformerId);
+            $revision?->snapshot['transformers'] ?? [], $transformerId);
         $export = app(ExportService::class)->request($batch, $request->user(), $transformerId, $surveyNodeMode);
 
         return back()->with('success', $export->status === 'worker_not_configured' ? 'MDB export worker not configured. The intermediate payload is recorded; no MDB was generated.' : 'Export request recorded: '.$export->status.'.');
@@ -886,7 +940,7 @@ class MdbWorkflowController extends Controller
 
     public function retryExport(Request $request, ExportJob $export)
     {
-        $this->access->authorize($request->user(), $export->batch, 'export');
+        $this->access->authorize($request->user(), $export->batch, 'export', $export->transformer_id);
         app(ExportService::class)->retry($export, $request->user());
 
         return back()->with('success', 'Export retry requested.');
@@ -894,9 +948,9 @@ class MdbWorkflowController extends Controller
 
     public function download(Request $request, ExportJob $export)
     {
-        $this->access->authorize($request->user(), $export->batch, 'export');
-        abort_unless($export->status === 'generated' && ! $export->superseded_at && $export->batch->approved_revision_id === $export->revision_id, 409, 'Only the current approved MDB can be downloaded.');
-        app(ExportService::class)->assertApproved($export->batch);
+        $this->access->authorize($request->user(), $export->batch, 'export', $export->transformer_id);
+        abort_unless($export->status === 'generated' && app(ExportService::class)->isCurrent($export, $export->batch), 409, 'Only the current approved transformer MDB can be downloaded.');
+        app(ExportService::class)->assertApproved($export->batch, $export->transformer_id);
         app(ExportService::class)->assertGenerationInputs($export, $export->batch);
         $disk = Storage::disk($export->output_disk);
         abort_unless($export->output_path && $disk->exists($export->output_path), 404);
@@ -920,7 +974,7 @@ class MdbWorkflowController extends Controller
         DB::transaction(function () use ($request, $export, $data) {
             $batch = SurveyBatch::lockForUpdate()->findOrFail($export->batch_id);
             $locked = ExportJob::lockForUpdate()->findOrFail($export->id);
-            abort_unless($locked->status === 'generated' && ! $locked->superseded_at && $batch->approved_revision_id === $locked->revision_id, 409);
+            abort_unless($locked->status === 'generated' && app(ExportService::class)->isCurrent($locked, $batch), 409);
             $events = $locked->validations()->orderBy('id')->get();
             $lastReturnedId = $events->where('status', 'returned')->last()?->id ?? 0;
             $completed = $events->where('id', '>', $lastReturnedId)->pluck('status')->all();
@@ -1124,6 +1178,7 @@ class MdbWorkflowController extends Controller
             $old = $sourceUpload ? [] : $this->snapshots->snapshot($locked);
             $this->snapshots->invalidate($locked);
             $result = $operation($locked);
+            if ($locked->staged_workflow) app(TransformerApproval::class)->pruneInvalid($locked);
             $locked->increment('revision');
             if (! $sourceUpload) {
                 $this->audit->record($request->user(), 'mdb.data_edited', $result ?? $locked, $old, $this->snapshots->snapshot($locked), $reason);

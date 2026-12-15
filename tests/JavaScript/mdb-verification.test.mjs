@@ -3,6 +3,37 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {initializeVerification} from '../../public/js/mdb-verification.js';
 
+test('transformer approval progress updates after a correction without changing another transformer', async () => {
+    const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const html = await fs.readFile('tmp/mdb-entry-qa/verifier-workspace.html', 'utf8');
+    const dom = new JSDOM(html, {url: 'http://localhost/mdb-workflow/1/review', runScripts: 'outside-only'});
+    const d = dom.window.document;
+    dom.window.eval([...d.scripts].find(script => script.textContent.includes('window.mdbVerificationBoot')).textContent);
+    const boot = dom.window.mdbVerificationBoot;
+    const id = boot.transformer_id;
+    const other = Number(id) + 1;
+    boot.issues = [];
+    boot.transformer_approvals = {approved: 1, total: 2, items: {[id]: {approved: true, revision_id: 100}, [other]: {approved: false}}};
+    d.body.insertAdjacentHTML('beforeend', `<p data-transformer-approval-count></p><strong data-transformer-approval-status></strong><button data-transformer-approval-button></button><small data-transformer-approval-label="${id}"></small><small data-transformer-approval-label="${other}"></small><section data-approved-transformer-generation></section>`);
+    Object.assign(globalThis, {window: dom.window, document: d});
+    let server = structuredClone(boot);
+    globalThis.fetch = async () => ({ok: true, json: async () => structuredClone(server)});
+    initializeVerification(boot);
+    assert.equal(d.querySelector('[data-transformer-approval-count]').textContent, '1 of 2 transformers approved');
+    assert.equal(d.querySelector('[data-transformer-approval-button]').disabled, true);
+    assert.equal(d.querySelector('[data-approved-transformer-generation]').hidden, false);
+    server.transformer_approvals.approved = 0;
+    server.transformer_approvals.items[id].approved = false;
+    d.getElementById('verification-refresh').click();
+    for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.equal(d.querySelector('[data-transformer-approval-count]').textContent, '0 of 2 transformers approved');
+    assert.equal(d.querySelector('[data-transformer-approval-status]').textContent, 'Pending approval');
+    assert.equal(d.querySelector('[data-transformer-approval-button]').disabled, false);
+    assert.equal(d.querySelector('[data-approved-transformer-generation]').hidden, true);
+    assert.equal(d.querySelector(`[data-transformer-approval-label="${other}"]`).textContent, 'Pending approval');
+    dom.window.close(); delete globalThis.window; delete globalThis.document;
+});
+
 test('entry operator can check a draft and the save-review form remains visible', async () => {
     const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
     const html = await fs.readFile('tmp/mdb-entry-qa/operator-review.html', 'utf8');

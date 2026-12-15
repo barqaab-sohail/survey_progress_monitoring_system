@@ -3,7 +3,7 @@
 @section('content')
 @include('components.json-drive-result')
 @php
-    $active = $batch->transformers->firstWhere('id', (int) request('transformer_id')) ?? $batch->transformers->first();
+    $active = $batch->transformers->firstWhere('id', (int) ($activeTransformerId ?? request('transformer_id'))) ?? $batch->transformers->first();
     $firstPair = $active?->entryRows->min('pair_number');
     $firstEnd = $active?->entryRows->first(fn ($row) => $row->pair_number == $firstPair && $row->designation === 'E');
     $firstStart = $active?->entryRows->first(fn ($row) => $row->pair_number == $firstPair && $row->designation === 'S');
@@ -34,7 +34,7 @@
     @include('mdb-workflow.partials.data-entry-export-button')
     <div class="page-head"><div><h1>Review survey data</h1><p>{{ $batch->feeder?->feeder_name }} · Batch #{{ $batch->id }} · Revision {{ $batch->revision }}</p></div><a class="btn btn-light" href="{{ route('mdb-workflow.show', [$batch, 'transformer_id'=>$active?->id]) }}">View survey PDF and rows</a></div>
     @include('mdb-workflow.partials.entry-corrections', ['allowReport' => false])
-    <nav class="mdb-tabs">@foreach($batch->transformers as $transformer)<a href="{{ route('mdb-workflow.review', [$batch, 'transformer_id'=>$transformer->id]) }}" @if($active?->id === $transformer->id) aria-current="page" @endif>{{ $transformer->code }}</a>@endforeach</nav>
+    <nav class="mdb-tabs">@foreach($batch->transformers as $transformer)<a href="{{ route('mdb-workflow.review', [$batch, 'transformer_id'=>$transformer->id]) }}" @if($active?->id === $transformer->id) aria-current="page" @endif>{{ $transformer->code }}@if($batch->staged_workflow)<small data-transformer-approval-label="{{ $transformer->id }}">{{ ($transformerApprovals['items'][$transformer->id]['approved'] ?? false) ? 'Approved' : 'Pending approval' }}</small>@endif</a>@endforeach</nav>
     <div class="mdb-review-comparison" data-review-layout="paper"><section class="card mdb-review-source"><h2>Source PDF and GPX</h2><div class="actions">@foreach($batch->sources as $source)<a class="btn btn-light" href="{{ route('mdb-workflow.source', [$batch, $source]) }}" @if($source->kind === 'pdf') data-review-pdf-source @endif target="_blank" rel="noopener">{{ strtoupper($source->kind) }}: {{ $source->original_name }}</a>@endforeach</div>
         @if($pdf) @include('mdb-workflow.partials.review-pdf') @endif
         <details><summary>GPX waypoint comparison ({{ $batch->waypoints->count() }})</summary><div class="table-wrap"><table class="table"><thead><tr><th>Waypoint</th><th>GPX source</th><th>Latitude</th><th>Longitude</th></tr></thead><tbody>@foreach($batch->waypoints as $point)<tr><td>{{ $point->name }}</td><td>{{ $point->source_file_id }}</td><td>{{ $point->latitude }}</td><td>{{ $point->longitude }}</td></tr>@endforeach</tbody></table></div></details>
@@ -61,10 +61,10 @@
     </div></div>
     @include('mdb-workflow.workflow-actions')
     @include('mdb-workflow.partials.synergee-transfer')
-    @if($canCreateMdb)<section class="card"><h2>MDB creation</h2><p class="mdb-note">{{ str($batch->status)->replace('_',' ')->title() }}. Saved draft rows remain available when you return to entry.</p>
+    @if($canCreateMdb)<section class="card" data-approved-transformer-generation><h2>MDB creation</h2><p class="mdb-note">Generation uses {{ $active?->code }}'s approved revision. Other transformers can remain pending verification.</p>
         @if(!$workerConfigured)<p class="mdb-worker-note">MDB export worker not configured.</p>@endif
         @include('mdb-workflow.generation-inputs')
-        @can($batch->staged_workflow ? 'mdb-workflow.generate' : 'mdb-workflow.export')<form method="POST" action="{{ route('mdb-workflow.exports.store', $batch) }}">@csrf<input type="hidden" name="revision" value="{{ $batch->revision }}"><input type="hidden" name="transformer_id" value="{{ $active?->id }}">@include('mdb-workflow.partials.survey-node-mode', ['surveyScope' => isset($active->id) ? (int) $active->id : null])<div class="mdb-form-actions"><button class="btn btn-primary" @disabled(!$batch->approved_revision_id)>Generate MDB</button>@if(!$batch->approved_revision_id)<small>Verifier approval is required.</small>@endif</div></form>@endcan
+        @can($batch->staged_workflow ? 'mdb-workflow.generate' : 'mdb-workflow.export')<form method="POST" action="{{ route('mdb-workflow.exports.store', $batch) }}">@csrf<input type="hidden" name="revision" value="{{ $batch->revision }}"><input type="hidden" name="transformer_id" value="{{ $active?->id }}">@include('mdb-workflow.partials.survey-node-mode', ['surveyScope' => isset($active->id) ? (int) $active->id : null])<div class="mdb-form-actions"><button class="btn btn-primary" @disabled(!$generationRevision)>Generate MDB for {{ $active?->code }}</button>@if(!$generationRevision)<small>Verifier approval is required for this transformer.</small>@endif</div></form>@endcan
         <details><summary>MDB generation requirements ({{ count($validation['errors']) }})</summary><ul class="mdb-issue-list">@foreach($validation['errors'] as $issue)<li>{{ $issue['message'] }} @if(isset($issue['source_page']))<small>Page {{ $issue['source_page'] }}, row {{ $issue['source_row'] ?? '—' }}</small>@endif</li>@endforeach</ul></details>
         <div class="mdb-form-actions"><a class="btn btn-light" href="{{ route('mdb-workflow.advanced', [$batch, 'transformer_id'=>$active?->id]) }}">MDB generation details</a>@can('mdb-workflow.configure')<a class="btn btn-light" href="{{ route('mdb-workflow.config', $batch->project_id) }}">Administrator settings</a>@endcan</div>
     </section>@endif

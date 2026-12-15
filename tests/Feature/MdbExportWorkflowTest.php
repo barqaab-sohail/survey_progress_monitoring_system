@@ -122,7 +122,7 @@ class MdbExportWorkflowTest extends TestCase
 
     public static function previousTableExportRevisions(): array
     {
-        return [['node-date-waypoint-placement-v1'], ['node-feeder-pdf-names-v1'], ['instmymloads-v1'], ['loads-section-coverage-v1'], ['instmymloads-section-years-v2'], ['instmymloads-zero-defaults-v3'], ['sai-control-reference-v1'], ['instmeterpoints-reference-v1'], ['instmymmeter-years-v1']];
+        return [['node-date-waypoint-placement-v1'], ['node-feeder-pdf-names-v1'], ['instmymloads-v1'], ['loads-section-coverage-v1'], ['instmymloads-section-years-v2'], ['instmymloads-zero-defaults-v3'], ['sai-control-reference-v1'], ['instmeterpoints-reference-v1'], ['instmymmeter-years-v1'], ['configured-horizontal-span-v2']];
     }
 
     #[DataProvider('previousTableExportRevisions')]

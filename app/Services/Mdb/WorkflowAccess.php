@@ -138,7 +138,7 @@ class WorkflowAccess
         });
     }
 
-    public function authorize(User $user, SurveyBatch $batch, string $ability = 'view'): void
+    public function authorize(User $user, SurveyBatch $batch, string $ability = 'view', ?int $transformerId = null): void
     {
         abort_unless($this->allowsForBatch($user, $batch, $ability) && $this->visible($user)->whereKey($batch->id)->exists(), 403);
         if ($batch->staged_workflow) {
@@ -152,7 +152,13 @@ class WorkflowAccess
                 abort_if(in_array($user->id, $batch->entry_actor_ids ?? [], true), 403, 'Entry contributors cannot verify their survey.');
             }
             if (in_array($ability, ['process', 'verify', 'export', 'generate', 'prepare'], true)) {
-                abort_unless($batch->survey_status === 'approved', 403, 'Survey approval is required before network processing.');
+                $ready = $batch->survey_status === 'approved';
+                if (! $ready && in_array($ability, ['export', 'generate', 'prepare'], true)) {
+                    $approvals = app(TransformerApproval::class);
+                    $ready = $transformerId !== null ? $approvals->revision($batch, $transformerId) !== null
+                        : ($ability === 'prepare' && $approvals->hasReadyTransformer($batch));
+                }
+                abort_unless($ready, 403, 'Approve the selected transformer before MDB generation.');
             }
         }
     }

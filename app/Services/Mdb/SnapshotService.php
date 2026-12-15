@@ -11,11 +11,11 @@ use LogicException;
 
 class SnapshotService
 {
-    public function capture(SurveyBatch $batch, int $actorId): Revision
+    public function capture(SurveyBatch $batch, int $actorId, ?int $transformerId = null): Revision
     {
-        return DB::transaction(function () use ($batch, $actorId): Revision {
+        return DB::transaction(function () use ($batch, $actorId, $transformerId): Revision {
             $locked = SurveyBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
-            $snapshot = $this->snapshot($locked);
+            $snapshot = $transformerId === null ? $this->snapshot($locked) : $this->transformerSnapshot($locked, $transformerId);
             $hash = $this->hash($snapshot);
             $existing = $locked->revisions()->where('number', $locked->revision)->first();
             if ($existing) {
@@ -34,6 +34,14 @@ class SnapshotService
         });
     }
 
+    public function transformerSnapshot(SurveyBatch $batch, int $transformerId): array
+    {
+        $snapshot = app(TransformerSnapshotScope::class)->select($this->snapshot($batch, false), $transformerId);
+        $snapshot = app(EngineeringConfiguration::class)->apply($snapshot);
+
+        return json_decode(json_encode($snapshot, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    }
+
     /** An editing transaction owns revision advancement; this only revokes approval. */
     public function invalidate(SurveyBatch $batch): void
     {
@@ -45,7 +53,14 @@ class SnapshotService
                     'survey_verifier_id' => null, 'survey_verified_at' => null,
                     'survey_remarks' => 'Approval was invalidated because survey data or engineering settings changed. Submit the updated survey for verification.']);
             }
-            $locked->exports()->whereNull('superseded_at')->update(['superseded_at' => now('UTC'), 'updated_at' => now('UTC')]);
+            $exports = $locked->exports()->whereNull('superseded_at');
+            if ($locked->staged_workflow && $locked->survey_status === 'awaiting_verification') {
+                app(TransformerApproval::class)->pruneInvalid($locked);
+                // Individual exports recheck their own frozen scope. Corrections
+                // to another transformer must not revoke an unchanged export.
+                $exports->whereNotIn('revision_id', $locked->transformerApprovals()->whereNotNull('revision_id')->select('revision_id'));
+            }
+            $exports->update(['superseded_at' => now('UTC'), 'updated_at' => now('UTC')]);
             $batch->setRawAttributes($locked->getAttributes(), true);
         });
     }

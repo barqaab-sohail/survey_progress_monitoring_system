@@ -79,6 +79,35 @@
             <form method="POST" action="{{ route('mdb-workflow.offline-synergee.download') }}">@csrf
                 <input type="hidden" name="package" value="{{ $packageJson }}">
                 <input type="hidden" name="survey_node_mode" value="{{ $surveyNodeMode }}">
+                @if(count($conductorReview))
+                    <fieldset class="card">
+                        <legend>Review conductor replacements ({{ count($conductorReview) }})</legend>
+                        <p>The surveyed pole sections below contain PVC 7/0.052 or PVC 19/0.083. Choose the correct conductor for each section. Previous and next suggestions follow connected pole sections, including across consecutive PVC entries.</p>
+                        <p>The starting transformer link follows the first survey section's phase conductors and has no neutral conductor. Consumer service cables keep their configured conductors. Confirmed replacements apply to this MDB; the uploaded JSON and saved survey remain unchanged.</p>
+                        <div class="table-wrap"><table class="table"><thead><tr><th>Section / endpoints</th><th>Entered conductor</th><th>Previous conductor</th><th>Next conductor</th><th>Replacement</th></tr></thead><tbody>
+                            @foreach($conductorReview as $item)
+                                @php($suggested = array_values(array_unique(array_column([...$item['previous'], ...$item['next']], 'code'))))
+                                @php($selected = $conductorInputs[$item['key']] ?? (count($suggested) === 1 ? $suggested[0] : ''))
+                                <tr>
+                                    <td>{{ $item['section_id'] }}<small>{{ $item['from_node'] }} &rarr; {{ $item['to_node'] }}</small></td>
+                                    <td>{{ $item['old'] }}<small>Fields: {{ $item['phases'] }}</small></td>
+                                    @foreach(['previous', 'next'] as $direction)
+                                        <td>@forelse($item[$direction] as $neighbor)<span>{{ $neighbor['code'] }}</span><small>Section {{ $neighbor['section_id'] }}</small>@empty No connected alternative @endforelse</td>
+                                    @endforeach
+                                    <td><label>Conductor for {{ $item['section_id'] }} ({{ $item['phases'] }})
+                                        <select name="conductor_inputs[{{ $item['key'] }}]" required>
+                                            <option value="">Choose replacement</option>
+                                            @foreach(array_values(array_unique([...$suggested, ...$conductorOptions])) as $code)
+                                                <option value="{{ $code }}" @selected($selected === $code)>{{ $code }}{{ in_array($code, $suggested, true) ? ' (connected section)' : '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    </label></td>
+                                </tr>
+                            @endforeach
+                        </tbody></table></div>
+                        <label class="mdb-check"><input type="checkbox" name="conductor_confirmed" value="1" required @checked($conductorConfirmed ?? false)>I reviewed and confirm these conductor replacements for the MDB.</label>
+                    </fieldset>
+                @endif
                 @foreach($payload['tables']['InstMeterPoints'] as $meter)
                     @if($meter['Type'] === 'I' && $meter['Enabled'])
                         @php($key = $meter['SectionId'])

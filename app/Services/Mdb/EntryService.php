@@ -410,12 +410,19 @@ class EntryService
         return $issues;
     }
 
-    public function assertComplete(SurveyBatch $batch): void
+    public function assertComplete(SurveyBatch $batch, ?int $transformerId = null): void
     {
-        if ($batch->entryCorrections()->where('status', 'open')->exists()) {
+        $corrections = $batch->entryCorrections()->where('status', 'open');
+        if ($transformerId !== null) {
+            $corrections->where(fn ($query) => $query->where('transformer_id', $transformerId)->orWhereNull('transformer_id'));
+        }
+        if ($corrections->exists()) {
             throw ValidationException::withMessages(['entry_corrections' => 'PDF corrections are still open. Super Admin must resolve the operator comments before this batch can be submitted.']);
         }
         $issues = $this->issues($batch);
+        if ($transformerId !== null) {
+            $issues = array_values(array_filter($issues, fn ($issue) => (int) ($issue['transformer_id'] ?? 0) === $transformerId));
+        }
         if ($issues) {
             throw ValidationException::withMessages(['rows' => array_column($issues, 'message')]);
         }

@@ -79,18 +79,18 @@ The exact legacy format leaves GPS coordinates NULL and `GPS_Points` empty. Othe
 
 ### Step 1: Export on production
 
-On the approved survey Review or generation details page, choose one transformer or the supported feeder scope, then click **Download SynerGEE JSON**.
+On the survey Review or generation details page, select an approved transformer and click **Download SynerGEE JSON**. Each staged transformer becomes available immediately after its own approval, while other transformers can remain pending. Legacy fully approved batches also retain supported feeder-scope export.
 
 Request: `GET /mdb-workflow/{batch}/synergee-json`, with the selected transformer and revision hash supplied by the form.
 
 1. `resources/views/mdb-workflow/partials/synergee-transfer.blade.php` supplies the form.
 2. `app/Http/Controllers/SynergeeOfflineController.php`, method `export()`, checks export access, staged generation access where applicable, and the requested approved revision under a database lock.
-3. `app/Services/Mdb/SynergeeTransfer.php`, method `export()`, calls `ExportService::assertApproved()`, independently verifies the frozen revision checksum, checks the selected observations and verifies the clean template.
-4. The package contains the complete frozen snapshot, selected output scope, coordinates, engineering settings, source hashes, schema fingerprint and the clean MDB template as Base64.
+3. `app/Services/Mdb/SynergeeTransfer.php`, method `export()`, calls `ExportService::assertApprovedSnapshot()` for the selected transformer, independently verifies the frozen revision checksum, checks the selected observations and verifies the clean template. Individual approvals use their pinned immutable revision even when other transformer approvals have advanced the batch revision.
+4. A transformer package contains its frozen survey and dependency closure, selected output scope, coordinates, engineering settings, source hashes, schema fingerprint and the clean MDB template as Base64.
 5. `app/Services/Mdb/ApprovedSchema.php` supplies the supported schema fingerprint. `SnapshotService` supplies hashing. `AuditService` records the export.
 6. The controller streams JSON, limited to 30 MB. The embedded template is limited to 15 MB.
 
-The package retains the full revision even for a one-transformer output; it may contain other transformers from that authorized batch.
+A one-transformer package omits other transformers and unrelated waypoints. Its source revision hash retains approval provenance, and its separate scoped snapshot hash protects the packaged data. Generation, retry and download recheck the selected transformer's approval; changes to another transformer do not invalidate its output.
 
 ### Step 2: Upload on Windows
 
@@ -103,13 +103,14 @@ Open `/mdb-workflow/offline-synergee`.
 5. `SynergeeTransfer::inspect()` checks coordinates and S/E-to-section/PV mappings, calls `NetworkValidator`, and builds the table payload through `ExportPayloadBuilder` when valid.
 6. If a GPX was supplied, `GpxParser` and the transfer service compare it with the frozen original source; it does not replace approved coordinates.
 7. `ModelReadiness` supplies the completeness preview.
+8. `ConductorReview` flags only `PVC 7/0.052` and `PVC 19/0.083` on surveyed pole sections. Generated transformer links and customer service cables are excluded. The review lists section IDs, endpoints, affected phase/neutral fields and previous/next connected conductor alternatives. The user can select another approved conductor when needed (for example WASP, ANT, ANT for three flagged sections).
 
 ### Step 3: Generate on Windows
 
 Request: `POST /mdb-workflow/offline-synergee/download`.
 
 1. `SynergeeOfflineController::download()` re-reads the package and calls `SynergeeTransfer::generate()`.
-2. The service repeats inspection and mapping, writes the embedded clean template into private temporary storage and calls `WindowsExporter::export()` directly.
+2. The service repeats inspection and mapping and requires a valid replacement for every flagged conductor group plus explicit confirmation. It applies replacements to matching phase/neutral fields in the MDB payload and records `conductor_corrections` in the temporary payload. The checksummed JSON and saved source survey remain unchanged. Missing confirmation, missing/invalid selections or stale review keys stop generation and retain the review form. It then writes the embedded clean template into private temporary storage and calls `WindowsExporter::export()` directly.
 3. `app/Services/Mdb/WindowsExporter.php` verifies the template hash, writes `payload.json`, and starts `scripts/mdb/export-reviewed-mdb.ps1` using `AccessPowerShell`.
 4. The PowerShell writer uses `scripts/mdb/schema-contract.ps1` and `resources/mdb/approved-schema.json`, writes via DAO/ACE and returns readback evidence.
 5. `app/Services/Mdb/ReadbackVerifier.php` checks the Jet MDB header, schema/readback flags, table counts, payload/template/revision hashes and output checksum.

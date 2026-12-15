@@ -41,12 +41,79 @@ class MdbInstSectionGenerationTest extends TestCase
         return $s;
     }
 
-    private function build(array $s, ?int $transformerId = 1): array
+    private function build(array $s, ?int $transformerId = 1, ?string $mode = null): array
     {
         $revision = new Revision(['batch_id' => 1, 'number' => 1, 'sha256' => str_repeat('a', 64), 'snapshot' => $s]);
         $template = new Template($s['template'] + ['active' => true]);
 
-        return app(ExportPayloadBuilder::class)->build($revision, $template, $transformerId, str_repeat('b', 64));
+        return app(ExportPayloadBuilder::class)->build($revision, $template, $transformerId, str_repeat('b', 64), $mode);
+    }
+
+    public static function startingLinkModes(): array
+    {
+        return [['poles'], ['customer_waypoints']];
+    }
+
+    #[DataProvider('startingLinkModes')]
+    public function test_starting_links_use_dog_and_first_survey_phase_conductors_with_empty_neutrals(string $mode): void
+    {
+        $snapshot = self::snapshot();
+        $conductors = ['R' => 'WASP', 'Y' => 'GNAT', 'B' => 'ANT', 'N' => 'WASP'];
+        $snapshot['transformers'][0]['sections'][0]['conductors'] = $conductors;
+        foreach ($snapshot['transformers'][0]['entry_rows'] as &$entry) {
+            if ($entry['pair_number'] === 1) $entry['conductors'] = $conductors;
+        }
+        unset($entry);
+        if ($mode === 'customer_waypoints') {
+            foreach ($snapshot['transformers'][0]['sections'] as &$section) {
+                $section['consumers'] = [];
+            }
+            unset($section);
+        }
+        // First means the verified first S/E pair, regardless of JSON array order.
+        $snapshot['transformers'][0]['sections'] = array_reverse($snapshot['transformers'][0]['sections']);
+        $snapshot['transformers'][0]['entry_rows'] = array_reverse($snapshot['transformers'][0]['entry_rows']);
+        $before = $snapshot;
+        $payload = $this->build($snapshot, 1, $mode);
+        $rows = array_column($payload['tables']['InstSection'], null, 'SectionId');
+        $supply = $rows['00040711131222104.1'];
+        $link = $rows['00040711131222104.2'];
+        foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id'] as $field) {
+            $this->assertSame('DOG', $supply[$field]);
+        }
+        $this->assertSame('WASP', $link['PhaseConductorId']);
+        $this->assertSame('GNAT', $link['PhaseConductor2Id']);
+        $this->assertSame('ANT', $link['PhaseConductor3Id']);
+        $this->assertNull($supply['NeutralConductorId']);
+        $this->assertNull($link['NeutralConductorId']);
+        $this->assertSame('WASP', $rows['00040701081026001']['NeutralConductorId']);
+        $this->assertSame('ANT', $rows['00040701081026002']['PhaseConductorId']);
+        $this->assertSame($before, $snapshot);
+    }
+
+    public function test_starting_link_follows_confirmed_first_survey_conductor_replacement(): void
+    {
+        $snapshot = self::snapshot();
+        $conductors = array_fill_keys(['R', 'Y', 'B', 'N'], 'PVC 7/0.052');
+        $snapshot['transformers'][0]['sections'][0]['conductors'] = $conductors;
+        foreach ($snapshot['transformers'][0]['entry_rows'] as &$entry) {
+            if ($entry['pair_number'] === 1) $entry['conductors'] = $conductors;
+        }
+        unset($entry);
+        $payload = $this->build($snapshot, 1, 'poles');
+        $reviewer = new \App\Services\Mdb\ConductorReview;
+        $review = $reviewer->inspect($payload, ['WASP', 'ANT']);
+        $this->assertCount(1, $review);
+        $corrected = $reviewer->apply($payload, ['WASP', 'ANT'], [$review[0]['key'] => 'WASP'], true);
+        $rows = array_column($corrected['tables']['InstSection'], null, 'SectionId');
+        $this->assertSame('DOG', $rows['00040711131222104.1']['PhaseConductorId']);
+        foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id'] as $field) {
+            $this->assertSame('WASP', $rows['00040711131222104.2'][$field]);
+            $this->assertSame('WASP', $rows['00040701081026001'][$field]);
+        }
+        $this->assertNull($rows['00040711131222104.1']['NeutralConductorId']);
+        $this->assertNull($rows['00040711131222104.2']['NeutralConductorId']);
+        $this->assertSame('WASP', $rows['00040701081026001']['NeutralConductorId']);
     }
 
     public function test_mdb_sections_resolve_saved_unspaced_pvc_code(): void
@@ -430,7 +497,8 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame(['00040711131222104', '00040711131222104.1', '00040701081026001'], array_column(array_slice($rows, 0, 3), 'SectionId'));
         $this->assertSame([null, 0.0, 10.0], array_column(array_slice($rows, 0, 3), 'SectionLength_MUL'));
         $this->assertSame(['Feeder', 'Transformer', 'Secondary Pole'], array_column(array_slice($rows, 0, 3), 'Description'));
-        $this->assertSame(['500 MCM', 'PVC 7/0.052', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
+        $this->assertSame(['DOG', 'ANT', 'ANT'], array_column(array_slice($rows, 0, 3), 'PhaseConductorId'));
+        $this->assertSame([null, null, 'ANT'], array_column(array_slice($rows, 0, 3), 'NeutralConductorId'));
         $this->assertSame(['RYB', 'RYBN', 'RYBN'], array_column(array_slice($rows, 0, 3), 'SectionPhases'));
         $this->assertSame(['RN', 'YN', 'BN'], array_column(array_slice($rows, 3, 3), 'SectionPhases'));
         $byId = array_column($rows, null, 'SectionId');
@@ -463,9 +531,10 @@ class MdbInstSectionGenerationTest extends TestCase
 
         $rows = $this->build($s)['tables']['InstSection'];
         $transformer = collect($rows)->firstWhere('Description', 'Transformer');
-        foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id', 'NeutralConductorId'] as $field) {
-            $this->assertSame('PVC 7/0.052', $transformer[$field]);
+        foreach (['PhaseConductorId', 'PhaseConductor2Id', 'PhaseConductor3Id'] as $field) {
+            $this->assertSame('ANT', $transformer[$field]);
         }
+        $this->assertNull($transformer['NeutralConductorId']);
         $consumer = collect($rows)->first(fn ($row) => str_ends_with($row['SectionId'], '.10'));
         $this->assertSame('PVC 7/0.052', $consumer['NeutralConductorId']);
         $this->assertSame($before, $s);
@@ -658,8 +727,8 @@ class MdbInstSectionGenerationTest extends TestCase
         $s['transformers'][0]['sections'][1]['conductors'] = array_fill_keys(['R', 'Y', 'B', 'N'], 'GNAT');
         $s['transformers'][0]['sections'][1]['consumers'][] = ['category' => 'rl', 'count' => '0'];
         $rows = array_column($this->build($s)['tables']['InstSection'], null, 'SectionId');
-        $this->assertSame('500 MCM', $rows['00040711131222104']['PhaseConductorId']);
-        $this->assertSame('PVC 7/0.052', $rows['00040711131222104.1']['PhaseConductorId']);
+        $this->assertSame('DOG', $rows['00040711131222104']['PhaseConductorId']);
+        $this->assertSame('ANT', $rows['00040711131222104.1']['PhaseConductorId']);
         $this->assertSame('GNAT', $rows['00040701081026002']['PhaseConductorId']);
         $this->assertSame('PVC 7/0.052', $rows['00040701081026002.1']['PhaseConductorId']);
     }

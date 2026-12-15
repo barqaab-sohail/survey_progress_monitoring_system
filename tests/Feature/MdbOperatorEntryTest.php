@@ -1346,6 +1346,333 @@ class MdbOperatorEntryTest extends TestCase
             'transformer_id' => $this->transformer->id, 'confirmed' => 1])->assertRedirect()->assertSessionHasNoErrors();
     }
 
+    private function individualApprovalBatch(bool $engineering = false): array
+    {
+        [$operator, $verifier, $creator] = $this->workflowActors();
+        $this->completeSurvey($operator);
+        $other = $this->transformer->fresh()->replicate();
+        $other->code = 'T-other';
+        $other->header = array_replace($other->header, ['manually_verified' => false]);
+        $other->save();
+        foreach ([$this->transformer->fresh(), $other] as $target) {
+            $target->update(['header' => array_replace($target->header, ['registered_transformer_id' => Transformer::where('feeder_id', $this->batch->feeder_id)->where('transformer_code', $target->code)->value('id')])]);
+        }
+        $section = $this->transformer->sections()->firstOrFail();
+        $copy = $section->replicate();
+        $copy->transformer_id = $other->id;
+        $copy->save();
+        foreach ($section->consumers as $consumer) {
+            $copy->consumers()->create($consumer->only(['category', 'count', 'original_value', 'demand']));
+        }
+        foreach ($this->transformer->entryRows()->get() as $row) {
+            $entry = $row->replicate();
+            $entry->transformer_id = $other->id;
+            $entry->section_id = $copy->id;
+            $entry->client_uuid = (string) Str::uuid();
+            $entry->manually_verified = false;
+            $entry->save();
+        }
+        if ($engineering) {
+            $this->batch->waypoints()->update(['longitude' => 73.201]);
+            Transformer::where('feeder_id', $this->batch->feeder_id)->update(['longitude' => 73.201]);
+            $template = app(\App\Services\Mdb\SchemaTemplate::class)->ensure($this->admin);
+            Configuration::create(['project_id' => $this->batch->project_id, 'epsg' => 32643,
+                'settings' => ['simple_mdb_generation' => true, 'template_id' => $template->id,
+                    'engineering' => ['length_method' => 'horizontal', 'blank_consumers_zero' => true, 'transformer_types' => ['100' => '100 KVA']],
+                    'simple_model_review' => ['reviewed_by' => $this->admin->id, 'reviewed_at' => now('UTC')->toIso8601String()]],
+                'load_assumptions' => ['mode' => 'category_rates', 'evidence' => 'Synthetic reviewed fixture']]);
+        }
+        $this->post(route('mdb-workflow.survey.decision', $this->batch), ['revision' => $this->batch->fresh()->revision,
+            'action' => 'submit'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($verifier);
+
+        return [$other, $operator, $verifier, $creator];
+    }
+
+    private function approveIndividual(NetworkTransformer $transformer)
+    {
+        return $this->post(route('mdb-workflow.survey.decision', $this->batch), ['revision' => $this->batch->fresh()->revision,
+            'action' => 'approve', 'transformer_id' => $transformer->id, 'remarks' => 'Checked this transformer against its PDF.']);
+    }
+
+    public function test_individual_approval_only_marks_the_selected_transformer_and_unlocks_its_mdb(): void
+    {
+        [$other, $operator, $verifier, $creator] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors()
+            ->assertRedirect(route('mdb-workflow.review', [$this->batch, 'transformer_id' => $other->id]));
+        $batch = $this->batch->fresh();
+        $this->assertSame('awaiting_verification', $batch->survey_status);
+        $this->assertSame('awaiting_verification', $batch->status);
+        $this->assertNull($batch->approved_revision_id);
+        $this->assertNull($batch->survey_verified_at);
+        $this->assertFalse($other->fresh()->header['manually_verified']);
+        $this->assertSame(0, $other->entryRows()->where('manually_verified', true)->count());
+        $this->assertSame(2, $this->transformer->entryRows()->where('manually_verified', true)->count());
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 1);
+        $this->assertDatabaseHas('mdb_workflow_transformer_approvals', ['transformer_id' => $this->transformer->id, 'approved_by' => $verifier->id]);
+        $this->get(route('mdb-workflow.review', [$batch, 'transformer_id' => $other->id]))->assertOk()
+            ->assertSee('1 of 2 transformers approved')->assertSee('Approve T-other')->assertSee('Pending approval');
+        $this->actingAs($creator)->get(route('mdb-workflow.review', [$batch, 'transformer_id' => $this->transformer->id]))->assertOk()
+            ->assertViewHas('canCreateMdb', true)->assertSee('Generate MDB for T-entry')->assertSee('Download SynerGEE JSON');
+        $this->postJson(route('mdb-workflow.exports.store', $batch), ['revision' => $batch->revision, 'transformer_id' => $other->id])->assertForbidden();
+        $this->postJson(route('mdb-workflow.exports.store', $batch), ['revision' => $batch->revision])->assertForbidden();
+    }
+
+    public function test_individual_approval_freezes_the_batch_only_after_the_last_transformer(): void
+    {
+        [$other, , $verifier] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->approveIndividual($other)->assertRedirect()->assertSessionHasNoErrors();
+        $batch = $this->batch->fresh();
+        $this->assertSame('approved', $batch->survey_status);
+        $this->assertSame('approved', $batch->status);
+        $this->assertSame($verifier->id, $batch->survey_verifier_id);
+        $this->assertNotNull($batch->approved_revision_id);
+        $this->assertSame($batch->revision, $batch->approvedRevision->number);
+        $this->assertSame($batch->approvedRevision->sha256, app(SnapshotService::class)->hash(app(SnapshotService::class)->snapshot($batch)));
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 2);
+        $this->assertSame(2, AuditLog::where('action', 'mdb.transformer_approved')->count());
+        $this->assertSame(1, AuditLog::where('action', 'mdb.survey_approve')->count());
+        $this->assertSame($other->id, $batch->decisions()->latest('id')->first()->validation['transformer_id']);
+    }
+
+    public function test_individual_transformer_json_and_creation_queue_are_available_before_other_approvals(): void
+    {
+        [$other, , , $creator] = $this->individualApprovalBatch(true);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $revision = app(\App\Services\Mdb\TransformerApproval::class)->revision($this->batch->fresh(), $this->transformer->id);
+        $this->assertCount(1, $revision->snapshot['transformers']);
+        $this->actingAs($creator);
+        $this->get(route('mdb-workflow.index', ['queue' => 'mdb_creation']))->assertOk()
+            ->assertViewHas('batches', fn ($batches) => $batches->contains('id', $this->batch->id))
+            ->assertViewHas('stageCounts', fn ($counts) => $counts['mdb_creation'] === 1 && $counts['survey_verification'] === 1);
+        $this->get(route('mdb-workflow.review', $this->batch))->assertOk()
+            ->assertViewHas('activeTransformerId', $this->transformer->id)->assertViewHas('canCreateMdb', true);
+        $this->get(route('mdb-workflow.advanced', [$this->batch, 'transformer_id' => $this->transformer->id]))->assertOk()
+            ->assertViewHas('canCreateMdb', true)->assertSee('Generate MDB');
+        $this->get(route('mdb-workflow.review', [$this->batch, 'transformer_id' => $other->id]))->assertOk()
+            ->assertViewHas('canCreateMdb', false)->assertDontSee('Download SynerGEE JSON');
+        // Broken pending observations must not block the approved transformer's JSON.
+        $other->entryRows()->update(['conductors' => ['R' => '', 'Y' => '', 'B' => '', 'N' => 'ANT']]);
+        $response = $this->post(route('mdb-workflow.synergee-json.download-post', $this->batch), [
+            'transformer_id' => $this->transformer->id, 'revision_sha256' => $revision->sha256,
+        ])->assertOk()->assertDownload();
+        $package = app(\App\Services\Mdb\SynergeeTransfer::class)->read($response->streamedContent());
+        $this->assertSame([$this->transformer->id], array_column($package['snapshot']['transformers'], 'id'));
+        $this->assertSame($revision->id, $package['source']['revision_id']);
+        $this->post(route('mdb-workflow.synergee-json.download-post', $this->batch), [
+            'transformer_id' => $other->id, 'revision_sha256' => $revision->sha256,
+        ])->assertForbidden();
+    }
+
+    private function prepareIndividualGeneration(): array
+    {
+        [$other, $operator, $verifier, $creator] = $this->individualApprovalBatch(true);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->actingAs($creator)->post(route('mdb-workflow.generation.inputs.store', $this->batch), [
+            'kind' => 'kmz', 'file' => $this->kmzUpload(),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        return [$other, $operator, $verifier, $creator];
+    }
+
+    public function test_individual_transformer_worker_and_download_survive_approval_of_another_transformer(): void
+    {
+        [$other, , $verifier, $creator] = $this->prepareIndividualGeneration();
+        $this->mock(Exporter::class)->shouldReceive('export')->once()->andReturnUsing(function ($payload, $template, $output) use ($other, $verifier) {
+            $this->assertCount(1, $payload['tables']['InstPrimaryTransformers']);
+            $this->assertSame('T-entry', $payload['tables']['InstPrimaryTransformers'][0]['UniqueDeviceId']);
+            file_put_contents($output, 'Isolated worker lifecycle fixture');
+            $this->actingAs($verifier);
+            $this->approveIndividual($other)->assertSessionHasNoErrors();
+
+            return ['log' => 'Lifecycle fixture only'];
+        });
+        $this->mock(\App\Services\Mdb\ReadbackVerifier::class)->shouldReceive('verify')->once()->andReturn(['readable' => true]);
+        $exports = app(ExportService::class);
+        $job = $exports->request($this->batch->fresh(), $creator, $this->transformer->id, 'poles');
+        $this->assertSame('awaiting_verification', $this->batch->fresh()->survey_status);
+        $exports->run($job->id);
+        $job->refresh();
+        $this->assertSame('generated', $job->status);
+        $this->assertNull($job->superseded_at);
+        $this->assertNotSame($job->revision_id, $this->batch->fresh()->approved_revision_id);
+        $this->assertTrue($exports->isCurrent($job, $this->batch->fresh()));
+        $this->actingAs($creator)->get(route('mdb-workflow.exports.download', $job))->assertDownload();
+        $this->post(route('mdb-workflow.synergee-json.download-post', $this->batch), [
+            'transformer_id' => $this->transformer->id, 'revision_sha256' => $job->revision->sha256,
+        ])->assertDownload();
+    }
+
+    public function test_individual_transformer_retry_and_duplicate_requests_keep_its_original_revision(): void
+    {
+        [$other, , $verifier, $creator] = $this->prepareIndividualGeneration();
+        $job = app(ExportService::class)->request($this->batch->fresh(), $creator, $this->transformer->id, 'poles');
+        $job->update(['status' => 'failed']);
+        $this->actingAs($verifier);
+        $this->approveIndividual($other)->assertSessionHasNoErrors();
+        $this->actingAs($creator)->post(route('mdb-workflow.exports.retry', $job))->assertRedirect()->assertSessionHasNoErrors();
+        $again = app(ExportService::class)->request($this->batch->fresh(), $creator, $this->transformer->id, 'poles');
+        $this->assertSame($job->id, $again->id);
+        $this->assertSame('queued', $job->fresh()->status);
+        $this->assertNotSame($job->revision_id, $this->batch->fresh()->approved_revision_id);
+    }
+
+    public function test_individual_transformer_export_survives_other_corrections_and_rejects_its_own_changed_data(): void
+    {
+        [$other, , $verifier, $creator] = $this->prepareIndividualGeneration();
+        $job = app(ExportService::class)->request($this->batch->fresh(), $creator, $this->transformer->id, 'poles');
+        $this->actingAs($verifier);
+        foreach ([$other, $this->transformer] as $target) {
+            $this->putJson(route('mdb-workflow.verification.header', [$this->batch, $target]), [
+                'revision' => $this->batch->fresh()->revision, 'source_pdf_id' => $this->pdf->id, 'source_page' => 1,
+                'registered_transformer_id' => $target->fresh()->header['registered_transformer_id'], 'capacity_kva' => 100,
+                'header' => array_replace($target->fresh()->header, ['location' => 'Corrected PDF location for '.$target->code]),
+                'correction_reason' => 'New evidence in the transformer PDF.',
+            ])->assertOk();
+            $this->assertSame($target->id === $other->id, app(ExportService::class)->isCurrent($job->fresh(), $this->batch->fresh()));
+        }
+        $this->mock(Exporter::class)->shouldNotReceive('export');
+        app(ExportService::class)->run($job->id);
+        $this->assertSame('superseded', $job->fresh()->status);
+        $this->actingAs($creator)->post(route('mdb-workflow.exports.retry', $job))->assertForbidden();
+    }
+
+    public function test_individual_transformer_native_mdb_can_be_generated_while_another_is_pending(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows' || ! app(WindowsExporter::class)->configured()) {
+            $this->markTestSkipped('Native Windows DAO/ACE writer is unavailable.');
+        }
+        [$other] = $this->individualApprovalBatch(true);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $transfer = app(\App\Services\Mdb\SynergeeTransfer::class);
+        $package = $transfer->export($this->batch->fresh(), $this->transformer->id);
+        $report = $transfer->inspect($package);
+        $this->assertSame([], $report['issues']);
+        $this->assertSame(['T-entry'], array_column($report['payload']['tables']['InstPrimaryTransformers'], 'UniqueDeviceId'));
+        // generate() writes a genuine MDB and verifies all values and relationships by DAO readback.
+        $path = $transfer->generate($package);
+        try {
+            $this->assertFileExists($path);
+            $this->assertGreaterThan(4096, filesize($path));
+            $this->assertSame('awaiting_verification', $this->batch->fresh()->survey_status);
+            $this->assertFalse(app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['items'][$other->id]['approved']);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_individual_approval_rejects_missing_foreign_stale_and_repeated_targets(): void
+    {
+        [$other] = $this->individualApprovalBatch();
+        $url = route('mdb-workflow.survey.decision', $this->batch);
+        $revision = $this->batch->fresh()->revision;
+        $this->postJson($url, ['revision' => $revision, 'action' => 'approve'])->assertUnprocessable()->assertJsonValidationErrors('transformer_id');
+        $foreignBatch = $this->batch->fresh()->replicate();
+        $foreignBatch->save();
+        $foreign = $foreignBatch->transformers()->create(['code' => 'FOREIGN']);
+        $this->postJson($url, ['revision' => $revision, 'action' => 'approve', 'transformer_id' => $foreign->id])->assertNotFound();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->postJson($url, ['revision' => $revision, 'action' => 'approve', 'transformer_id' => $other->id])->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $this->approveIndividual($this->transformer)->assertUnprocessable();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 1);
+    }
+
+    public function test_individual_approval_does_not_depend_on_unfinished_other_transformers(): void
+    {
+        [$other] = $this->individualApprovalBatch();
+        $other->entryRows()->update(['pole_height' => null]);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->approveIndividual($other)->assertSessionHasErrors('rows');
+        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 1);
+    }
+
+    public function test_individual_approval_is_revoked_by_own_correction_but_preserved_when_another_transformer_changes(): void
+    {
+        [$other] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        foreach ([$other, $this->transformer] as $target) {
+            $this->putJson(route('mdb-workflow.verification.header', [$this->batch, $target]), [
+                'revision' => $this->batch->fresh()->revision, 'source_pdf_id' => $this->pdf->id, 'source_page' => 1,
+                'registered_transformer_id' => Transformer::where('feeder_id', $this->batch->feeder_id)->where('transformer_code', $target->code)->value('id'),
+                'capacity_kva' => 100, 'header' => array_replace($target->fresh()->header, ['location' => 'Corrected location for '.$target->code]),
+                'correction_reason' => 'Location verified against the survey PDF.',
+            ])->assertOk();
+            $state = app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh());
+            $this->assertSame($target->id === $other->id ? 1 : 0, $state['approved']);
+        }
+        $this->approveIndividual($other)->assertSessionHasNoErrors();
+        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->assertNotNull($this->batch->fresh()->approved_revision_id);
+    }
+
+    public function test_individual_approval_requires_rechecking_changed_gpx_coordinates(): void
+    {
+        $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $point = $this->gpx->waypoints()->where('name', '010')->firstOrFail();
+        $point->update(['latitude' => $point->latitude + .00001]);
+        $state = app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh());
+        $this->assertSame(0, $state['approved']);
+        $this->assertFalse($state['items'][$this->transformer->id]['approved']);
+    }
+
+    public function test_individual_approval_is_cleared_when_the_approved_batch_is_reopened(): void
+    {
+        [$other, $operator] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->approveIndividual($other)->assertSessionHasNoErrors();
+        $this->actingAs($operator)->post(route('mdb-workflow.reopen', $this->batch), [
+            'revision' => $this->batch->fresh()->revision, 'remarks' => 'New survey evidence needs correction.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->assertSame(0, app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['approved']);
+    }
+
+    public function test_individual_approval_keeps_verifier_assignment_and_separation_of_duties(): void
+    {
+        [, $operator, $verifier, $creator] = $this->individualApprovalBatch();
+        foreach ([$operator, $creator] as $actor) {
+            $this->actingAs($actor);
+            $this->approveIndividual($this->transformer)->assertForbidden();
+        }
+        $this->batch->update(['entry_actor_ids' => [$operator->id, $verifier->id]]);
+        $this->actingAs($verifier);
+        $this->approveIndividual($this->transformer)->assertForbidden();
+        $assigned = User::factory()->create(['role' => UserRole::SurveyDataVerifier]);
+        $this->batch->update(['entry_actor_ids' => [$operator->id], 'verification_assigned_to' => $assigned->id]);
+        $this->approveIndividual($this->transformer)->assertForbidden();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+    }
+
+    public function test_individual_approval_reset_on_return_and_new_submission(): void
+    {
+        [, $operator] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(route('mdb-workflow.survey.decision', $this->batch), [
+            'revision' => $this->batch->fresh()->revision, 'action' => 'return', 'remarks' => 'Check the meter connections against the PDF.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+        $this->actingAs($operator)->post(route('mdb-workflow.survey.decision', $this->batch), [
+            'revision' => $this->batch->fresh()->revision, 'action' => 'submit',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(0, app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['approved']);
+    }
+
+    public function test_individual_approval_preserves_previously_approved_batch_revisions(): void
+    {
+        $this->individualApprovalBatch();
+        $this->batch->update(['survey_status' => 'approved', 'status' => 'approved']);
+        $state = app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh());
+        $this->assertSame(2, $state['approved']);
+        $this->assertTrue($state['complete']);
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+    }
+
     private function kmzUpload(string $content = '<Document/>'): UploadedFile
     {
         $path = tempnam(sys_get_temp_dir(), 'survey-kmz-');

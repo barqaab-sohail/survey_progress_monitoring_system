@@ -123,6 +123,7 @@ class ReviewService
         $checked = $all->filter(fn ($field) => ($checks[$field['key']] ?? null) === $field['hash'])->pluck('key')->values()->all();
 
         return ['batch_id'=>$batch->id,'transformer_id'=>$transformer->id,'revision'=>$batch->revision,'header'=>$header,'pairs'=>$pairs,
+            'transformer_approvals' => $batch->staged_workflow ? app(TransformerApproval::class)->state($batch) : null,
             'checked'=>$checked,'total'=>$all->count(), 'issues'=>array_values(array_filter(app(EntryService::class)->issues($batch), fn ($issue) => $issue['transformer_id'] === $transformer->id)), 'entry_settings'=>app(SurveyWaypoint::class)->settings($batch->project_id)];
     }
 

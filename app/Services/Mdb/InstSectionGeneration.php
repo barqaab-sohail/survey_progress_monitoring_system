@@ -11,6 +11,8 @@ class InstSectionGeneration
 
     private const STARTING_LINK_LENGTH_M = 1.0;
 
+    private const STARTING_SUPPLY_CONDUCTOR = 'DOG';
+
     private array $profile;
 
     public function apply(array $tables, array $contexts, array $provenance, array $loadProvenance, ?array $profile = null, array $waypoints = [], string $lengthMethod = SpanLengthMethod::ELEVATION): array
@@ -27,7 +29,7 @@ class InstSectionGeneration
         $original = array_column($tables['InstSection'], null, 'SectionId');
         $sections = $profile === null ? $original
             : array_map(fn ($row) => array_replace($row, $this->profile['values']), $original);
-        $remap = $staticLengths = $primarySections = [];
+        $remap = $staticLengths = $primarySections = $startingLinks = [];
         $serviceCableProvenance = [];
         $rules = new SectionGenerationRules;
         foreach ($contexts as $context) {
@@ -70,14 +72,19 @@ class InstSectionGeneration
             $feederId = $this->id($rules, $code, $pair['start'], $mode === null ? null : 1);
             $transformerId = $this->id($rules, $code, $pair['start'], $mode === null ? 1 : 2);
             $firstPoleId = $this->id($rules, $code, $pair['end']);
+            $firstConductors = ['NeutralConductorId' => null];
+            foreach (['R' => 'PhaseConductorId', 'Y' => 'PhaseConductor2Id', 'B' => 'PhaseConductor3Id'] as $phase => $field) {
+                $firstConductors[$field] = in_array($phase, $phaseSet, true) ? $firstSection['conductors'][$phase] : null;
+            }
+            $startingLinks[$surveyIds[$firstSection['id']]] = $transformerId;
             foreach (array_merge(array_values($sourceIds), array_values($surveyIds)) as $old) {
                 unset($sections[$old]);
             }
             $this->put($sections, $this->row($supply, $feederId, $feeder, $feeder, $s['NodeId'],
-                $this->phaseCode(array_values(array_diff($phaseSet, ['N']))), 'Feeder', $mode === null ? null : self::STARTING_LINK_LENGTH_M, $this->conductors($options['SupplyConductor'], null, $phaseSet)));
+                $this->phaseCode(array_values(array_diff($phaseSet, ['N']))), 'Feeder', $mode === null ? null : self::STARTING_LINK_LENGTH_M, $this->conductors(self::STARTING_SUPPLY_CONDUCTOR, null, $phaseSet)));
             $this->put($sections, $this->row($supply, $transformerId, $feeder, $s['NodeId'], $terminal['NodeId'],
                 $this->phaseCode($phaseSet), 'Transformer', $mode === null ? $options['TransformerLengthM'] : self::STARTING_LINK_LENGTH_M,
-                $this->conductors($options['TransformerConductor'], $options['TransformerConductor'], $phaseSet), $options['TransformerLoadConnection']));
+                $firstConductors, $options['TransformerLoadConnection']));
             $remap[$primaryOld] = $transformerId;
             // Approved surveys place the primary transformer on the feeder-side link.
             $primarySections[$primaryOld]['SectionId'] = $mode === null ? $transformerId : $feederId;
@@ -180,6 +187,9 @@ class InstSectionGeneration
         foreach ($provenance as &$row) {
             $old = $row['section_id'];
             $row['section_id'] = $remap[$row['section_id']] ?? $row['section_id'];
+            if (isset($startingLinks[$old])) {
+                $row['starting_link_section_id'] = $startingLinks[$old];
+            }
             if (isset($staticLengths[$old])) {
                 $row['survey_length_source'] = $row['length_source'];
                 $row['length_source'] = 'workbook_static';

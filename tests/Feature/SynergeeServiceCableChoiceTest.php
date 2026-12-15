@@ -165,7 +165,7 @@ class SynergeeServiceCableChoiceTest extends TestCase
         $transfer = $this->mock(SynergeeTransfer::class);
         $transfer->shouldReceive('read')->once()->with($json)->andReturn($package);
         $inputs = ['00040701091026001.2' => ['method' => 'calculated']];
-        $transfer->shouldReceive('generate')->once()->with($package, SurveyNodeMode::POLES, $inputs)->andReturn($path);
+        $transfer->shouldReceive('generate')->once()->with($package, SurveyNodeMode::POLES, $inputs, [], false)->andReturn($path);
         try {
             $this->post(route('mdb-workflow.offline-synergee.download'), ['package' => $json, 'survey_node_mode' => SurveyNodeMode::POLES, 'meter_inputs' => $inputs])->assertDownload();
         } finally {

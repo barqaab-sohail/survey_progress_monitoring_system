@@ -16,6 +16,9 @@ class SurveyBatch extends Model
 
     public function getWorkflowLabelAttribute(): string
     {
+        if ($this->staged_workflow && $this->survey_status === 'awaiting_verification') {
+            return 'Pending Verification';
+        }
         if ($this->exports()->where('status', 'generated')->whereNull('superseded_at')->exists()) {
             return 'MDB Created';
         }
@@ -86,6 +89,19 @@ class SurveyBatch extends Model
     public function transformers()
     {
         return $this->hasMany(NetworkTransformer::class, 'batch_id');
+    }
+
+    public function transformerApprovals()
+    {
+        return $this->hasMany(TransformerApproval::class, 'batch_id');
+    }
+
+    public function scopeReadyForMdb($query)
+    {
+        return $query->where(fn ($ready) => $ready
+            ->where(fn ($full) => $full->where('survey_status', 'approved')->where('status', 'approved')->whereNotNull('approved_revision_id'))
+            ->orWhere(fn ($partial) => $partial->where('survey_status', 'awaiting_verification')
+                ->whereHas('transformerApprovals', fn ($approval) => $approval->whereNotNull('revision_id'))));
     }
 
     public function entryCorrections()

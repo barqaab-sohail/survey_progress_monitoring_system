@@ -40,6 +40,11 @@ class NetworkTransformer extends Model
         return $this->hasMany(ServiceCable::class, 'transformer_id')->orderBy('id');
     }
 
+    public function approval()
+    {
+        return $this->hasOne(TransformerApproval::class, 'transformer_id');
+    }
+
     public function consumers()
     {
         return $this->hasManyThrough(Consumer::class, NetworkSection::class, 'transformer_id', 'section_id');

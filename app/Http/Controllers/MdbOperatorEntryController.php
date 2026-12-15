@@ -596,6 +596,10 @@ class MdbOperatorEntryController extends Controller
     {
         $status = $batch->status;
         $this->snapshots->invalidate($batch);
+        $transformer = $request->route('transformer');
+        if ($batch->staged_workflow && $transformer instanceof NetworkTransformer) {
+            app(\App\Services\Mdb\TransformerApproval::class)->revoke($batch, $transformer->id);
+        }
         if ($request->attributes->get('mdb_verifier_correction')) {
             $batch->update(['status' => $status]);
         }

@@ -16,19 +16,21 @@ class SynergeeOfflineController extends Controller
 {
     public function export(Request $request, SurveyBatch $batch, WorkflowAccess $access, SynergeeTransfer $transfer)
     {
-        $access->authorize($request->user(), $batch, 'export');
-        if ($batch->staged_workflow) {
-            $access->authorize($request->user(), $batch, 'generate');
-        }
         $data = $request->validate(['transformer_id' => 'nullable|integer|min:1', 'revision_sha256' => 'required|regex:/^[a-f0-9]{64}$/D',
             'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
-        $package = DB::transaction(function () use ($request, $batch, $access, $transfer, $data) {
+        $transformerId = isset($data['transformer_id']) ? (int) $data['transformer_id'] : null;
+        $access->authorize($request->user(), $batch, 'export', $transformerId);
+        if ($batch->staged_workflow) {
+            $access->authorize($request->user(), $batch, 'generate', $transformerId);
+        }
+        $package = DB::transaction(function () use ($request, $batch, $access, $transfer, $data, $transformerId) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
-            $access->authorize($request->user(), $locked, 'export');
+            $access->authorize($request->user(), $locked, 'export', $transformerId);
             if ($locked->staged_workflow) {
-                $access->authorize($request->user(), $locked, 'generate');
+                $access->authorize($request->user(), $locked, 'generate', $transformerId);
             }
-            abort_unless($locked->approvedRevision && hash_equals($locked->approvedRevision->sha256, $data['revision_sha256']), 409, 'Survey approval changed. Reload and export its current verified revision.');
+            $revision = app(\App\Services\Mdb\ExportService::class)->assertApprovedSnapshot($locked, $transformerId);
+            abort_unless(hash_equals($revision->sha256, $data['revision_sha256']), 409, 'Transformer approval changed. Reload and export its current verified revision.');
             $package = $transfer->export($locked, isset($data['transformer_id']) ? (int) $data['transformer_id'] : null, $data['survey_node_mode'] ?? null);
             app(AuditService::class)->record($request->user(), 'mdb.synergee_json_exported', $locked, [], [
                 'revision_sha256' => $package['source']['revision_sha256'], 'snapshot_sha256' => $package['snapshot_sha256'] ?? $package['source']['revision_sha256'],
@@ -84,16 +86,23 @@ class SynergeeOfflineController extends Controller
                 'meter_inputs' => 'sometimes|array',
                 'meter_inputs.*' => 'array:method,Phase1Value,Phase2Value,Phase3Value,Phase1Value2,Phase2Value2,Phase3Value2',
                 'meter_inputs.*.*' => 'nullable|string',
+                'conductor_inputs' => 'sometimes|array',
+                'conductor_inputs.*' => 'nullable|string|max:100',
+                'conductor_confirmed' => 'sometimes|accepted',
                 'survey_node_mode' => \App\Services\Mdb\SurveyNodeMode::RULE]);
             $package = $transfer->read($request->string('package')->toString());
-            $path = $transfer->generate($package, $request->input('survey_node_mode'), $request->input('meter_inputs', []));
+            $path = $transfer->generate($package, $request->input('survey_node_mode'), $request->input('meter_inputs', []),
+                $request->input('conductor_inputs', []), $request->boolean('conductor_confirmed'));
         } catch (ValidationException $exception) {
-            if (isset($package) && $request->has('meter_inputs')) {
+            if (isset($package) && ($request->has('meter_inputs') || $request->has('conductor_inputs') || $request->has('conductor_confirmed')
+                || isset($exception->errors()['conductor_confirmed']))) {
                 $inspection = $transfer->inspect($package, null, $request->input('survey_node_mode'));
 
                 return response()->view('mdb-workflow.offline-synergee', $inspection + [
                     'packageJson' => $request->input('package'), 'gpxChecked' => false,
                     'meterInputs' => $request->input('meter_inputs', []),
+                    'conductorInputs' => $request->input('conductor_inputs', []),
+                    'conductorConfirmed' => $request->boolean('conductor_confirmed'),
                     'meterErrors' => array_merge(...array_values($exception->errors())),
                 ], 422);
             }

@@ -3,6 +3,7 @@
 namespace App\Services\Mdb;
 
 use App\Models\Mdb\GenerationInput;
+use App\Models\Mdb\Revision;
 use App\Models\Mdb\SurveyBatch;
 use App\Models\Mdb\Template;
 use App\Models\User;
@@ -31,7 +32,9 @@ class GenerationInputService
         return DB::transaction(function () use ($batch, $actor, $file, $kind) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
             app(WorkflowAccess::class)->authorize($actor, $locked, 'prepare');
-            app(ExportService::class)->assertApproved($locked);
+            $transformerId = collect(app(TransformerApproval::class)->state($locked)['items'])
+                ->first(fn ($item) => $item['approved'] && $item['revision_id'])['id'] ?? null;
+            app(ExportService::class)->assertApproved($locked, $transformerId);
             $hash = hash_file('sha256', $file->getRealPath());
             $name = mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255);
             $existing = $locked->generationInputs()->where('kind', $kind)->where('original_name', $name)->where('sha256', $hash)->first();
@@ -55,9 +58,9 @@ class GenerationInputService
         });
     }
 
-    public function manifest(SurveyBatch $batch): array
+    public function manifest(SurveyBatch $batch, ?Revision $revision = null, ?int $transformerId = null): array
     {
-        $revision = $batch->approvedRevision;
+        $revision ??= $batch->approvedRevision;
         $template = Template::find($revision->snapshot['template']['id'] ?? null);
         if (! $template) {
             throw ValidationException::withMessages(['generation_inputs' => 'An approved MDB base template is required. Ask the administrator to configure it and obtain approval of the updated survey revision.']);
@@ -75,8 +78,9 @@ class GenerationInputService
                 throw ValidationException::withMessages(['generation_inputs' => 'Add all base files required by the approved template: '.implode(', ', array_filter($required, 'is_string')).'.']);
             }
         }
+        $snapshot = $transformerId === null ? $revision->snapshot : app(TransformerSnapshotScope::class)->select($revision->snapshot, $transformerId);
         $manifest = ['approved_revision_id' => $revision->id,
-            'survey_sources' => $revision->snapshot['sources'],
+            'survey_sources' => $snapshot['sources'],
             'supporting_files' => $inputs->map->only(['id', 'kind', 'disk', 'path', 'original_name', 'sha256', 'bytes', 'uploaded_by'])->all(),
             'base_template' => $template->only(['id', 'disk', 'path', 'sha256', 'version'])];
         $this->assertUnchanged($manifest);

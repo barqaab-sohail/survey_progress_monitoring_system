@@ -79,6 +79,15 @@ export function initializeVerification(boot, root = document) {
         const current = rowFields(pair());
         $('pair-progress').textContent = current.length ? `${current.filter(field=>checked.has(field.key)).length} / ${current.length} checked` : '';
         root.querySelectorAll('input[name="revision"]').forEach(input=>input.value=state.revision);
+        if (state.transformer_approvals) {
+            const approvals = state.transformer_approvals;
+            const selected = approvals.items[state.transformer_id];
+            root.querySelectorAll('[data-transformer-approval-count]').forEach(label=>label.textContent=`${approvals.approved} of ${approvals.total} transformers approved`);
+            root.querySelectorAll('[data-transformer-approval-status]').forEach(label=>label.textContent=selected?.approved ? 'Approved' : 'Pending approval');
+            root.querySelectorAll('[data-transformer-approval-label]').forEach(label=>label.textContent=approvals.items[label.dataset.transformerApprovalLabel]?.approved ? 'Approved' : 'Pending approval');
+            root.querySelectorAll('[data-transformer-approval-button]').forEach(button=>button.disabled=busy || !selected || selected.approved || Boolean(state.issues?.length));
+            root.querySelectorAll('[data-approved-transformer-generation]').forEach(section=>section.hidden=!selected?.approved || !selected.revision_id);
+        }
         const issues = $('data-issues');
         if(issues){issues.hidden=!state.issues?.length;issues.innerHTML=(state.issues || []).length ? '<strong>Values needing correction</strong><ul>'+state.issues.map(issue=>`<li>${esc(issue.message)}</li>`).join('')+'</ul>' : '';}
     }

@@ -22,8 +22,10 @@ class SynergeeTransfer
     public function export(SurveyBatch $batch, ?int $transformerId, ?string $surveyNodeMode = null): array
     {
         // The package carries the saved survey and waypoints, plus source metadata for provenance.
-        $revision = app(ExportService::class)->assertApprovedSnapshot($batch);
-        $this->require($revision->number === $batch->revision, 'The approved revision is not the current survey revision. Reverify before export.');
+        $revision = app(ExportService::class)->assertApprovedSnapshot($batch, $transformerId);
+        if (! $batch->staged_workflow || $transformerId === null) {
+            $this->require($revision->number === $batch->revision, 'The approved revision is not the current survey revision. Reverify before export.');
+        }
         // Independently enforce integrity even if another export path has relaxed checks.
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The frozen revision checksum differs. Reverify the survey before export.');
         $selected = $this->selected($revision->snapshot, $transformerId);
@@ -242,7 +244,11 @@ class SynergeeTransfer
             }
         }
 
+        $conductorOptions = app(ConductorReview::class)->options($package);
+
         return ['package' => $package, 'surveyNodeMode' => $surveyNodeMode, 'payload' => $payload ?? null, 'issues' => $errors, 'warnings' => $warnings,
+            'conductorOptions' => $conductorOptions,
+            'conductorReview' => $payload ? app(ConductorReview::class)->inspect($payload, $conductorOptions) : [],
             'modelReadiness' => $payload ? app(ModelReadiness::class)->inspect($payload) : null];
     }
 
@@ -266,7 +272,7 @@ class SynergeeTransfer
         return null;
     }
 
-    public function generate(array $package, ?string $surveyNodeMode = null, array $meterInputs = []): string
+    public function generate(array $package, ?string $surveyNodeMode = null, array $meterInputs = [], array $conductorInputs = [], bool $conductorConfirmed = false): string
     {
         $this->require(PHP_OS_FAMILY === 'Windows', 'Local SynerGEE MDB generation requires Windows with Access DAO/ACE.');
         $timeout = max(1, (int) config('mdb_workflow.offline_timeout', 900));
@@ -274,7 +280,7 @@ class SynergeeTransfer
         $package = $this->read(json_encode($package, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
         $inspection = $this->inspect($package, null, $surveyNodeMode, $meterInputs);
         $this->require($inspection['issues'] === [], implode(' ', array_column($inspection['issues'], 'message')));
-        $payload = $inspection['payload'];
+        $payload = app(ConductorReview::class)->apply($inspection['payload'], $inspection['conductorOptions'], $conductorInputs, $conductorConfirmed);
         $directory = 'synergee-offline/'.Str::uuid();
         $disk = Storage::disk('local');
         $disk->makeDirectory($directory);

@@ -32,16 +32,16 @@ class ExportService
     public function request(SurveyBatch $batch, User $actor, ?int $transformerId = null, ?string $surveyNodeMode = null): ExportJob
     {
         if ($batch->staged_workflow) {
-            $this->access->authorize($actor, $batch, 'generate');
+            $this->access->authorize($actor, $batch, 'generate', $transformerId);
         }
-        $this->access->authorize($actor, $batch, 'export');
+        $this->access->authorize($actor, $batch, 'export', $transformerId);
 
         return DB::transaction(function () use ($batch, $actor, $transformerId, $surveyNodeMode) {
             $locked = SurveyBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
-            $this->access->authorize($actor, $locked, $locked->staged_workflow ? 'generate' : 'export');
-            $revision = $this->assertApproved($locked);
+            $this->access->authorize($actor, $locked, $locked->staged_workflow ? 'generate' : 'export', $transformerId);
+            $revision = $this->assertApproved($locked, $transformerId);
             app(\App\Services\TransformerRegistryService::class)->assertForBatch($locked, $transformerId);
-            $manifest = $locked->staged_workflow ? app(GenerationInputService::class)->manifest($locked) : [];
+            $manifest = $locked->staged_workflow ? app(GenerationInputService::class)->manifest($locked, $revision, $transformerId) : [];
             $template = Template::findOrFail($revision->snapshot['template']['id'] ?? null);
             $simple = GenerationMode::simple($revision->snapshot['configuration'] ?? []);
             if ($simple) {
@@ -93,15 +93,15 @@ class ExportService
     public function retry(ExportJob $export, User $actor): ExportJob
     {
         if ($export->batch->staged_workflow) {
-            $this->access->authorize($actor, $export->batch, 'generate');
+            $this->access->authorize($actor, $export->batch, 'generate', $export->transformer_id);
         }
-        $this->access->authorize($actor, $export->batch, 'export');
+        $this->access->authorize($actor, $export->batch, 'export', $export->transformer_id);
 
         return DB::transaction(function () use ($export, $actor) {
             $batch = SurveyBatch::whereKey($export->batch_id)->lockForUpdate()->firstOrFail();
-            $this->access->authorize($actor, $batch, $batch->staged_workflow ? 'generate' : 'export');
+            $this->access->authorize($actor, $batch, $batch->staged_workflow ? 'generate' : 'export', $export->transformer_id);
             $locked = ExportJob::whereKey($export->id)->lockForUpdate()->firstOrFail();
-            $revision = $this->assertApproved($batch);
+            $revision = $this->assertApproved($batch, $locked->transformer_id);
             $this->assertGenerationInputs($locked, $batch);
             $this->require($revision->id === $locked->revision_id && ! $locked->superseded_at, 'Export belongs to a superseded revision. Request export of the current approval.');
             $this->require(in_array($locked->status, ['failed', 'worker_not_configured'], true), 'Only failed exports or exports waiting for a worker can be retried.');
@@ -122,7 +122,7 @@ class ExportService
             $job = DB::transaction(function () use ($id, $metadata) {
                 $batch = SurveyBatch::whereKey($metadata->batch_id)->lockForUpdate()->firstOrFail();
                 $job = ExportJob::whereKey($id)->lockForUpdate()->firstOrFail();
-                if ($job->superseded_at || $batch->approved_revision_id !== $job->revision_id) {
+                if (! $this->isCurrent($job, $batch)) {
                     $job->update(['status' => 'superseded', 'superseded_at' => $job->superseded_at ?? now('UTC')]);
 
                     return null;
@@ -133,7 +133,7 @@ class ExportService
                 if ($job->status === 'running' && $job->started_at?->gt(now('UTC')->subSeconds((int) config('mdb_workflow.export.timeout', 180) + 60))) {
                     return null;
                 }
-                $this->assertApproved($batch);
+                $this->assertApproved($batch, $job->transformer_id);
                 $this->assertGenerationInputs($job, $batch);
                 $job->update(['status' => 'running', 'started_at' => now('UTC'), 'attempts' => $job->attempts + 1]);
 
@@ -163,12 +163,12 @@ class ExportService
             DB::transaction(function () use ($job, $output, $readback, $result) {
                 $batch = SurveyBatch::whereKey($job->batch_id)->lockForUpdate()->firstOrFail();
                 $locked = ExportJob::whereKey($job->id)->lockForUpdate()->firstOrFail();
-                if ($locked->superseded_at || $batch->approved_revision_id !== $locked->revision_id) {
+                if (! $this->isCurrent($locked, $batch)) {
                     $locked->update(['status' => 'superseded', 'superseded_at' => now('UTC'), 'log' => 'Approval changed while the worker was running; artifact withheld.']);
 
                     return;
                 }
-                $this->assertApproved($batch);
+                $this->assertApproved($batch, $locked->transformer_id);
                 $this->assertGenerationInputs($locked, $batch);
                 $path = 'mdb-workflow/exports/'.$locked->id.'/approved.mdb';
                 $stream = fopen($output, 'rb');
@@ -200,12 +200,13 @@ class ExportService
         }
     }
 
-    public function assertApproved(SurveyBatch $batch): Revision
+    public function assertApproved(SurveyBatch $batch, ?int $transformerId = null): Revision
     {
-        $revision = $this->assertApprovedSnapshot($batch);
+        $revision = $this->assertApprovedSnapshot($batch, $transformerId);
         $batch->loadMissing('sources.driveStoredFile');
         $sourceRecords = $batch->sources->keyBy('id');
-        foreach ($revision->snapshot['sources'] ?? [] as $source) {
+        $snapshot = $transformerId === null ? $revision->snapshot : app(TransformerSnapshotScope::class)->select($revision->snapshot, $transformerId);
+        foreach ($snapshot['sources'] ?? [] as $source) {
             $record = $sourceRecords->get($source['id'] ?? null);
             $this->require($record instanceof SourceFile && $record->batch_id === $batch->id
                 && $record->disk === $source['disk'] && $record->path === $source['path']
@@ -231,8 +232,28 @@ class ExportService
     }
 
     /** Validate approval and live database records without opening source files. */
-    public function assertApprovedSnapshot(SurveyBatch $batch): Revision
+    public function assertApprovedSnapshot(SurveyBatch $batch, ?int $transformerId = null): Revision
     {
+        $individual = $batch->staged_workflow && $transformerId !== null
+            && $batch->transformerApprovals()->where('transformer_id', $transformerId)->whereNotNull('revision_id')->exists();
+        if ($individual) {
+            $revision = app(TransformerApproval::class)->revision($batch, $transformerId);
+            $this->require($revision && $revision->batch_id === $batch->id, 'Approve the selected transformer before generating its MDB.');
+            $this->require($batch->decisions()->where('revision_id', $revision->id)->where('decision', 'approve')
+                ->whereNotIn('decided_by', $batch->entry_actor_ids ?? [])->exists(), 'A separate Data Verifier must approve this transformer.');
+            $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The approved transformer revision checksum differs.');
+            $scope = app(TransformerSnapshotScope::class);
+            $frozen = $scope->select($revision->snapshot, $transformerId);
+            $live = $this->snapshots->transformerSnapshot($batch, $transformerId);
+            // Other transformers may advance the batch revision. Generation files
+            // are separately frozen and verified by the export's input manifest.
+            unset($frozen['batch']['revision'], $frozen['generation_inputs'], $live['batch']['revision'], $live['generation_inputs']);
+            $this->require(hash_equals($this->snapshots->hash($frozen), $this->snapshots->hash($live)),
+                'This transformer or its engineering inputs changed after approval. Reverification is required.');
+            app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($frozen['transformers'][0]));
+
+            return $revision;
+        }
         $revision = $batch->approvedRevision;
         $this->require($batch->status === 'approved' && $revision !== null && $revision->batch_id === $batch->id, 'Final MDB export requires a current approved immutable revision.');
         foreach ($revision->snapshot['transformers'] ?? [] as $transformer) {
@@ -248,6 +269,16 @@ class ExportService
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($this->snapshots->snapshot($batch))), 'Survey data or project settings differ from the approved revision. Reverification is required.');
 
         return $revision;
+    }
+
+    public function isCurrent(ExportJob $export, SurveyBatch $batch): bool
+    {
+        if ($export->superseded_at) return false;
+        try {
+            return $this->assertApprovedSnapshot($batch, $export->transformer_id)->id === $export->revision_id;
+        } catch (ValidationException) {
+            return false;
+        }
     }
 
     private function require(bool $condition, string $message): void
