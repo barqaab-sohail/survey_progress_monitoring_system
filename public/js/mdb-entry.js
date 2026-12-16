@@ -355,7 +355,7 @@ function initialize(boot) {
     function renderLists() {
         if($('entry-transformer-tabs')){
             $('entry-transformer-tabs').hidden=!data.transformers.length;
-            $('entry-transformer-tabs').innerHTML=data.transformers.map(t=>`<button type="button" class="btn btn-sm btn-light" data-entry-switch-transformer="${t.id}" aria-pressed="${t.id===Number(activeId)}" ${busy ? 'disabled' : ''}>${esc(t.code)}</button>`).join('');
+            $('entry-transformer-tabs').innerHTML=data.transformers.map(t=>`<button type="button" class="btn btn-sm btn-light" data-entry-switch-transformer="${t.id}" aria-pressed="${t.id===Number(activeId)}" ${busy ? 'disabled' : ''}><span>${esc(t.code)}</span><small>${esc(t.entry_status_label)}</small></button>`).join('');
         }
         if($('entry-transformer-list')){
             $('entry-transformer-count').textContent=String(data.transformers.length);

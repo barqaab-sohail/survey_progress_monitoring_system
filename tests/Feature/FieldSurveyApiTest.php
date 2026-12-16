@@ -95,6 +95,9 @@ class FieldSurveyApiTest extends TestCase
         $this->postJson('/api/v1/field/surveys/sync', $data)->assertForbidden();
         $this->leader->update(['allow_consumer_service_cables' => true]);
         $this->getJson('/api/v1/field/bootstrap')->assertOk()->assertJsonPath('capabilities.service_cable_entry', true);
+        $missingPhase = $data;
+        $missingPhase['service_cables'][0]['phase'] = null;
+        $this->postJson('/api/v1/field/surveys/sync', $missingPhase)->assertUnprocessable()->assertJsonValidationErrors('service_cables.0.phase');
         $this->postJson('/api/v1/field/surveys/sync', $data)->assertCreated();
         $saved = FieldSurvey::where('client_uuid', $data['client_uuid'])->firstOrFail();
         $this->assertCount(1, $saved->service_cables);
@@ -107,6 +110,38 @@ class FieldSurveyApiTest extends TestCase
         unset($data['service_cables']);
         $this->postJson('/api/v1/field/surveys/sync', $data)->assertOk();
         $this->assertSame('010', $saved->fresh()->service_cables[0]['gps_waypoint']);
+    }
+
+    public function test_unchanged_legacy_mobile_cable_without_phase_can_sync_but_an_edit_requires_phase(): void
+    {
+        $this->leader->update(['allow_consumer_service_cables' => true]);
+        $data = $this->payload('draft');
+        $transformer = Transformer::create(['feeder_id' => $this->feeder->id, 'transformer_code' => 'LEGACY-CABLE',
+            'capacity_kva' => 50, 'latitude' => 34.1, 'longitude' => 73.2]);
+        $data['transformer_id'] = $transformer->id;
+        $data['transformer_code'] = $transformer->transformer_code;
+        foreach ($data['rows'] as &$row) {
+            $row['conductor_r'] = 'ANT';
+            $row['pole_height_ft'] = 36;
+        }
+        unset($row);
+        $data['rows'][1]['consumers'] = ['rs' => 1];
+        $data['service_cables'] = [['cable_id' => (string) Str::uuid(), 'pole_row_id' => $data['rows'][1]['row_id'],
+            'category' => 'rs', 'consumer_number' => 1, 'group' => '01', 'date' => today()->toDateString(), 'gps_waypoint' => '010',
+            'phase' => 'R', 'conductor_code' => 'PVC 7/0.052']];
+        $this->postJson('/api/v1/field/surveys/sync', $data)->assertCreated();
+        $saved = FieldSurvey::where('client_uuid', $data['client_uuid'])->firstOrFail();
+        $data['service_cables'][0]['phase'] = null;
+        $saved->update(['service_cables' => $data['service_cables']]);
+        $data['base_revision'] = $saved->revision;
+        $data['remarks'] = 'Updated survey remarks';
+        $this->postJson('/api/v1/field/surveys/sync', $data)->assertOk();
+        $data['base_revision'] = $saved->fresh()->revision;
+        $data['service_cables'][0]['gps_waypoint'] = '011';
+        $this->postJson('/api/v1/field/surveys/sync', $data)->assertUnprocessable()->assertJsonValidationErrors('service_cables.0.phase');
+        $data['service_cables'][0]['phase'] = 'R';
+        $this->postJson('/api/v1/field/surveys/sync', $data)->assertOk();
+        $this->assertSame('011', $saved->fresh()->service_cables[0]['gps_waypoint']);
     }
 
     public function test_mobile_service_cable_route_is_saved_with_server_calculated_length(): void

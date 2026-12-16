@@ -41,7 +41,8 @@ class MdbServiceCableController extends Controller
         // Meter survey identity and uploaded sources come from its starting pole.
         $request->merge(['group_number' => $pole->group_number, 'row_date' => $pole->row_date?->format('Y-m-d'),
             'gpx_source_id' => $pole->gpx_source_id, 'source_pdf_id' => $pole->source_pdf_id]);
-        $data = $request->validate(['revision' => 'required|integer'] + app(ServiceCableService::class)->rules());
+        $data = $request->validate(['revision' => 'required|integer'] + app(ServiceCableService::class)->rules(requirePhase: true),
+            ['phase.required' => 'Select the recorded meter phase before saving this service cable.']);
         unset($data['revision']);
         $data = app(\App\Services\ServiceCableRoute::class)->normalize($data);
         $data['composite_identifier'] = app(SurveyWaypoint::class)->compose($data['group_number'], $data['row_date'], $data['waypoint_reference'],

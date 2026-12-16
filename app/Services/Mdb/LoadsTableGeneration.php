@@ -58,7 +58,7 @@ class LoadsTableGeneration
                         $pvConnections[] = $connection + ['section_id' => $connectionId];
                     }
                 }
-                $parts = [];
+                $parts = $categoryCounts = [];
                 foreach ($survey['consumers'] ?? [] as $consumer) {
                     if (($consumer['count'] ?? null) === null) {
                         $unknown = $this->emptyRow($id, $base);
@@ -77,6 +77,7 @@ class LoadsTableGeneration
                         continue;
                     }
                     $category = $consumer['category'];
+                    $categoryCounts[$category] = ($categoryCounts[$category] ?? 0) + (int) $count;
                     $assigned = $byCategory[$category] ?? [];
                     $counts = array_fill_keys(self::PHASES, 0);
                     if ($mode === SurveyNodeMode::POLES && $available !== []) {
@@ -229,6 +230,9 @@ class LoadsTableGeneration
                         }
                     }
                 }
+                if ($zeroFillBlankDemand && ($categoryCounts !== [] || $pvConnections !== [])) {
+                    $rows[$id]['Description'] = $this->consumerSummary($categoryCounts, count($pvConnections), $label);
+                }
             }
         }
 
@@ -262,6 +266,25 @@ class LoadsTableGeneration
         unset($row);
 
         return $result;
+    }
+
+    private function consumerSummary(array $counts, int $pvCount, string $label): string
+    {
+        $parts = ['Total='.array_sum($counts)];
+        foreach (EngineeringConfiguration::CATEGORIES as $category) {
+            if (isset($counts[$category])) {
+                $parts[] = strtoupper($category).'='.$counts[$category];
+            }
+        }
+        // The consumer total excludes PV installations, which are listed separately.
+        $pv = $pvCount > 0 ? ' | PV='.$pvCount : '';
+        $summary = implode(', ', $parts).$pv;
+        if (strlen($summary) > 100) {
+            $summary = implode(',', $parts).str_replace(' ', '', $pv);
+        }
+        $this->check(strlen($summary) <= 100, $label.': the consumer summary exceeds the MDB 100-character field limit.');
+
+        return $summary;
     }
 
     private function connectionShares(array $connection, ?string $mode): array

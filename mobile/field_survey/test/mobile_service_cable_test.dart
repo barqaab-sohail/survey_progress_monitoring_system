@@ -11,16 +11,18 @@ import 'models_test.dart' show newSurvey;
 
 SurveyRecord meterSurvey() {
   final r = newSurvey();
-  for (final n in [1, 2]) {
-    r.rows.add(
-      SurveyRecord.newRow(r.data['survey_date'])..addAll({
+  final start = SurveyRecord.newRow(r.data['survey_date']);
+  start.addAll({'group': '01', 'gps_waypoint': '001', 'conductor_r': 'ANT'});
+  r.rows.add(start);
+  r.rows.add(
+    SurveyRecord.newRow(r.data['survey_date'], pairId: start['pair_id'])
+      ..addAll({
         'se': 'E',
         'group': '01',
-        'gps_waypoint': '00$n',
-        'consumers': {'rs': n == 2 ? '23' : '0'},
+        'gps_waypoint': '002',
+        'consumers': {'rs': '23'},
       }),
-    );
-  }
+  );
   return r;
 }
 
@@ -124,10 +126,30 @@ void main() {
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pump();
+      expect(r.serviceCables, isEmpty);
+      expect(
+        find.text('Select the recorded meter phase before saving.'),
+        findsOneWidget,
+      );
+      Future<void> choosePhase() async {
+        final input = find.byKey(const ValueKey('phase:'));
+        await tester.ensureVisible(input);
+        await tester.tap(input);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('R').last);
+        await tester.pumpAndSettle();
+      }
+
+      await choosePhase();
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pump();
       expect(r.serviceCables.length, 1);
+      expect(r.serviceCables[0]['phase'], 'R');
       expect(r.serviceCables[0]['gps_waypoint'], '003');
       expect(r.serviceCables[0]['pole_row_id'], r.rows[1]['row_id']);
       expect(find.text('Consumer 2 of 23 · RS'), findsOneWidget);
+      await choosePhase();
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pump();

@@ -8,6 +8,7 @@ use App\Services\FeederKmzService;
 use App\Services\FeederKmzHistoryService;
 use App\Services\FeederKmzPreviewService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class FeederKmzController extends Controller
 {
@@ -29,6 +30,24 @@ class FeederKmzController extends Controller
         $record = $history->create($feeder, $request->user());
         return response()->download($history->path($record), $record->filename,
             ['Content-Type' => 'application/vnd.google-earth.kmz', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function exportTransformer(Request $request, Feeder $feeder, FeederKmzService $service)
+    {
+        abort_unless($request->user()->hasAnyRole(['super_admin', 'project_manager']), 403);
+        try {
+            $data = $request->validate(['transformer_id' => 'required|integer|min:1']);
+            $transformer = $feeder->transformers()->findOrFail($data['transformer_id']);
+            $path = $service->exportTransformer($feeder, $transformer);
+        } catch (ValidationException $exception) {
+            throw $exception->redirectTo(route('feeder-kmz.index', ['feeder_id' => $feeder->id]));
+        }
+
+        $code = preg_replace('/[^A-Za-z0-9_-]/', '_', $transformer->transformer_code);
+        $feederCode = preg_replace('/[^A-Za-z0-9_-]/', '_', $feeder->feeder_code);
+
+        return response()->download($path, 'Transformer_'.$code.'_Feeder_'.$feederCode.'_Approved_LT.kmz',
+            ['Content-Type' => 'application/vnd.google-earth.kmz', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }
 
     public function preview(Request $request, Feeder $feeder, FeederKmzPreviewService $preview)

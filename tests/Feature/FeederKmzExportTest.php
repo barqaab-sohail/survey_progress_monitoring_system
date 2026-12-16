@@ -142,6 +142,60 @@ class FeederKmzExportTest extends TestCase
         $this->assertStringContainsString('Multiple approved LT surveys', implode(' ', $prepared['warnings']));
     }
 
+    public function test_single_transformer_download_contains_only_its_approved_lt_network(): void
+    {
+        $this->approvedLtBatch();
+        $this->approvedLtBatch('OTHER-APPROVED');
+        $this->approvedLtBatch('RETURNED')->update(['status' => 'returned']);
+        $selected = $this->feeder->transformers()->where('transformer_code', 'OLD-001')->sole();
+        $index = route('feeder-kmz.index', ['feeder_id' => $this->feeder->id]);
+        $url = route('feeder-kmz.transformer.export', [$this->feeder, 'transformer_id' => $selected->id]);
+
+        $this->actingAs($this->admin)->get($index)->assertOk()->assertSee('Export single transformer KMZ')
+            ->assertSee('Export current HT + approved LT')
+            ->assertSee(route('feeder-kmz.transformer.export', $this->feeder));
+        // The separate LT file only uses the approved survey geometry.
+        Storage::disk('local')->put($this->baseline()->stored_path, 'changed HT baseline');
+        $download = $this->get($url)->assertOk()->assertDownload('Transformer_OLD-001_Feeder_0012_Approved_LT.kmz');
+        $path = $download->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        try {
+            $this->assertTrue($zip->open($path));
+            $this->assertSame(1, $zip->numFiles);
+            $xml = $zip->getFromName('doc.kml');
+            $this->assertStringContainsString('Transformer OLD-001', $xml);
+            $this->assertStringNotContainsString('OTHER-APPROVED', $xml);
+            $this->assertStringNotContainsString('ht-line', $xml);
+            $doc = new \DOMDocument;
+            $this->assertTrue($doc->loadXML($xml));
+            $xpath = new \DOMXPath($doc);
+            $this->assertSame(2, $xpath->query('//*[local-name()="LineString"]')->length);
+            $this->assertSame(3, $xpath->query('//*[local-name()="Point"]')->length);
+        } finally {
+            $zip->close();
+            @unlink($path);
+        }
+        $this->assertDatabaseCount('feeder_kmz_exports', 0);
+        $this->actingAs($this->leader)->get($url)->assertForbidden();
+    }
+
+    public function test_single_transformer_download_rejects_other_feeders_and_surveys_without_current_approval(): void
+    {
+        $batch = $this->approvedLtBatch();
+        $selected = $this->feeder->transformers()->sole();
+        $otherFeeder = $this->feeder->replicate();
+        $otherFeeder->feeder_code = '0024';
+        $otherFeeder->save();
+        $foreign = $otherFeeder->transformers()->create(['transformer_code' => 'FOREIGN', 'longitude' => 73, 'latitude' => 34]);
+        $this->actingAs($this->admin)->getJson(route('feeder-kmz.transformer.export', [$this->feeder, 'transformer_id' => $foreign->id]))->assertNotFound();
+
+        $url = route('feeder-kmz.transformer.export', [$this->feeder, 'transformer_id' => $selected->id]);
+        $batch->update(['revision' => 2]);
+        $this->getJson($url)->assertUnprocessable()->assertJsonValidationErrors('transformer_id')->assertSee('outdated');
+        $batch->update(['status' => 'returned']);
+        $this->getJson($url)->assertUnprocessable()->assertJsonValidationErrors('transformer_id');
+    }
+
     public function test_dedicated_and_unsurveyed_transformers_do_not_require_lt_geometry(): void
     {
         $this->approvedLtBatch();

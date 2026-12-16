@@ -60,7 +60,7 @@ class MdbLoadsTableGenerationTest extends TestCase
         $this->assertNotSame($byId['00040708081026029.1']['SectionId'], $byId['00040708081026029.10']['SectionId']);
         foreach ($rows as $row) {
             $this->assertCount(20, $row);
-            $this->assertSame('', $row['Description']);
+            $this->assertSame($row['SectionId'] === $pole['SectionId'] ? 'Total=14, SC=14' : '', $row['Description']);
             $this->assertSame(0.75, $row['CapacityFactor']);
             foreach ([1, 2, 3] as $phase) {
                 $value = $row['Phase'.$phase.'Customers'];
@@ -133,6 +133,7 @@ class MdbLoadsTableGenerationTest extends TestCase
         $byId = array_column($rows, null, 'SectionId');
         $poleId = '00040708081026029';
         $pvId = $poleId.'.1';
+        $this->assertSame('Total=0 | PV=1', $byId[$poleId]['Description']);
         foreach ([$poleId, $pvId] as $id) {
             $this->assertEqualsWithDelta(1 / 3, $byId[$id]['Phase1Customers'], 1e-8);
             $this->assertEqualsWithDelta(1 / 3, $byId[$id]['Phase2Customers'], 1e-8);

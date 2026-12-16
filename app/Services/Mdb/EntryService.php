@@ -29,6 +29,9 @@ class EntryService
             'transformers.entryRows', 'transformers.sections.consumers', 'transformers.pvRecords', 'transformers.serviceCables']);
         $feeder = $batch->feeder;
         $lengthMethod = SpanLengthMethod::fromConfiguration(Configuration::where('project_id', $batch->project_id)->first()?->toArray());
+        $workflowStatus = $batch->staged_workflow ? $batch->survey_status : $batch->status;
+        $approvals = $batch->staged_workflow && $workflowStatus === 'awaiting_verification'
+            ? app(TransformerApproval::class)->state($batch)['items'] : [];
 
         return ['batch_id' => $batch->id, 'revision' => $batch->revision, 'status' => $batch->status,
             'span_length_reviews' => $batch->transformers->flatMap(fn ($t) => app(SpanElevationReview::class)->transformer([
@@ -63,6 +66,14 @@ class EntryService
             'transformers' => $batch->transformers->map(fn ($transformer) => app(SurveyWaypoint::class)->transformerLocation(app(TransformerRegistryService::class)->freeze([
                 'id' => $transformer->id, 'code' => $transformer->code, 'capacity_kva' => $transformer->capacity_kva,
                 'source_waypoint_id' => $transformer->source_waypoint_id, 'header' => $transformer->header,
+                'entry_status_label' => match (true) {
+                    $workflowStatus === 'approved' || ($approvals[$transformer->id]['approved'] ?? false) => 'Approved',
+                    in_array($workflowStatus, ['submitted', 'awaiting_verification'], true) => 'Submitted for verification',
+                    $workflowStatus === 'returned' => 'Returned for correction',
+                    ! empty($transformer->header['manually_verified']) && $transformer->entryRows->isNotEmpty()
+                        && $transformer->entryRows->every('manually_verified') => 'Checked and saved',
+                    default => 'Draft',
+                },
                 'rows' => $transformer->entryRows->map->surveyData()->values()->all(),
                 'legacy_sections' => $transformer->sections->filter(fn ($section) => ! ($section->original_entry['entry_rows_managed'] ?? false))->values()->toArray(),
                 'pv_records' => $transformer->pvRecords->toArray(),

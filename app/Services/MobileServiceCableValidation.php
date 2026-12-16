@@ -33,13 +33,15 @@ class MobileServiceCableValidation
         ] + app(ServiceCableRoute::class)->rules('service_cables.*');
     }
 
-    public function assertValid(array $data): void
+    /** Passing saved cables requires a phase on new or changed records during entry. */
+    public function assertValid(array $data, ?array $savedCables = null): void
     {
         Validator::make($data, $this->rules())->validate();
         app(ServiceCableRoute::class)->normalizeMany($data['service_cables'] ?? []);
         $errors = $slots = $meters = [];
         $identity = fn ($row) => ($row['group'] ?? '').'|'.($row['date'] ?? '').'|'.($row['gps_waypoint'] ?? '');
         $rows = $data['rows'] ?? [];
+        $savedById = collect($savedCables)->keyBy('cable_id');
         foreach ($data['service_cables'] ?? [] as $i => $cable) {
             $pole = collect($rows)->firstWhere('row_id', $cable['pole_row_id']);
             $prefix = "service_cables.$i";
@@ -58,7 +60,12 @@ class MobileServiceCableValidation
                 $errors[$prefix.'.gps_waypoint'] = 'This waypoint is already used by a pole or meter.';
             }
             $meters[$key] = true;
-            if (!empty($cable['phase'])) {
+            if (blank($cable['phase'] ?? null)) {
+                $previous = $savedById->get($cable['cable_id']);
+                if ($savedCables !== null && ($previous === null || ($previous + ['phase' => null]) != ($cable + ['phase' => null]))) {
+                    $errors[$prefix.'.phase'] = 'Select the recorded meter phase before saving this service cable.';
+                }
+            } else {
                 $single = in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true);
                 if (($single && strlen($cable['phase']) !== 1) || (!$single && $cable['phase'] !== 'RYB')) {
                     $errors[$prefix.'.phase'] = 'The meter phase must match its consumer category.';

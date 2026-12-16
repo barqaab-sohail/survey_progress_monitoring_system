@@ -136,6 +136,34 @@ class ServiceCableExcelExportTest extends TestCase
         }
     }
 
+    public function test_phase_type_totals_include_cables_with_a_known_category_and_no_recorded_phase(): void
+    {
+        $base = ['pole_row_id' => 'pole', 'gps_waypoint' => '002', 'consumer_number' => 1, 'category' => 'rs'];
+        $this->survey($this->feeder, 'TR-PHASES', [
+            ['phase' => 'R', 'measured_length_m' => 10] + $base,
+            ['phase' => null, 'measured_length_m' => 20] + $base,
+            ['phase' => null, 'category' => 'rl', 'measured_length_m' => 30] + $base,
+            ['phase' => null, 'category' => 'pv', 'measured_length_m' => 40] + $base,
+        ]);
+        $book = app(ServiceCableExcelExport::class)->workbook($this->feeder);
+
+        try {
+            $consumer = $book->getSheetByName('Consumer Sheet');
+            $this->assertSame([1, 0, 0], $consumer->rangeToArray('B8:D8', null, true, false)[0]);
+            $this->assertSame([2, 1], $consumer->rangeToArray('F8:G8', null, true, false)[0]);
+            $this->assertStringContainsString('3 missing phase (1 single-phase).', $consumer->getCell('K8')->getValue());
+            $this->assertStringContainsString('1 outside phase totals.', $consumer->getCell('K8')->getValue());
+            $this->assertSame([100.0, 30.0, 30.0], $book->getSheetByName('Length')->rangeToArray('D3:F3', null, true, false)[0]);
+            $details = $book->getSheetByName('Service Cable Records');
+            $this->assertSame([['R'], [null], [null], [null]], $details->rangeToArray('O2:O5'));
+            $this->assertSame([['Phase status'], ['Recorded'], ['Missing phase'], ['Missing phase'], ['Missing phase']],
+                $details->rangeToArray('AD1:AD5'));
+            $this->assertSame('A1:AD5', $details->getAutoFilter()->getRange());
+        } finally {
+            $book->disconnectWorksheets();
+        }
+    }
+
     public function test_pdf_saved_cables_are_included_without_batch_approval(): void
     {
         $this->survey($this->feeder, 'MOBILE-TR', $this->cables(1));

@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Feeder;
 use App\Models\FieldSurvey;
 use App\Models\Mdb\NetworkTransformer;
+use App\Services\Mdb\EngineeringConfiguration;
+use App\Services\Mdb\EntryLookups;
 use App\Support\FieldTransformerIdentity;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -112,23 +114,40 @@ class ServiceCableExcelExport
         }
         $filename ??= $this->filename($feeder);
         $index = 0;
+        $consumerRowHeight = $consumer->getRowDimension(8)->getRowHeight();
+        $threePhaseCategories = array_diff(EngineeringConfiguration::CATEGORIES, EntryLookups::SINGLE_PHASE_CONSUMERS);
         foreach ($groups as $cables) {
             $first = $cables->first();
-            $single = $cables->whereIn('phase', ['R', 'Y', 'B']);
-            $three = $cables->where('phase', 'RYB');
+            $withoutPhase = $cables->filter(fn ($cable) => blank($cable['phase']));
+            $unassignedSingle = $withoutPhase->whereIn('category', EntryLookups::SINGLE_PHASE_CONSUMERS);
+            $single = $cables->whereIn('phase', ['R', 'Y', 'B'])->concat($unassignedSingle);
+            $three = $cables->where('phase', 'RYB')->concat($withoutPhase->whereIn('category', $threePhaseCategories));
             $unknown = $cables->whereNull('length_m')->count();
+            $remarks = [$cables->count().' saved cables; '.$unknown.' without length.'];
+            if ($withoutPhase->isNotEmpty()) {
+                $missing = $withoutPhase->count().' missing phase';
+                if ($unassignedSingle->isNotEmpty()) {
+                    $missing .= ' ('.$unassignedSingle->count().' single-phase)';
+                }
+                $remarks[] = $missing.'.';
+            }
+            $unclassified = $cables->count() - $single->count() - $three->count();
+            if ($unclassified > 0) {
+                $remarks[] = $unclassified.' outside phase totals.';
+            }
             $row = 3 + $index;
             $lengths->duplicateStyle($lengths->getStyle('A3:F3'), 'A'.$row.':F'.$row);
             $this->row($lengths, $row, [$index + 1, $first['transformer'], $filename,
                 $this->sum($cables), $this->sum($single), $this->sum($three)]);
             $row = 8 + $index;
             $consumer->duplicateStyle($consumer->getStyle('A8:K8'), 'A'.$row.':K'.$row);
-            $consumer->getRowDimension($row)->setRowHeight($consumer->getRowDimension(8)->getRowHeight());
+            $consumer->getRowDimension($row)->setRowHeight(count($remarks) > 1 ? max(44, $consumerRowHeight) : $consumerRowHeight);
             $ratings = $cables->pluck('rating')->filter(fn ($rating) => $rating !== null && $rating !== '')->unique();
             $this->row($consumer, $row, [$first['transformer'], $single->where('phase', 'R')->count(),
                 $single->where('phase', 'Y')->count(), $single->where('phase', 'B')->count(),
                 $ratings->count() === 1 ? (float) $ratings->first() : null, $single->count(), $three->count(),
-                null, null, null, $cables->count().' saved cables; '.$unknown.' without length. Counts include recorded service cables only.']);
+                null, null, null, implode(' ', $remarks)]);
+            $consumer->getStyle('K'.$row)->getAlignment()->setWrapText(true);
             $index++;
         }
         $this->cell($lengths, 'A'.$footer, 'Total recorded length (m)');
@@ -139,20 +158,28 @@ class ServiceCableExcelExport
             'Consumer category', 'Consumer number', 'Consumer reference', 'Meter number', 'Starting pole waypoint', 'Meter waypoint',
             'Phase', 'Cable conductor', 'Service cable length (m)', 'Length source', 'Length evidence', 'Route point count', 'Remarks',
             'Survey group', 'Cable observation date', 'Meter waypoint reference', 'Recorded measured length (m)',
-            'Saved mapped route length (m)', 'Source PDF ID', 'PDF page', 'PDF row / reference',
+            'Saved mapped route length (m)', 'Source PDF ID', 'PDF page', 'PDF row / reference', 'Phase status',
         ]);
         foreach ($records as $i => $record) {
-            $this->row($details, $i + 2, [$record['record_id'], $feeder->feeder_code, $feeder->feeder_name, $record['transformer'],
+            $row = $i + 2;
+            $phaseMissing = blank($record['phase']);
+            $this->row($details, $row, [$record['record_id'], $feeder->feeder_code, $feeder->feeder_name, $record['transformer'],
                 $record['survey_date'], $record['status'], $record['source'], $record['source_id'], $record['category'],
                 $record['consumer_number'], $record['consumer_reference'], $record['meter_number'], $record['pole'],
                 $record['meter_waypoint'], $record['phase'], $record['conductor'], $record['length_m'], $record['length_source'],
                 $record['evidence'], count($record['route_points']), $record['remarks'], $record['group'], $record['cable_date'],
                 $record['waypoint_reference'], $record['measured_length_m'], $record['route_length_m'], $record['source_pdf_id'],
-                $record['source_page'], $record['source_row']]);
+                $record['source_page'], $record['source_row'], $phaseMissing ? 'Missing phase' : 'Recorded']);
+            if ($phaseMissing) {
+                $details->getStyle('AD'.$row)->applyFromArray([
+                    'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'FFF2CC']],
+                    'font' => ['bold' => true, 'color' => ['rgb' => '684A00']],
+                ]);
+            }
         }
         $details->getStyle('Q2:Q'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
         $details->getStyle('Y2:Z'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
-        $details->setAutoFilter('A1:AC'.max(1, $records->count() + 1));
+        $details->setAutoFilter('A1:AD'.max(1, $records->count() + 1));
         $book->setActiveSheetIndex(1);
 
         return $book;

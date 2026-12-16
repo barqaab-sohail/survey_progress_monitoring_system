@@ -53,6 +53,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/service-cable-exports/{feeder}/download', [\App\Http\Controllers\ServiceCableExportController::class, 'download'])->name('service-cable-exports.download');
     Route::get('/feeder-kmz', [\App\Http\Controllers\FeederKmzController::class, 'index'])->name('feeder-kmz.index');
     Route::get('/feeder-kmz/{feeder}/download', [\App\Http\Controllers\FeederKmzController::class, 'export'])->name('feeder-kmz.export');
+    Route::get('/feeder-kmz/{feeder}/transformer/download', [\App\Http\Controllers\FeederKmzController::class, 'exportTransformer'])->name('feeder-kmz.transformer.export');
     Route::get('/feeder-kmz/{feeder}/preview', [\App\Http\Controllers\FeederKmzController::class, 'preview'])->name('feeder-kmz.preview');
     Route::get('/feeder-kmz-history/{export}', [\App\Http\Controllers\FeederKmzController::class, 'showHistory'])->name('feeder-kmz.history');
     Route::get('/feeder-kmz-history/{export}/download', [\App\Http\Controllers\FeederKmzController::class, 'downloadHistory'])->name('feeder-kmz.history.download');

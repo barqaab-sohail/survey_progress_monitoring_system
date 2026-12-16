@@ -82,7 +82,9 @@ test('saved transformer buttons switch draft entry directly and retain unsaved f
     const boot=dom.window.mdbEntryBoot;
     boot.pdfjs_url=pathToFileURL(path.resolve('tmp/mdb-entry-qa/readonly-pdf-stub.mjs')).href;
     const first=boot.transformers[0],second=structuredClone(first);
+    first.entry_status_label='Checked and saved';
     second.id=first.id+100;second.code='T-SECOND';second.rows=[];
+    second.entry_status_label='Draft';
     second.header={...second.header,pdf_source_id:boot.sources.find(s=>s.kind==='pdf').id,pdf_start_page:6};
     boot.transformers=[first,second];boot.active_transformer_id=first.id;
     if(!d.getElementById('entry-transformer-tabs')){
@@ -99,6 +101,8 @@ test('saved transformer buttons switch draft entry directly and retain unsaved f
     const tabs=d.getElementById('entry-transformer-tabs');
     const button=id=>tabs.querySelector(`[data-entry-switch-transformer="${id}"]`);
     assert.equal(tabs.children.length,2);
+    assert.equal(button(first.id).querySelector('small').textContent,'Checked and saved');
+    assert.equal(button(second.id).querySelector('small').textContent,'Draft');
     assert.equal(button(first.id).getAttribute('aria-pressed'),'true');
     d.getElementById('entry-transformer-panel').open=false;
     button(second.id).click();await settle();

@@ -137,6 +137,13 @@ class _MobileServiceCableEntryState extends State<MobileServiceCableEntry> {
     if (!widget.enabled || pole == null) {
       return;
     }
+    if (phase.isEmpty) {
+      setState(() {
+        message = 'Select the recorded meter phase before saving.';
+        failed = true;
+      });
+      return;
+    }
     final original = editingId == null
         ? null
         : cables.where((c) => c['cable_id'] == editingId).firstOrNull;
@@ -153,7 +160,7 @@ class _MobileServiceCableEntryState extends State<MobileServiceCableEntry> {
       'consumer_reference': reference.text.trim().isEmpty
           ? null
           : reference.text.trim(),
-      'phase': phase.isEmpty ? null : phase,
+      'phase': phase,
       'conductor_code': conductor,
       'route_points': routePoints,
       'measured_length_m': length.text.trim().isEmpty
@@ -328,7 +335,7 @@ class _MobileServiceCableEntryState extends State<MobileServiceCableEntry> {
               key: ValueKey('phase:$phase'),
               initialValue: phase,
               decoration: const InputDecoration(
-                labelText: 'Recorded meter phase',
+                labelText: 'Recorded meter phase (required)',
               ),
               items:
                   [
@@ -340,7 +347,7 @@ class _MobileServiceCableEntryState extends State<MobileServiceCableEntry> {
                       .map(
                         (p) => DropdownMenuItem(
                           value: p,
-                          child: Text(p.isEmpty ? 'Not recorded' : p),
+                          child: Text(p.isEmpty ? 'Select phase' : p),
                         ),
                       )
                       .toList(),

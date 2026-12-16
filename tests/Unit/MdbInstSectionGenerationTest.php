@@ -508,10 +508,14 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame('81026002.10', $byId['00040701081026002.10']['ToNodeId']);
         $span = app(ProjectionService::class)->length($s['waypoints'], 32643);
         $this->assertEqualsWithDelta($span, $byId['00040701081026002']['SectionLength_MUL'], 1e-8);
+        $surveyNotes = [
+            '00040701081026001' => 'Total=3, RS=3 | Keep notes',
+            '00040701081026002' => 'Total=14, RS=10, SC=4 | Keep notes',
+        ];
         foreach ($rows as $row) {
             $this->assertSame(0, $row['PositionCode']);
             $this->assertSame(0, $row['ExpFactRepair']);
-            $this->assertSame('Keep notes', $row['Note_']);
+            $this->assertSame($surveyNotes[$row['SectionId']] ?? 'Keep notes', $row['Note_']);
             $this->assertSame('Keep zone', $row['CostZone']);
             $this->assertSame('Synthetic feeder', $row['FeederId']);
         }
@@ -542,7 +546,7 @@ class MdbInstSectionGenerationTest extends TestCase
         $this->assertSame('PVC 07/0.052', (new \App\Services\Mdb\MdbTableDefaults)->table('InstSection')['options']['ConsumerConductor']);
     }
 
-    public function test_loads_cover_final_sections_with_text_ids_blank_descriptions_and_saved_settings(): void
+    public function test_loads_cover_final_sections_with_text_ids_survey_descriptions_and_saved_settings(): void
     {
         $s = self::snapshot();
         $s['configuration']['settings']['mapping']['table_values']['Loads'] = [
@@ -550,13 +554,39 @@ class MdbInstSectionGenerationTest extends TestCase
         ];
         $before = $this->build($s);
         $sectionIds = array_column($before['tables']['InstSection'], null, 'SectionId');
+        $descriptions = ['00040701081026001' => 'Total=3, RS=3', '00040701081026002' => 'Total=14, RS=10, SC=4'];
         $this->assertCount(count($sectionIds) - 1, $before['tables']['Loads']);
         $this->assertCount(count($before['tables']['Loads']), array_unique(array_column($before['tables']['Loads'], 'SectionId')));
         foreach ($before['tables']['Loads'] as $index => $load) {
             $this->assertArrayHasKey($load['SectionId'], $sectionIds);
             $this->assertStringStartsNotWith('s', $load['SectionId']);
-            $this->assertSame('', $load['Description']);
+            $this->assertSame($descriptions[$load['SectionId']] ?? '', $load['Description']);
             $this->assertSame(0.75, $load['CapacityFactor']);
+        }
+    }
+
+    public function test_all_consumer_categories_and_pv_are_written_to_both_tables_on_the_survey_span(): void
+    {
+        $snapshot = self::mixedSnapshot();
+        foreach (['sc', 'lc', 'si', 'li', 'pb', 'ag', 'st'] as $category) {
+            $snapshot['transformers'][0]['sections'][0]['consumers'][] = ['category' => $category, 'count' => 1];
+            $snapshot['transformers'][0]['entry_rows'][1]['consumers'][$category] = 1;
+        }
+        $summary = 'Total=11, RS=3, RL=1, SC=1, LC=1, SI=1, LI=1, PB=1, AG=1, ST=1 | PV=1';
+
+        foreach ([null, 'poles'] as $mode) {
+            $payload = $this->build($snapshot, 1, $mode);
+            $spanId = $payload['provenance'][0]['section_id'];
+            $nextSpanId = $payload['provenance'][1]['section_id'];
+            $sections = array_column($payload['tables']['InstSection'], null, 'SectionId');
+            $loads = array_column($payload['tables']['Loads'], null, 'SectionId');
+
+            $this->assertSame($summary.' | Keep notes', $sections[$spanId]['Note_']);
+            $this->assertSame($summary, $loads[$spanId]['Description']);
+            $this->assertSame('Total=14, RS=10, SC=4', $loads[$nextSpanId]['Description']);
+            foreach (array_diff_key($loads, [$spanId => true, $nextSpanId => true]) as $load) {
+                $this->assertSame('', $load['Description']);
+            }
         }
     }
 
@@ -812,10 +842,16 @@ class MdbInstSectionGenerationTest extends TestCase
                 $this->assertSame(2 * $transformerCount, $readback['counts']['InstMymMeter']);
                 $this->assertSame(count($payload['tables']['InstMymLoads']), $readback['counts']['InstMymLoads']);
                 $this->assertNotEmpty($readback['counts']['InstMymLoads']);
-                $sectionIds = array_fill_keys(array_column($payload['tables']['InstSection'], 'SectionId'), true);
+                $sectionsById = array_column($payload['tables']['InstSection'], null, 'SectionId');
+                $surveyIds = array_fill_keys(array_column($payload['provenance'], 'section_id'), true);
                 foreach ($payload['tables']['Loads'] as $load) {
-                    $this->assertArrayHasKey($load['SectionId'], $sectionIds);
-                    $this->assertSame('', $load['Description']);
+                    $this->assertArrayHasKey($load['SectionId'], $sectionsById);
+                    if (isset($surveyIds[$load['SectionId']])) {
+                        $this->assertStringStartsWith('Total=', $load['Description']);
+                        $this->assertStringStartsWith($load['Description'], $sectionsById[$load['SectionId']]['Note_']);
+                    } else {
+                        $this->assertSame('', $load['Description']);
+                    }
                     $this->assertStringStartsNotWith('s', $load['SectionId']);
                 }
                 $this->assertSame($hash, hash_file('sha256', $template));

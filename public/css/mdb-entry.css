@@ -55,6 +55,8 @@
 /* Full-width survey PDF above the transcription form at every screen size. */
 .entry-transformer-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .entry-transformer-tabs[hidden]{display:none}
+.entry-transformer-tabs .btn{flex-direction:column;align-items:flex-start;gap:3px;text-align:left}
+.entry-transformer-tabs .btn small{margin:0;font-size:11px;font-weight:650;line-height:1.2}
 .entry-transformer-tabs .btn[aria-pressed=true]{border-color:var(--blue,#1765b0);background:#e6f0fa;color:var(--blue,#1765b0)}
 .entry-workspace-columns{display:block}
 .entry-form-column{min-width:0}

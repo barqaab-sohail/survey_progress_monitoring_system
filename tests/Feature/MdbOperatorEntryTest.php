@@ -381,6 +381,26 @@ class MdbOperatorEntryTest extends TestCase
             ->assertJsonPath('transformers.0.service_cables.0.row_date', $pole->row_date->format('Y-m-d'));
     }
 
+    public function test_service_cable_phase_is_required_on_create_and_update(): void
+    {
+        $data = $this->serviceCableFixture();
+        $this->transformer->update(['service_cables_enabled' => true]);
+        $store = route('mdb-workflow.service-cables.store', [$this->batch, $this->transformer]);
+        $this->get(route('mdb-workflow.show', $this->batch))->assertOk()->assertSee('name="recorded_phase" required', false);
+        $this->postJson($store, array_replace($data, ['phase' => null]))->assertUnprocessable()->assertJsonValidationErrors('phase');
+        $this->assertSame(0, $this->transformer->serviceCables()->count());
+
+        $this->postJson($store, $data)->assertOk();
+        $cable = $this->transformer->serviceCables()->sole();
+        $cable->update(['phase' => null]);
+        $data['revision'] = $this->batch->fresh()->revision;
+        $update = route('mdb-workflow.service-cables.update', [$this->batch, $this->transformer, $cable]);
+        $this->putJson($update, array_replace($data, ['phase' => '']))->assertUnprocessable()->assertJsonValidationErrors('phase');
+        $this->assertSame($data['revision'], $this->batch->fresh()->revision);
+        $this->putJson($update, $data)->assertOk();
+        $this->assertSame('R', $cable->fresh()->phase);
+    }
+
     public function test_blank_pole_counts_derive_from_cables_while_explicit_zero_blocks_entry(): void
     {
         $data = $this->serviceCableFixture();
@@ -1285,8 +1305,11 @@ class MdbOperatorEntryTest extends TestCase
         $conductors = ['R' => 'ANT', 'Y' => '__none__', 'B' => '__none__', 'N' => 'ANT'];
         $this->save(['conductors' => $conductors]);
         $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $conductors]);
-        $this->post(route('mdb-workflow.entry.review', $this->batch), ['revision' => $this->batch->fresh()->revision,
-            'transformer_id' => $this->transformer->id, 'confirmed' => 1])->assertRedirect()->assertSessionHasNoErrors();
+        $entryData = route('mdb-workflow.entry.data', $this->batch);
+        $this->getJson($entryData)->assertOk()->assertJsonPath('transformers.0.entry_status_label', 'Draft');
+        $this->postJson(route('mdb-workflow.entry.review', $this->batch), ['revision' => $this->batch->fresh()->revision,
+            'transformer_id' => $this->transformer->id, 'confirmed' => 1])->assertOk()
+            ->assertJsonPath('transformers.0.entry_status_label', 'Checked and saved');
         $attributes = ['page' => 1, 'start' => ['x' => 0, 'y' => .3], 'end' => ['x' => 1, 'y' => .3], 'created_by' => $operator->id];
         $line = PdfLine::create($attributes + ['source_file_id' => $this->pdf->id, 'client_uuid' => (string) Str::uuid()]);
         $otherBatch = $this->batch->replicate();
@@ -1300,6 +1323,7 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertModelExists($line);
         $rowCount = $this->transformer->entryRows()->count();
         $this->postJson($decision, ['revision' => $this->batch->fresh()->revision, 'action' => 'submit'])->assertOk();
+        $this->getJson($entryData)->assertOk()->assertJsonPath('transformers.0.entry_status_label', 'Submitted for verification');
         $this->assertModelMissing($line);
         $this->assertModelExists($otherLine);
         $this->assertSame($rowCount, $this->transformer->entryRows()->count());
@@ -1405,6 +1429,9 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame('awaiting_verification', $batch->status);
         $this->assertNull($batch->approved_revision_id);
         $this->assertNull($batch->survey_verified_at);
+        $entry = $this->getJson(route('mdb-workflow.entry.data', $batch))->assertOk()->json('transformers');
+        $this->assertSame('Approved', collect($entry)->firstWhere('id', $this->transformer->id)['entry_status_label']);
+        $this->assertSame('Submitted for verification', collect($entry)->firstWhere('id', $other->id)['entry_status_label']);
         $this->assertFalse($other->fresh()->header['manually_verified']);
         $this->assertSame(0, $other->entryRows()->where('manually_verified', true)->count());
         $this->assertSame(2, $this->transformer->entryRows()->where('manually_verified', true)->count());

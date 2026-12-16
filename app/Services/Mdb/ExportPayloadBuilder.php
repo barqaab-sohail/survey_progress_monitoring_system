@@ -18,7 +18,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'starting-link-conductors-v3';
+    public const EXPORT_REVISION = 'consumer-category-notes-v2';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -438,6 +438,7 @@ class ExportPayloadBuilder
         $loadGenerator = new LoadsTableGeneration;
         $annualLoads = $surveyNodeMode === null ? $loadGenerator->apply($tables, $nodeContexts, $provenance, $configuration, false) : null;
         $tables['Loads'] = $loadGenerator->apply($tables, $nodeContexts, $provenance, $configuration);
+        $this->copyConsumerSummariesToSectionNotes($tables);
         $tables['InstMymLoads'] = (new InstMymLoadsGeneration)->apply(
             $annualLoads ?? $tables['Loads'], $tables['InstSection'], $profiles['InstMymLoads'], $surveyNodeMode !== null);
         if ($surveyNodeMode !== null && $meterInputs !== []) {
@@ -466,6 +467,22 @@ class ExportPayloadBuilder
             'engineering_acceptance' => 'pending_synergee_analysis',
             'engineering_omissions' => array_values(array_unique($this->omissions)),
         ];
+    }
+
+    private function copyConsumerSummariesToSectionNotes(array &$tables): void
+    {
+        $summaries = array_column($tables['Loads'], 'Description', 'SectionId');
+        foreach ($tables['InstSection'] as &$section) {
+            $summary = $summaries[$section['SectionId']] ?? '';
+            if ($summary !== '') {
+                $note = trim((string) ($section['Note_'] ?? ''));
+                $noteSpace = 100 - strlen($summary) - strlen(' | ');
+                $section['Note_'] = $note !== '' && $noteSpace > 0
+                    ? $summary.' | '.rtrim(mb_substr($note, 0, $noteSpace))
+                    : $summary;
+            }
+        }
+        unset($section);
     }
 
     /** Combine categories without turning an unrecorded quantity into zero. */

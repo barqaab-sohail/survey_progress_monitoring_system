@@ -4,7 +4,9 @@ Super Admin enables **Allow consumer service-cable entry (PDF)** on a Data Entry
 
 In PDF Data Entry, select a saved transformer, then enable **Meter/service-cable waypoints available for this transformer** beneath its saved rows. Existing transformers and future transformers start with this option off.
 
-Save the S/E pair first, with the consumer totals at E. Add each meter under that E pole. Record the consumer category and its number within that category (RS 1, RS 2, etc.), the meter's actual two-digit group, DDMMYY date and three-digit waypoint, its GPX source and exact point, and its PDF reference. Consumer/reference number, meter number, phase, cable library code, measured length/evidence and remarks are optional.
+Save the S/E pair first, with the consumer totals at E. Add each meter under that E pole. Record its category and number within that category (RS 1, RS 2, etc.), its phase, the meter's actual two-digit group, DDMMYY date and three-digit waypoint, its GPX source and exact point, and its PDF reference. Choose R, Y or B for a single-phase consumer and RYB for a three-phase consumer. Consumer/reference number, meter number, cable library code, measured length/evidence and remarks are optional.
+
+The service cable Excel export counts older records with blank phases in the **Consumer Sheet** remarks. In **Service Cable Records**, filter **Phase status** to **Missing phase** to find the affected pole and meter waypoints.
 
 For example, E pole `025` may connect to meter `026`, group `02`, date `081026`. The meter's textual identity is `02081026026`. The next waypoint is never assigned automatically. Coordinates come from the selected GPX point.
 

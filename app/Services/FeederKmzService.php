@@ -23,20 +23,22 @@ class FeederKmzService
     private const NS = 'http://www.opengis.net/kml/2.2';
 
     /** Only current, approved snapshots contribute LT geometry. Never read meter records. */
-    public function prepare(Feeder $feeder): array
+    public function prepare(Feeder $feeder, ?int $onlyTransformerId = null): array
     {
         $issues = $warnings = $networks = $coverage = $candidates = $observed = $duties = $reasons = [];
         $registry = Transformer::where('feeder_id', $feeder->id)->orderBy('transformer_code')->get();
-        $ht = app(HtKmzService::class);
-        $baseline = $ht->baseline($feeder->id);
-        if (! $baseline) {
-            $issues[] = 'Import the original HT feeder KMZ first.';
-        } else {
-            try { $ht->path($baseline); }
-            catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { $issues[] = $exception->getMessage(); }
+        if ($onlyTransformerId === null) {
+            $ht = app(HtKmzService::class);
+            $baseline = $ht->baseline($feeder->id);
+            if (! $baseline) {
+                $issues[] = 'Import the original HT feeder KMZ first.';
+            } else {
+                try { $ht->path($baseline); }
+                catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { $issues[] = $exception->getMessage(); }
+            }
+            $pendingHt = HtNetworkUpdate::where('feeder_id', $feeder->id)->where('status', '!=', 'verified')->count();
+            if ($pendingHt) $warnings[] = "{$pendingHt} pending or returned HT updates are excluded. The original HT network and verified HT updates remain included.";
         }
-        $pendingHt = HtNetworkUpdate::where('feeder_id', $feeder->id)->where('status', '!=', 'verified')->count();
-        if ($pendingHt) $warnings[] = "{$pendingHt} pending or returned HT updates are excluded. The original HT network and verified HT updates remain included.";
         foreach ($registry as $record) $duties[$record->id] = $this->duty($record->equipment_use);
         // Live observations supply progress only. Export geometry always comes from an approved snapshot.
         $observe = function (array $record) use ($registry, &$observed, &$duties): void {
@@ -70,6 +72,7 @@ class FeederKmzService
             foreach ($snapshot['transformers'] ?? [] as $transformer) {
                 $code = $transformer['code'] ?? '?';
                 $id = $this->registeredId($transformer, $registry);
+                if ($onlyTransformerId !== null && $id !== $onlyTransformerId) continue;
                 $duty = $this->duty($transformer['header']['service_category'] ?? $transformer['header']['duty'] ?? null)
                     ?? ($id ? $duties[$id] : null);
                 if ($duty === 'dedicated') continue;
@@ -103,9 +106,10 @@ class FeederKmzService
                 $reasons[$id][] = 'LT excluded: '.$exception->validator->errors()->first();
             }
         }
-        $counts = ['total_transformers' => $registry->count(), 'general_duty' => 0, 'dedicated' => 0, 'unclassified' => 0,
+        $covered = $onlyTransformerId === null ? $registry : $registry->where('id', $onlyTransformerId);
+        $counts = ['total_transformers' => $covered->count(), 'general_duty' => 0, 'dedicated' => 0, 'unclassified' => 0,
             'approved_lt' => count($networks), 'pending_surveys' => 0, 'unsurveyed_general' => 0, 'excluded_lt' => 0];
-        foreach ($registry as $transformer) {
+        foreach ($covered as $transformer) {
             $id = $transformer->id;
             $network = $networks[$id] ?? null;
             $duty = $duties[$id];
@@ -240,6 +244,37 @@ class FeederKmzService
     public function export(Feeder $feeder): string
     {
         return $this->generate($feeder)['path'];
+    }
+
+    public function exportTransformer(Feeder $feeder, Transformer $transformer): string
+    {
+        $prepared = $this->prepare($feeder, $transformer->id);
+        $network = $prepared['networks'][0] ?? null;
+        if (! $network) {
+            $reason = $prepared['coverage'][0]['reason'] ?? '';
+            throw ValidationException::withMessages(['transformer_id' => $transformer->transformer_code
+                .': no approved LT network is available for export.'.($reason ? ' '.$reason : '')]);
+        }
+
+        $xml = $this->appendLt('<kml xmlns="'.self::NS.'"><Document><name>Approved transformer LT</name></Document></kml>', [$network]);
+        $path = tempnam(sys_get_temp_dir(), 'transformer-kmz-');
+        if ($path === false) {
+            throw new \RuntimeException('Unable to create the transformer KMZ.');
+        }
+
+        $zip = new ZipArchive;
+        try {
+            if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true
+                || ! $zip->addFromString('doc.kml', $xml) || ! $zip->close()) {
+                throw new \RuntimeException('Unable to write the transformer KMZ.');
+            }
+        } catch (\Throwable $exception) {
+            try { $zip->close(); } catch (\Throwable) { /* Preserve the original write error. */ }
+            @unlink($path);
+            throw $exception;
+        }
+
+        return $path;
     }
 
     public function generate(Feeder $feeder): array

@@ -43,7 +43,7 @@ class FieldSurveyService
                 if ($data['service_cables'] !== $existingCables) {
                     abort_unless($actor->canEnterConsumerServiceCables(), 403, 'Service-cable entry is not enabled for your account. Contact Super Admin.');
                 }
-                app(MobileServiceCableValidation::class)->assertValid($data);
+                app(MobileServiceCableValidation::class)->assertValid($data, $existingCables);
                 $this->validateRowOwnershipAndGroups($data, $survey, SurveyTeamGroup::identifier($team));
                 if ($actor->hasRole('mobile_survey_user')) {
                     $group = SurveyTeamGroup::identifier($team);
@@ -212,7 +212,7 @@ class FieldSurveyService
             if ($data['service_cables'] !== $existingCables) {
                 abort_unless($actor->canEnterConsumerServiceCables(), 403, 'Service-cable entry is not enabled for your account.');
             }
-            app(MobileServiceCableValidation::class)->assertValid($data);
+            app(MobileServiceCableValidation::class)->assertValid($data, $existingCables);
             $phaseErrors = app(SurveyPhaseConsistency::class)->fieldErrors($data['rows'], $data['transformer_code'] ?? '(unrecorded)', $locked->status === 'submitted', $locked->rows);
             if ($phaseErrors) {
                 throw ValidationException::withMessages($phaseErrors);
