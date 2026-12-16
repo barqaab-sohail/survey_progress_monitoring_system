@@ -24,6 +24,7 @@ class SynergeeServiceCableChoiceTest extends TestCase
         $snapshot['configuration']['settings']['simple_mdb_generation'] = true;
         $snapshot['configuration']['settings']['mapping']['version'] = \App\Services\Mdb\ExportPayloadBuilder::EXTENDED_VERSION;
         $snapshot['configuration']['settings']['mapping']['networks'] = [];
+        $snapshot['configuration']['settings']['engineering']['transformer_types'] = ['100' => '100 KVA'];
         $snapshot['configuration']['load_assumptions'] = ['mode' => 'category_rates', 'evidence' => 'Synthetic category counts'];
         $transformer = &$snapshot['transformers'][0];
         $transformer['header']['feeder_identifier'] = '407';

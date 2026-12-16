@@ -64,14 +64,15 @@ class SimpleMdbExportWorkflowTest extends TestCase
         $team = SurveyTeam::create(['project_id' => $project->id, 'code' => 'T', 'name' => 'Team', 'status' => 'active']);
         $this->template = app(SchemaTemplate::class)->ensure($this->actor);
         $this->configuration = Configuration::create(['project_id' => $project->id, 'revision' => 1, 'epsg' => null,
-            'settings' => ['simple_mdb_generation' => true, 'template_id' => $this->template->id], 'load_assumptions' => []]);
+            'settings' => ['simple_mdb_generation' => true, 'template_id' => $this->template->id,
+                'engineering' => ['transformer_types' => ['100' => '100 KVA']]], 'load_assumptions' => []]);
         $this->batch = SurveyBatch::create(['project_id' => $project->id, 'feeder_id' => $feeder->id, 'survey_team_id' => $team->id,
             'survey_date' => '2026-10-17', 'created_by' => $this->actor->id]);
         $gpx = $this->source('gpx', '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1" />');
         $pdf = $this->source('pdf', '%PDF-1.4 survey fixture');
         $root = Waypoint::create(['batch_id' => $this->batch->id, 'source_file_id' => $gpx->id, 'name' => '001', 'latitude' => 31.7, 'longitude' => 73.5]);
         $end = Waypoint::create(['batch_id' => $this->batch->id, 'source_file_id' => $gpx->id, 'name' => '002', 'latitude' => 31.701, 'longitude' => 73.5]);
-        $transformer = NetworkTransformer::create(['batch_id' => $this->batch->id, 'code' => 'T1', 'capacity_kva' => null, 'source_waypoint_id' => $root->id,
+        $transformer = NetworkTransformer::create(['batch_id' => $this->batch->id, 'code' => 'T1', 'capacity_kva' => 100, 'source_waypoint_id' => $root->id,
             'header' => ['manually_verified' => true, 'feeder_identifier' => 'F1', 'feeder_name' => 'Survey feeder', 'substation_identifier' => 'G1',
                 'substation_name' => 'Survey substation', 'location' => 'Verified location', 'survey_date' => '2026-10-17', 'team_group' => 'S1', 'inspector' => 'Survey inspector',
                 'pages' => [['source_pdf_id' => $pdf->id, 'page' => 1, 'role' => 'header', 'confirmed' => true]]]]);
@@ -166,6 +167,28 @@ class SimpleMdbExportWorkflowTest extends TestCase
         $this->assertSame(0, $load['Phase1Kw']);
         $this->assertSame(0, $load['Phase1Kvar']);
         $this->assertEquals(1, $load['Phase1Customers']);
+    }
+
+    public function test_worker_rejects_an_older_queued_payload_with_a_blank_transformer_type(): void
+    {
+        $this->mock(Exporter::class)->shouldNotReceive('export');
+        $exports = app(ExportService::class);
+        $job = $exports->request($this->batch, $this->actor);
+        $disk = Storage::disk('local');
+        $payload = json_decode($disk->get($job->payload_path), true, flags: JSON_THROW_ON_ERROR);
+        $payload['tables']['InstPrimaryTransformers'][0]['TransformerType'] = '  ';
+        $json = json_encode($payload, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        $disk->put($job->payload_path, $json);
+        $job->update(['payload_sha256' => hash('sha256', $json)]);
+
+        try {
+            $exports->run($job->id);
+            $this->fail('The worker accepted a blank transformer type.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('TransformerType is required', $exception->getMessage());
+        }
+        $this->assertSame('failed', $job->fresh()->status);
+        $this->assertNull($job->fresh()->output_path);
     }
 
     public function test_simple_request_keeps_essential_connectivity_validation(): void

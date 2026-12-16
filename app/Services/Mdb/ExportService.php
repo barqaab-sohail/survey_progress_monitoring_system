@@ -154,6 +154,10 @@ class ExportService
             $json = Storage::disk($job->output_disk)->get($job->payload_path);
             $this->require(hash_equals($job->payload_sha256, hash('sha256', $json)), 'Retained approved export payload SHA-256 differs.');
             $payload = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            $primaryTransformers = collect($payload['tables']['InstPrimaryTransformers'] ?? []);
+            $this->require($primaryTransformers->isNotEmpty() && $primaryTransformers->every(
+                fn ($row) => is_string($row['TransformerType'] ?? null) && trim($row['TransformerType']) !== ''
+            ), 'TransformerType is required for every transformer. Correct the capacity-to-type mapping and request a new MDB export.');
             $template = $job->template;
             $simple = GenerationMode::simple(['settings' => $payload['settings'] ?? []]);
             $this->require(($simple || ($template->approved_by && $template->approved_at)) && $template->active && hash_equals($template->sha256, $payload['template']['sha256']), 'MDB template has changed or been revoked.');

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Mdb\Configuration;
 use App\Models\Mdb\Template;
 use App\Models\TransformerMdbProject;
+use App\Services\Mdb\ApprovedWarehouse;
 use App\Services\Mdb\EngineeringConfiguration;
 use App\Services\Mdb\GenerationMode;
 use App\Services\Mdb\RecordedConsumerPhases;
@@ -169,6 +170,13 @@ class TransformerMdbNetworkService
             'NominalKvll' => $voltage, 'BusVoltageLevel' => $voltage, 'ByPhVoltLevelPh1' => $voltage, 'ByPhVoltLevelPh2' => $voltage, 'ByPhVoltLevelPh3' => $voltage, 'Note_' => mb_substr($project->remarks ?? '', 0, 100)]);
         $transformer = array_replace($defaults['InstPrimaryTransformers'], ['SectionId' => $primarySectionId, 'UniqueDeviceId' => $code,
             'TransformerType' => $simple ? ($settings['transformer_type'] ?: null) : ($settings['transformer_type'] ?: $project->header['capacity_kva'].' KVA'), 'Note_' => mb_substr($project->header['transformer_make'] ?? '', 0, 100)]);
+        $type = $transformer['TransformerType'];
+        $this->require(is_string($type) && trim($type) !== '',
+            $code.': TransformerType is required. Map this capacity to an equipment type in Engineering Configuration before generating MDB.');
+        $transformer['TransformerType'] = $type = trim($type);
+        $this->require(! ApprovedWarehouse::hasTransformerType($type) ||
+            ApprovedWarehouse::transformerMatches($type, $project->header['capacity_kva'] ?? null),
+            $code.': TransformerType '.$type.' does not match the approved warehouse rating.');
         $header = ['transformer_code' => $code, 'feeder_code' => $feederCode, 'survey_date' => $project->survey_date->toDateString(),
             'header' => $project->header, 'remarks' => $project->remarks, 'export_settings' => $settings, 'source_field_survey_id' => $project->source_field_survey_id, 'revision' => $project->revision];
 

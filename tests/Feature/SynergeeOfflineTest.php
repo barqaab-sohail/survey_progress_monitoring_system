@@ -692,7 +692,7 @@ class SynergeeOfflineTest extends TestCase
         $this->post(route('mdb-workflow.offline-synergee.download'))->assertForbidden();
     }
 
-    public function test_preview_explains_missing_frozen_type_and_uses_mapping_from_a_fresh_export(): void
+    public function test_missing_or_mismatched_transformer_type_blocks_25_kva_mdb_until_the_mapping_is_corrected(): void
     {
         if (PHP_OS_FAMILY !== 'Windows') {
             $this->markTestSkipped('Windows-only local UI');
@@ -700,6 +700,7 @@ class SynergeeOfflineTest extends TestCase
         config(['mdb_workflow.offline_enabled' => true]);
         $this->actingAs(User::factory()->create(['role' => UserRole::SuperAdmin]));
         $snapshot = SynergeeSnapshot::make();
+        $snapshot['transformers'][0]['capacity_kva'] = 25;
         $snapshot['configuration']['revision'] = 3;
         $snapshot['configuration']['settings']['simple_mdb_generation'] = true;
         $snapshot['configuration']['settings']['engineering'] = ['transformer_types' => []];
@@ -707,20 +708,29 @@ class SynergeeOfflineTest extends TestCase
         $oldJson = json_encode(SynergeeSnapshot::package($snapshot));
         $this->post(route('mdb-workflow.offline-synergee.preview'), [
             'file' => UploadedFile::fake()->createWithContent('old.json', $oldJson),
-        ])->assertOk()->assertSee('Missing from uploaded JSON')
-            ->assertSee('Uploading the same file again retains its original settings.');
+        ])->assertOk()->assertSee('T-SYNTHETIC (25 kVA): TransformerType is required')
+            ->assertSee('verify and export again')->assertDontSee('Generate and download SynerGEE MDB');
+        $this->post(route('mdb-workflow.offline-synergee.download'), ['package' => $oldJson])
+            ->assertRedirect(route('mdb-workflow.offline-synergee.index'))->assertSessionHasErrors('file');
+
+        $snapshot['configuration']['settings']['engineering']['transformer_types'] = ['25' => '100 KVA'];
+        $wrongJson = json_encode(SynergeeSnapshot::package($snapshot));
+        $this->post(route('mdb-workflow.offline-synergee.preview'), [
+            'file' => UploadedFile::fake()->createWithContent('wrong.json', $wrongJson),
+        ])->assertOk()->assertSee('TransformerType 100 KVA does not match')
+            ->assertDontSee('Generate and download SynerGEE MDB');
 
         $snapshot['configuration']['revision'] = 4;
-        $snapshot['configuration']['settings']['engineering']['transformer_types'] = ['100' => '100 KVA'];
+        $snapshot['configuration']['settings']['engineering']['transformer_types'] = ['25' => '25 KVA'];
         $response = $this->post(route('mdb-workflow.offline-synergee.preview'), [
             'file' => UploadedFile::fake()->createWithContent('fresh.json', json_encode(SynergeeSnapshot::package($snapshot))),
-        ])->assertOk()->assertSee('100 KVA')->assertDontSee('Missing from uploaded JSON');
-        $this->assertSame('100 KVA', $response->viewData('payload')['tables']['InstPrimaryTransformers'][0]['TransformerType']);
+        ])->assertOk()->assertSee('25 KVA')->assertSee('Generate and download SynerGEE MDB');
+        $this->assertSame('25 KVA', $response->viewData('payload')['tables']['InstPrimaryTransformers'][0]['TransformerType']);
         $check = collect($response->viewData('modelReadiness')['checks'])->firstWhere('label', 'Transformer equipment type');
         $this->assertSame(1, $check['complete']);
         $this->assertSame(0, $check['missing']);
         $oldReport = app(SynergeeTransfer::class)->inspect(app(SynergeeTransfer::class)->read($oldJson));
-        $this->assertEmpty($oldReport['payload']['tables']['InstPrimaryTransformers'][0]['TransformerType'] ?? null);
+        $this->assertNull($oldReport['payload']);
     }
 
     public function test_genuine_mdb_is_written_and_read_back_without_any_local_approved_survey(): void
@@ -730,7 +740,11 @@ class SynergeeOfflineTest extends TestCase
         }
         Storage::fake('local');
         config(['mdb_workflow.export.powershell' => AccessPowerShell::defaultPath()]);
-        $path = app(SynergeeTransfer::class)->generate(SynergeeSnapshot::package());
+        $snapshot = SynergeeSnapshot::make();
+        $snapshot['transformers'][0]['capacity_kva'] = 25;
+        $snapshot['configuration']['settings']['simple_mdb_generation'] = true;
+        $snapshot['configuration']['settings']['engineering']['transformer_types'] = ['25' => '25 KVA'];
+        $path = app(SynergeeTransfer::class)->generate(SynergeeSnapshot::package($snapshot));
         try {
             $this->assertFileExists($path);
             $this->assertGreaterThan(4096, filesize($path));

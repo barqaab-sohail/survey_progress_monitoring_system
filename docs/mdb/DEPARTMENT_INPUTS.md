@@ -30,7 +30,7 @@ Survey-specific configuration IDs are retained. A missing survey ID falls back t
 
 ## Preview and acceptance
 
-The JSON-to-SynerGEE preview shows populated/missing counts for map coordinates, lengths, transformer type, configuration IDs, section phases and active-phase demand/customer allocation. An incomplete Simple-mode model remains clearly marked as a draft. This preserves Simple generation's optional-input behavior without presenting a structural MDB readback as engineering acceptance.
+The JSON-to-SynerGEE preview requires a transformer equipment type for every selected transformer in both modes. If it is missing, map the surveyed kVA capacity in Engineering Configuration, verify and approve the survey again, and upload a fresh SynerGEE JSON. The preview also shows populated and missing counts for map coordinates, lengths, configuration IDs, section phases and active-phase demand. Simple mode can still export a draft when those optional values are incomplete.
 
 Native SynerGEE opening, installed-library resolution, connectivity checks and load-flow acceptance are separate. A completed preview is not certification of the electrical model.
 

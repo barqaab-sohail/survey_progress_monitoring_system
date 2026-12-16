@@ -32,6 +32,11 @@ class ApprovedWarehouse
         return array_values(array_unique(array_column(array_filter(self::data()['transformers'], fn ($t) => (float) $t['primary_kv'] === 11.0 && (float) $t['secondary_kv'] === 0.415), 'capacity_kva')));
     }
 
+    public static function hasTransformerType(string $name): bool
+    {
+        return in_array($name, array_column(self::data()['transformers'], 'name'), true);
+    }
+
     public static function transformerMatches(string $name, mixed $capacity): bool
     {
         foreach (self::data()['transformers'] as $type) {

@@ -18,7 +18,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'consumer-category-notes-v2';
+    public const EXPORT_REVISION = 'required-transformer-type-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -264,7 +264,14 @@ class ExportPayloadBuilder
             $primarySection = $sourceSectionIds[$network['transformer_section'] ?? ''] ?? null;
             $this->require($primarySection !== null, 'Primary transformer section must refer to an approved source section.');
             $primary = array_replace($base['InstPrimaryTransformers'], $network['transformer_fields'] ?? [], ['SectionId' => $primarySection, 'UniqueDeviceId' => $transformer['code']]);
-            $this->engineering(! empty($primary['TransformerType']) && isset($primary['SpecNomKv']) && isset($primary['UseInstanceImpedance']), 'Explicit transformer library type, nominal voltage and impedance mode are required.');
+            $type = $primary['TransformerType'] ?? null;
+            $transformerLabel = $transformer['code'].' ('.$transformer['capacity_kva'].' kVA)';
+            $this->require(is_string($type) && trim($type) !== '',
+                $transformerLabel.': TransformerType is required. Map this capacity to an equipment type in Engineering Configuration before generating MDB.');
+            $primary['TransformerType'] = $type = trim($type);
+            $this->require(! ApprovedWarehouse::hasTransformerType($type) || ApprovedWarehouse::transformerMatches($type, $transformer['capacity_kva']),
+                $transformerLabel.': TransformerType '.$type.' does not match the approved warehouse rating. Correct the capacity-to-type mapping before generating MDB.');
+            $this->engineering(isset($primary['SpecNomKv']) && isset($primary['UseInstanceImpedance']), 'Explicit nominal voltage and impedance mode are required.');
             $this->engineering(ApprovedWarehouse::transformerMatches($primary['TransformerType'] ?? '', $transformer['capacity_kva'] ?? null), 'Transformer type and capacity must match the approved 11/0.415 kV warehouse.');
             $this->engineering(in_array($primary['TransformerType'] ?? null, $template->metadata['equipment_references']['transformers'] ?? [], true), 'Transformer type is absent from the template reviewed equipment references.');
             if ((int) ($primary['UseInstanceImpedance'] ?? 0) === 1) {

@@ -598,9 +598,13 @@ class MdbExportPayloadTest extends TestCase
     {
         [$revision, $template] = $this->fixture();
         $snapshot = $revision->snapshot;
-        $snapshot['configuration'] = ['settings' => ['simple_mdb_generation' => true]];
+        $snapshot['configuration'] = ['settings' => ['simple_mdb_generation' => true,
+            'engineering' => ['length_method' => 'horizontal', 'transformer_types' => ['100' => '100 KVA']]]];
+        $snapshot['transformers'][0]['capacity_kva'] = 100;
         $snapshot['transformers'][0]['header']['substation_identifier'] = 'survey-grid';
         foreach ($snapshot['transformers'][0]['sections'] as &$section) {
+            $section['start_reference'] = '001';
+            $section['end_reference'] = str_pad((string) $section['end_waypoint_id'], 3, '0', STR_PAD_LEFT);
             $section['phases'] = [];
             $section['conductors'] = [];
             $section['equipment_ref'] = null;
@@ -617,7 +621,7 @@ class MdbExportPayloadTest extends TestCase
         $this->assertNull($payload['settings']['epsg']);
         $this->assertSame('Synergi Electric 6.29.0', $payload['tables']['SAI_Control'][0]['Product']);
         $this->assertNull($payload['tables']['SAI_Control'][0]['ProjectionWKT']);
-        $this->assertArrayNotHasKey('TransformerType', $payload['tables']['InstPrimaryTransformers'][0]);
+        $this->assertSame('100 KVA', $payload['tables']['InstPrimaryTransformers'][0]['TransformerType']);
         foreach ($payload['tables']['Node'] as $node) {
             $this->assertNull($node['X']);
             $this->assertNull($node['Y']);

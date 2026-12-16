@@ -24,7 +24,9 @@ class MdbNodeTableGenerationTest extends TestCase
         $snapshot['configuration']['settings']['simple_mdb_generation'] = true;
         $snapshot['configuration']['settings']['mapping']['version'] = ExportPayloadBuilder::EXTENDED_VERSION;
         $snapshot['configuration']['settings']['mapping']['networks'] = [];
-        $snapshot['configuration']['settings']['mapping']['table_values']['InstPrimaryTransformers'] = ['ConnectedPhases' => 'RYB'];
+        $snapshot['configuration']['settings']['mapping']['table_values']['InstPrimaryTransformers'] = [
+            'ConnectedPhases' => 'RYB', 'TransformerType' => '100 KVA',
+        ];
         $snapshot['configuration']['settings']['mapping']['table_values']['Node'] = ['IsPadMountGear' => 99];
         // These nearby synthetic poles need plausible vertical evidence as well as map coordinates.
         $snapshot['waypoints'][0] = array_replace($snapshot['waypoints'][0], ['latitude' => 34.163890, 'longitude' => 73.257410, 'elevation' => 10]);

@@ -49,10 +49,7 @@ class ApprovedMdbSchemaTest extends TestCase
                     $feeder['NominalKvll'] = null;
                 }
                 unset($feeder);
-                foreach ($payload['tables']['InstPrimaryTransformers'] as &$transformer) {
-                    $transformer['TransformerType'] = null;
-                }
-                unset($transformer);
+                $payload['tables']['InstPrimaryTransformers'][0]['TransformerType'] = '25 KVA';
                 if ($index === 1) {
                     $payload = ['simple_mdb_generation' => true, 'tables' => $payload['tables'], 'survey_audit' => ['header' => ['fixture' => true], 'rows' => [], 'solar' => []]];
                 }
@@ -77,8 +74,35 @@ class ApprovedMdbSchemaTest extends TestCase
                 $this->assertSame(0, $tables['InstMeterDmd']['count']);
                 $this->assertNull($tables['SAI_Control']['rows'][0]['Frequency']);
                 $this->assertNull($tables['InstFeeders']['rows'][0]['NominalKvll']);
-                $this->assertSame('', $tables['InstPrimaryTransformers']['rows'][0]['TransformerType']);
+                $this->assertSame('25 KVA', $tables['InstPrimaryTransformers']['rows'][0]['TransformerType']);
                 $this->assertArrayNotHasKey('SurveyRows', $tables);
+            }
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public function test_both_native_writers_reject_missing_or_blank_transformer_types_before_creating_an_mdb(): void
+    {
+        $shell = $this->nativeShell();
+        $directory = sys_get_temp_dir().'/hazeco-required-type-'.bin2hex(random_bytes(8));
+        File::ensureDirectoryExists($directory);
+        try {
+            foreach (['export-reviewed-mdb.ps1', 'write-mdb.ps1'] as $index => $script) {
+                foreach ([null, '', '   '] as $type) {
+                    $payload = $this->payload();
+                    $payload['tables']['InstPrimaryTransformers'][0]['TransformerType'] = $type;
+                    if ($type === null) {
+                        unset($payload['tables']['InstPrimaryTransformers'][0]['TransformerType']);
+                    }
+                    $input = $directory.'/input-'.$index.'.json';
+                    $output = $directory.'/result-'.$index.'.mdb';
+                    file_put_contents($input, json_encode($payload, JSON_THROW_ON_ERROR));
+                    $process = $this->write($shell, $script, $input, resource_path('mdb/synergee-empty.mdb'), $output);
+                    $this->assertFalse($process->isSuccessful(), $script);
+                    $this->assertStringContainsString('TransformerType is required', $process->getErrorOutput());
+                    $this->assertFileDoesNotExist($output);
+                }
             }
         } finally {
             File::deleteDirectory($directory);

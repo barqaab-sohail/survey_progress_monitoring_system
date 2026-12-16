@@ -21,9 +21,8 @@ function ValuesEqual($expected, $actual) {
 function ExpectedFieldValue($row, $field) {
     $property = $row.PSObject.Properties[$field.Name]
     $value = if ($null -eq $property) { $null } else { $property.Value }
-    # The approved schema requires a few engineering TEXT fields (for example
-    # TransformerType), but explicitly allows zero-length values. Keep those
-    # missing values blank without changing the schema or using its defaults.
+    # Some required engineering TEXT fields permit zero-length values. Keep
+    # optional values blank without changing the schema or using its defaults.
     if ($null -eq $value -and $field.Required -and $field.Type -eq 10 -and $field.AllowZeroLength) { return '' }
     return $value
 }
@@ -140,6 +139,13 @@ try {
     if ($payload.tables.PSObject.Properties.Name -contains 'InstMeterDmd') { $allowed += 'InstMeterDmd' }
     if ($payload.idempotency_key -notmatch '^[a-f0-9]{64}$') { throw 'Invalid idempotency key.' }
     if ($payload.revision.sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid revision identity.' }
+    $transformers = @($payload.tables.InstPrimaryTransformers)
+    if ($transformers.Count -eq 0 -or $null -eq $transformers[0]) { throw 'At least one transformer with a TransformerType is required.' }
+    foreach ($transformer in $transformers) {
+        if ($transformer.TransformerType -isnot [string] -or [string]::IsNullOrWhiteSpace($transformer.TransformerType)) {
+            throw ('TransformerType is required for transformer '+$transformer.UniqueDeviceId+'.')
+        }
+    }
     $templateHash = (Get-FileHash -LiteralPath $TemplatePath -Algorithm SHA256).Hash.ToLower()
     if ($templateHash -cne $payload.template.sha256) { throw 'Template SHA-256 differs from approved revision.' }
     if (Test-Path -LiteralPath $OutputPath) { throw 'Output path already exists.' }

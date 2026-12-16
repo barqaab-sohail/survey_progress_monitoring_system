@@ -45,13 +45,10 @@
                 @foreach($package['snapshot']['transformers'] as $transformer)
                     @if(in_array($transformer['code'], $package['scope']['transformer_codes'], true))
                         @php($equipmentType = trim((string) ($transformerTypes->get($transformer['code'])['TransformerType'] ?? '')))
-                        <tr><td>{{ $transformer['code'] }}</td><td>{{ $transformer['capacity_kva'] ?? 'Missing' }}</td><td>{{ $equipmentType !== '' ? $equipmentType : 'Missing from uploaded JSON' }}</td></tr>
+                        <tr><td>{{ $transformer['code'] }}</td><td>{{ $transformer['capacity_kva'] ?? 'Missing' }}</td><td>{{ $equipmentType }}</td></tr>
                     @endif
                 @endforeach
             </tbody></table></div>
-            @if($transformerTypes->contains(fn ($row) => trim((string) ($row['TransformerType'] ?? '')) === ''))
-                <div class="alert alert-warning">A transformer equipment type is missing from this JSON. Save the capacity-to-type mapping in the source project's Engineering Configuration, verify and approve the survey again, then download and upload a fresh SynerGEE JSON. Uploading the same file again retains its original settings.</div>
-            @endif
             @if($modelReadiness)
                 <h3>Model completeness: {{ $modelReadiness['complete'] ? 'listed inputs populated' : 'draft — model inputs still missing' }}</h3>
                 <div class="table-wrap"><table class="table"><thead><tr><th>Model input</th><th>Populated records</th><th>Missing records</th></tr></thead><tbody>

@@ -64,7 +64,7 @@ class TransformerMdbBuilderTest extends TestCase
         return ['revision' => 0, 'feeder_id' => $this->feeder->id, 'transformer_code' => 'T-0001', 'survey_date' => $date,
             'header' => ['substation' => 'Grid', 'capacity_kva' => 100, 'inspectors' => 'Inspector'], 'solar' => [], 'remarks' => 'Paper survey',
             'rows' => [
-                ['se' => 'S', 'date' => $date, 'gps_waypoint' => '0001', 'phase' => 'R-Y-B', 'conductor_r' => 'A', 'conductor_y' => 'W', 'conductor_b' => 'GN', 'conductor_neutral' => 'A', 'pole_height_ft' => 31, 'consumers' => []],
+                ['se' => 'S', 'date' => $date, 'gps_waypoint' => '0001', 'phase' => 'R-Y-B', 'conductor_r' => 'ANT', 'conductor_y' => 'WASP', 'conductor_b' => 'GNAT', 'conductor_neutral' => 'ANT', 'pole_height_ft' => 31, 'consumers' => []],
                 ['se' => 'E', 'date' => $date, 'gps_waypoint' => '0002', 'pole_height_ft' => 36, 'consumers' => ['rs' => 3, 'rl' => 1]],
             ],
             'export_settings' => ['utm_zone' => 43, 'frequency' => 50, 'nominal_kv' => 11, 'transformer_waypoints' => '0001',
@@ -223,7 +223,8 @@ class TransformerMdbBuilderTest extends TestCase
     private function simpleConfiguration(array $settings = [], array $loads = []): Configuration
     {
         return Configuration::create(['project_id' => $this->feeder->project_id, 'epsg' => null, 'revision' => 1,
-            'settings' => array_replace_recursive(['simple_mdb_generation' => true, 'engineering' => [], 'mapping' => ['table_values' => []]], $settings),
+            'settings' => array_replace_recursive(['simple_mdb_generation' => true,
+                'engineering' => ['transformer_types' => ['100' => '100 KVA']], 'mapping' => ['table_values' => []]], $settings),
             'load_assumptions' => $loads, 'approved_by' => null, 'approved_at' => null]);
     }
 
@@ -233,11 +234,11 @@ class TransformerMdbBuilderTest extends TestCase
         $configuration = $this->simpleConfiguration();
         $network = app(TransformerMdbNetworkService::class)->build($project, $configuration);
         $this->assertTrue($network['simple_mdb_generation']);
-        $this->assertSame(60, $network['tables']['SAI_Control'][0]['Frequency']);
+        $this->assertSame(50, $network['tables']['SAI_Control'][0]['Frequency']);
         $this->assertSame('WGS 1984 UTM Zone 43N', $network['tables']['SAI_Control'][0]['ProjectionFile']);
         $this->assertNull($network['tables']['SAI_Control'][0]['ProjectionWKT']);
         $this->assertNull($network['tables']['InstFeeders'][0]['NominalKvll']);
-        $this->assertNull($network['tables']['InstPrimaryTransformers'][0]['TransformerType']);
+        $this->assertSame('100 KVA', $network['tables']['InstPrimaryTransformers'][0]['TransformerType']);
         $this->assertNull($network['tables']['InstSection'][0]['PhaseConductorId']);
         $this->assertSame('', $network['tables']['InstSection'][0]['SectionPhases']);
         $this->assertSame('', $network['tables']['InstSection'][1]['SectionPhases']);
@@ -266,6 +267,16 @@ class TransformerMdbBuilderTest extends TestCase
         $payload['revision'] = $project->revision;
         $payload['export_settings']['nominal_kv'] = 'invalid';
         $this->put(route('mdb-builder.update', $project), ['payload' => json_encode($payload)])->assertSessionHasErrors('export_settings.nominal_kv');
+    }
+
+    public function test_legacy_transformer_builder_cannot_export_when_transformer_type_is_blank(): void
+    {
+        $project = $this->saveProject();
+        $this->simpleConfiguration(['engineering' => ['transformer_types' => ['100' => '  ']]]);
+        $this->mock(TransformerMdbWriter::class)->shouldNotReceive('write');
+        $this->get(route('mdb-builder.preview', $project))->assertOk()
+            ->assertSee('TransformerType is required')->assertDontSee('Create and download MDB');
+        $this->post(route('mdb-builder.export', $project), ['revision' => $project->revision])->assertSessionHasErrors('network');
     }
 
     public function test_custom_height_and_capacity_values_are_saved_and_displayed_in_feet_and_kva(): void
