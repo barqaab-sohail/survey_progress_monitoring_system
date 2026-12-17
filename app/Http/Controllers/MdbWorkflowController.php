@@ -58,7 +58,7 @@ class MdbWorkflowController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('mdb-workflow.view');
-        $filters = $request->validate(['project_id' => 'nullable|integer', 'feeder_id' => 'nullable|integer', 'survey_team_id' => 'nullable|integer', 'user_id' => 'nullable|integer|min:1',
+        $filters = $request->validate(['batch_id' => 'nullable|integer|min:1', 'project_id' => 'nullable|integer', 'feeder_id' => 'nullable|integer', 'survey_team_id' => 'nullable|integer', 'user_id' => 'nullable|integer|min:1',
             'survey_date' => 'nullable|date', 'date_from' => 'nullable|date', 'date_to' => 'nullable|date|after_or_equal:date_from', 'transformer' => 'nullable|string|max:255', 'status' => 'nullable|string|max:40', 'pdf_corrections' => 'nullable|in:open,resolved']);
         $query = $this->access->visible($request->user());
         $batchUsers = User::whereIn('id', (clone $query)->selectRaw('COALESCE(entry_assigned_to, entry_operator_id, created_by)'))
@@ -87,6 +87,9 @@ class MdbWorkflowController extends Controller
                 'processing' => $query->where('survey_status', 'approved')->whereNull('approved_revision_id'),
                 'mdb_verification' => $query->whereHas('exports', fn ($q) => $q->where('status', 'generated')->whereNull('superseded_at')),
             };
+        }
+        if (isset($filters['batch_id'])) {
+            $query->whereKey($filters['batch_id']);
         }
         foreach (['project_id', 'feeder_id', 'survey_team_id', 'survey_date'] as $field) {
             if (! empty($filters[$field])) {

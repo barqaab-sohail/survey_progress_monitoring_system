@@ -93,6 +93,26 @@ class MdbWorkflowTest extends TestCase
         }
     }
 
+    public function test_batch_list_filters_by_exact_batch_number_and_respects_other_filters_and_access(): void
+    {
+        $operator = User::factory()->create(['role' => UserRole::SurveyDataEntryOperator]);
+        $other = $this->batch->replicate();
+        $other->forceFill(['id' => $this->batch->id * 10, 'entry_assigned_to' => $operator->id])->save();
+
+        $url = route('mdb-workflow.index', ['batch_id' => $this->batch->id]);
+        $this->get($url)->assertOk()->assertSee('Batch No.')->assertSee('Batch #'.$this->batch->id)
+            ->assertViewHas('batches', fn ($batches) => $batches->pluck('id')->all() === [$this->batch->id]);
+        $this->get(route('mdb-workflow.index', ['batch_id' => $this->batch->id, 'status' => 'approved']))
+            ->assertOk()->assertSee('No survey batches match these filters.');
+        $this->getJson(route('mdb-workflow.index', ['batch_id' => 'abc']))->assertUnprocessable()
+            ->assertJsonValidationErrors('batch_id');
+
+        $this->actingAs($operator)->get($url)->assertOk()
+            ->assertViewHas('batches', fn ($batches) => $batches->isEmpty());
+        $this->get(route('mdb-workflow.index', ['batch_id' => $other->id]))->assertOk()
+            ->assertViewHas('batches', fn ($batches) => $batches->pluck('id')->all() === [$other->id]);
+    }
+
     public function test_batch_list_does_not_build_network_snapshots_after_draft_changes_or_missing_transformer_reports(): void
     {
         $this->mock(NetworkValidator::class)->shouldNotReceive('validate');

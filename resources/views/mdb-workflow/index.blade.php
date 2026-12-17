@@ -24,7 +24,9 @@
     </div>
     <p class="mdb-note">Transformer record counts and export output counts are separate. Open a batch to see validation errors linked to the source PDF page and row.</p>
     <section class="card"><h2>Find survey batches</h2><form method="GET" action="{{ route('mdb-workflow.index') }}" class="mdb-fields mdb-filter-grid">
-        <input type="hidden" name="queue" value="{{ request('queue') }}"><label>Project<select name="project_id"><option value="">All projects</option>@foreach($projects as $project)<option value="{{ $project->id }}" @selected((string) request('project_id') === (string) $project->id)>{{ $project->code }} | {{ $project->name }}</option>@endforeach</select></label>
+        <input type="hidden" name="queue" value="{{ request('queue') }}">
+        <label>Batch No.<input type="number" name="batch_id" min="1" step="1" value="{{ $filters['batch_id'] ?? '' }}" placeholder="e.g. 133"></label>
+        <label>Project<select name="project_id"><option value="">All projects</option>@foreach($projects as $project)<option value="{{ $project->id }}" @selected((string) request('project_id') === (string) $project->id)>{{ $project->code }} | {{ $project->name }}</option>@endforeach</select></label>
         <label>Feeder<select name="feeder_id"><option value="">All feeders</option>@foreach($feeders as $feeder)<option value="{{ $feeder->id }}" @selected((string) request('feeder_id') === (string) $feeder->id)>{{ $feeder->feeder_code }} | {{ $feeder->feeder_name }}</option>@endforeach</select></label>
         <label>Transformer reference<input name="transformer" value="{{ request('transformer') }}" maxlength="100" placeholder="Code or name"></label>
         <label>User<select name="user_id"><option value="">All users</option>@foreach($batchUsers as $batchUser)<option value="{{ $batchUser->id }}" @selected((string) request('user_id') === (string) $batchUser->id)>{{ $batchUser->name }}</option>@endforeach</select></label>
