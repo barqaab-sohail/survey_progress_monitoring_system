@@ -77,11 +77,64 @@ class MdbMissingTransformerTest extends TestCase
         $this->postJson($url, $this->payload())->assertOk();
         $other = User::factory()->create(['role' => 'survey_data_entry_operator']);
         $this->actingAs($other)->postJson($url, $this->payload())->assertForbidden();
-        $this->get(route('mdb-workflow.missing-transformers.index'))->assertOk()->assertDontSee('00001');
+        $this->get(route('mdb-workflow.missing-transformers.index', [
+            'recorded_user' => $this->operator->name,
+            'feeder_id' => $this->batch->feeder_id,
+            'batch_id' => $this->batch->id,
+        ]))->assertOk()->assertDontSee('00001')->assertDontSee($this->operator->name)
+            ->assertDontSee('000407 | Feeder')->assertDontSee('Batch #'.$this->batch->id);
         $this->actingAs($this->operator);
         $this->batch->update(['survey_status' => 'awaiting_verification']);
         $this->postJson($url, $this->payload())->assertForbidden();
         $this->assertDatabaseCount('mdb_workflow_missing_transformers', 1);
+    }
+
+    public function test_register_filters_reports_by_recorded_user_feeder_and_batch(): void
+    {
+        $this->operator->update(['name' => 'Hashim Khan']);
+        $otherOperator = User::factory()->create(['name' => 'Amina Ali']);
+        $otherFeeder = $this->batch->feeder->replicate()->fill(['feeder_code' => '000408', 'feeder_name' => 'North']);
+        $otherFeeder->save();
+        $otherBatch = $this->batch->replicate();
+        $otherBatch->feeder_id = $otherFeeder->id;
+        $otherBatch->save();
+
+        $report = $this->payload() + [
+            'feeder_code' => '000407',
+            'recorded_by' => $this->operator->id,
+            'recorder_name' => $this->operator->name,
+        ];
+        $this->batch->missingTransformers()->create(array_replace($report, [
+            'transformer_code' => 'TX-FIRST',
+        ]));
+        $this->batch->missingTransformers()->create(array_replace($report, [
+            'client_uuid' => (string) Str::uuid(),
+            'transformer_code' => 'TX-SECOND',
+            'recorded_by' => $otherOperator->id,
+            'recorder_name' => $otherOperator->name,
+        ]));
+        $otherBatch->missingTransformers()->create(array_replace($report, [
+            'client_uuid' => (string) Str::uuid(),
+            'transformer_code' => 'TX-THIRD',
+            'feeder_code' => '000408',
+        ]));
+
+        $this->actingAs($this->admin);
+        $this->get(route('mdb-workflow.missing-transformers.index', ['recorded_user' => 'Hashim Khan']))
+            ->assertOk()->assertSeeText('TX-FIRST')->assertSeeText('TX-THIRD')->assertDontSeeText('TX-SECOND');
+        $this->get(route('mdb-workflow.missing-transformers.index', ['feeder_id' => $this->batch->feeder_id]))
+            ->assertOk()->assertSeeText('TX-FIRST')->assertSeeText('TX-SECOND')->assertDontSeeText('TX-THIRD');
+        $this->get(route('mdb-workflow.missing-transformers.index', ['batch_id' => $otherBatch->id]))
+            ->assertOk()->assertSeeText('TX-THIRD')->assertDontSeeText('TX-FIRST')->assertDontSeeText('TX-SECOND');
+        $response = $this->get(route('mdb-workflow.missing-transformers.index', [
+            'recorded_user' => 'Hashim Khan',
+            'feeder_id' => $this->batch->feeder_id,
+            'batch_id' => $this->batch->id,
+            'status' => 'pending',
+            'search' => 'Waypoints',
+        ]))->assertOk()->assertSeeText('TX-FIRST')->assertDontSeeText('TX-SECOND')->assertDontSeeText('TX-THIRD')
+            ->assertSeeText('000408 | North')->assertSeeText('Amina Ali');
+        $this->assertSame(1, $response->viewData('records')->total());
     }
 
     public function test_admin_completes_report_and_register_filters_preserve_history(): void

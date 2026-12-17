@@ -20,7 +20,7 @@ class EnsureActiveUser
         }
 
         if ($request->user()?->isManagementViewer()
-            && ! $request->routeIs('mdb-workflow.operator-progress', 'logout')) {
+            && ! $request->routeIs('mdb-workflow.operator-progress', 'mdb-workflow.data-entry-summary', 'logout')) {
             abort_unless($request->isMethodSafe() && ! $request->expectsJson(), 403);
 
             return redirect()->route('mdb-workflow.operator-progress');

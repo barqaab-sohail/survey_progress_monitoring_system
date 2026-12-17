@@ -17,4 +17,15 @@ class MdbDataEntryProgressController extends Controller
         abort_if($selected && ! $feeders->contains('id', $selected), 404);
         return view('mdb-workflow.data-entry-progress', $progress->report($request->user(), $selected) + compact('feeders', 'selected'));
     }
+
+    public function summary(Request $request, DataEntryProgress $progress)
+    {
+        Gate::authorize('mdb-workflow.view');
+        $data = $request->validate(['feeder_id' => 'nullable|integer|min:1']);
+        $selected = isset($data['feeder_id']) ? (int) $data['feeder_id'] : null;
+        $feeders = $progress->summaryFeeders($request->user())->get();
+        abort_if($selected && ! $feeders->contains('id', $selected), 404);
+
+        return view('mdb-workflow.data-entry-summary', $progress->summary($request->user(), $selected) + compact('feeders', 'selected'));
+    }
 }

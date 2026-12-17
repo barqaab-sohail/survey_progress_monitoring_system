@@ -9,13 +9,18 @@ use App\Models\Feeder;
 use App\Models\FeederAssignment;
 use App\Models\GpxCalculation;
 use App\Models\GridStation;
+use App\Models\Mdb\NetworkTransformer;
+use App\Models\Mdb\SurveyBatch;
 use App\Models\Project;
 use App\Models\SubDivision;
 use App\Models\SurveyTeam;
 use App\Models\User;
+use App\Services\Mdb\SnapshotService;
+use App\Services\Mdb\TransformerApproval;
 use Database\Seeders\MdbWorkflowPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -31,6 +36,109 @@ class GpxCalculatorFeatureTest extends TestCase
     private function settings(array $extra = []): array
     {
         return array_replace(['long_span_m' => 500, 'span_sequences' => '', 'project_id' => '', 'feeder_id' => ''], $extra);
+    }
+
+    private function feeder(): Feeder
+    {
+        $project = Project::create(['code' => 'GPX', 'name' => 'GPX project', 'status' => 'active']);
+        $circle = Circle::create(['project_id' => $project->id, 'code' => 'C', 'name' => 'Circle']);
+        $division = Division::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'code' => 'D', 'name' => 'Division']);
+        $sub = SubDivision::create(['project_id' => $project->id, 'division_id' => $division->id, 'code' => 'S', 'name' => 'Subdivision']);
+        $grid = GridStation::create(['project_id' => $project->id, 'sub_division_id' => $sub->id, 'code' => 'G', 'name' => 'Grid']);
+
+        return Feeder::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'division_id' => $division->id, 'sub_division_id' => $sub->id, 'grid_station_id' => $grid->id, 'feeder_code' => 'F-GPX', 'feeder_name' => 'Linked feeder', 'total_transformers' => 0, 'status' => 'active']);
+    }
+
+    private function network(SurveyBatch $batch, string $code): NetworkTransformer
+    {
+        $source = $batch->sources()->create([
+            'kind' => 'gpx', 'path' => 'test.gpx', 'original_name' => 'test.gpx',
+            'uploaded_by' => $batch->created_by, 'sha256' => hash('sha256', 'test'), 'bytes' => 4, 'mime' => 'application/gpx+xml',
+        ]);
+        foreach (['027', '031'] as $index => $point) {
+            $batch->waypoints()->create(['source_file_id' => $source->id, 'name' => $point, 'latitude' => 34, 'longitude' => 73 + $index * .001]);
+        }
+        $transformer = $batch->transformers()->create(['code' => $code, 'capacity_kva' => 50]);
+        foreach ([[1, 'S', '999'], [1, 'E', '027'], [2, 'S', '027'], [2, 'E', '031']] as [$pair, $designation, $point]) {
+            $transformer->entryRows()->create([
+                'client_uuid' => (string) Str::uuid(), 'save_uuid' => (string) Str::uuid(), 'save_hash' => hash('sha256', 'test'),
+                'pair_number' => $pair, 'designation' => $designation, 'waypoint_reference' => $point,
+                'composite_identifier' => '01081026'.$point, 'gpx_source_id' => $source->id,
+                'conductors' => [], 'consumers' => [],
+            ]);
+        }
+
+        return $transformer;
+    }
+
+    public function test_approved_transformer_search_feeder_selection_and_direct_kmz_export(): void
+    {
+        $this->seed(MdbWorkflowPermissionSeeder::class);
+        $admin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+        $operator = User::factory()->create(['role' => UserRole::SurveyDataEntryOperator]);
+        $feeder = $this->feeder();
+        $otherFeeder = $feeder->replicate()->fill(['feeder_code' => 'F-OTHER', 'feeder_name' => 'Other feeder']);
+        $otherFeeder->save();
+        $team = SurveyTeam::create(['project_id' => $feeder->project_id, 'code' => 'GPX-S', 'name' => 'Survey team', 'status' => 'active']);
+        $batchData = ['project_id' => $feeder->project_id, 'feeder_id' => $feeder->id, 'survey_team_id' => $team->id,
+            'survey_date' => today(), 'created_by' => $operator->id, 'status' => 'approved'];
+        $snapshots = app(SnapshotService::class);
+        $fullBatch = SurveyBatch::create($batchData);
+        $full = $this->network($fullBatch, 'TX-00407');
+        $fullBatch->update(['approved_revision_id' => $snapshots->capture($fullBatch, $admin->id)->id]);
+        $secondBatch = SurveyBatch::create($batchData);
+        $second = $this->network($secondBatch, 'TX-SECOND');
+        $secondBatch->update(['approved_revision_id' => $snapshots->capture($secondBatch, $admin->id)->id]);
+        $partial = SurveyBatch::create(array_replace($batchData, [
+            'feeder_id' => $otherFeeder->id, 'staged_workflow' => true, 'entry_actor_ids' => [$operator->id],
+            'status' => 'awaiting_verification', 'survey_status' => 'awaiting_verification',
+        ]));
+        $approved = $this->network($partial, 'ALT-00407');
+        $pending = $partial->transformers()->create(['code' => 'TX-PENDING']);
+        $approvals = app(TransformerApproval::class);
+        $approvals->record($partial, $approved->id, $admin->id, null);
+        $revision = $snapshots->capture($partial, $admin->id, $approved->id);
+        $approvals->bindRevision($partial, $approved->id, $revision);
+        $partial->decisions()->create(['revision_id' => $revision->id, 'decided_by' => $admin->id, 'decision' => 'approve']);
+        $partial->increment('revision');
+
+        $this->actingAs($admin);
+        $search = $this->get(route('gpx-calculator.index', ['code' => '00407']))->assertOk()
+            ->assertSeeText('TX-00407')->assertSeeText('ALT-00407')->assertDontSeeText('TX-SECOND')->assertDontSeeText('TX-PENDING');
+        $this->assertEqualsCanonicalizing([$full->id, $approved->id], $search->viewData('verifiedTransformers')->pluck('id')->all());
+        $this->get(route('gpx-calculator.index', ['code' => 'tx-004', 'verified_feeder_id' => $otherFeeder->id]))
+            ->assertOk()->assertSeeText('No approved transformers match your search.');
+        $browse = $this->get(route('gpx-calculator.index', ['verified_feeder_id' => $feeder->id]))->assertOk()
+            ->assertSeeText('Export KMZ')->assertSeeText('Calculate length')->assertDontSeeText('ALT-00407');
+        $this->assertEqualsCanonicalizing([$full->id, $second->id], $browse->viewData('verifiedTransformers')->pluck('id')->all());
+
+        $this->post(route('gpx-calculator.verified'), ['batch_id' => $fullBatch->id, 'transformer_id' => $full->id])
+            ->assertSessionHasNoErrors()->assertRedirect(route('gpx-calculator.show', GpxCalculation::firstOrFail()));
+        $download = $this->post(route('gpx-calculator.verified'), ['transformer_id' => $approved->id, 'action' => 'export'])
+            ->assertOk()->assertDownload('transformer-alt-00407-revision-'.$revision->number.'.kmz');
+        $path = $download->baseResponse->getFile()->getPathname();
+        $zip = new ZipArchive;
+        try {
+            $this->assertTrue($zip->open($path));
+            $kml = $zip->getFromName('doc.kml');
+            $this->assertStringContainsString('<LineString>', $kml);
+            $this->assertStringContainsString('ALT-00407', $kml);
+        } finally {
+            $zip->close();
+            unlink($path);
+        }
+        $this->assertDatabaseHas('audit_logs', ['action' => 'gpx.kmz_exported', 'auditable_id' => GpxCalculation::latest('id')->value('id')]);
+        $this->postJson(route('gpx-calculator.verified'), ['transformer_id' => $pending->id, 'action' => 'export'])
+            ->assertUnprocessable()->assertJsonValidationErrors('transformer_id');
+
+        $this->actingAs($operator)->get(route('gpx-calculator.index', ['code' => '00407']))->assertOk()->assertDontSeeText('ALT-00407');
+        $this->post(route('gpx-calculator.verified'), ['transformer_id' => $approved->id, 'action' => 'export'])->assertNotFound();
+        $this->actingAs($admin);
+        $fullBatch->increment('revision');
+        $stale = $this->get(route('gpx-calculator.index', ['code' => 'TX-004']))->assertOk()
+            ->assertSeeText('No approved transformers match your search.');
+        $this->assertTrue($stale->viewData('verifiedTransformers')->isEmpty());
+        $this->post(route('gpx-calculator.verified'), ['transformer_id' => $full->id, 'action' => 'export'])->assertNotFound();
     }
 
     public function test_upload_render_preview_save_and_kmz_export_recalculate_on_server(): void
@@ -74,7 +182,8 @@ class GpxCalculatorFeatureTest extends TestCase
         $this->actingAs($other)->get(route('gpx-calculator.show', $record))->assertNotFound();
         $this->postJson(route('gpx-calculator.preview', $record), $this->settings())->assertNotFound();
         $this->post(route('gpx-calculator.update', $record), $this->settings(['action' => 'export']))->assertNotFound();
-        $this->actingAs($viewer)->get(route('gpx-calculator.index'))->assertForbidden();
+        $this->actingAs($viewer)->get(route('gpx-calculator.index'))->assertRedirect(route('mdb-workflow.operator-progress'));
+        $this->getJson(route('gpx-calculator.index'))->assertForbidden();
         $this->actingAs($owner)->get(route('gpx-calculator.show', $record))->assertOk();
         $owner->update(['status' => 'inactive']);
         $this->get(route('gpx-calculator.show', $record))->assertRedirect(route('login'));
@@ -100,14 +209,9 @@ class GpxCalculatorFeatureTest extends TestCase
         $this->seed(MdbWorkflowPermissionSeeder::class);
         $admin = User::factory()->create(['role' => UserRole::SuperAdmin]);
         $operator = User::factory()->create(['role' => UserRole::SurveyDataEntryOperator]);
-        $project = Project::create(['code' => 'GPX', 'name' => 'GPX project', 'status' => 'active']);
-        $circle = Circle::create(['project_id' => $project->id, 'code' => 'C', 'name' => 'Circle']);
-        $division = Division::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'code' => 'D', 'name' => 'Division']);
-        $sub = SubDivision::create(['project_id' => $project->id, 'division_id' => $division->id, 'code' => 'S', 'name' => 'Subdivision']);
-        $grid = GridStation::create(['project_id' => $project->id, 'sub_division_id' => $sub->id, 'code' => 'G', 'name' => 'Grid']);
-        $feeder = Feeder::create(['project_id' => $project->id, 'circle_id' => $circle->id, 'division_id' => $division->id, 'sub_division_id' => $sub->id, 'grid_station_id' => $grid->id, 'feeder_code' => 'F-GPX', 'feeder_name' => 'Linked feeder', 'total_transformers' => 0, 'status' => 'active']);
-        $team = SurveyTeam::create(['project_id' => $project->id, 'code' => 'GPX-S', 'name' => 'Survey team', 'status' => 'active']);
-        $links = ['project_id' => $project->id, 'feeder_id' => $feeder->id];
+        $feeder = $this->feeder();
+        $team = SurveyTeam::create(['project_id' => $feeder->project_id, 'code' => 'GPX-S', 'name' => 'Survey team', 'status' => 'active']);
+        $links = ['project_id' => $feeder->project_id, 'feeder_id' => $feeder->id];
         $this->actingAs($operator)->post(route('gpx-calculator.store'), $links + ['gpx' => $this->file()])->assertSessionHasErrors('project_id');
         $team->members()->attach($operator);
         $this->post(route('gpx-calculator.store'), $links + ['gpx' => $this->file()])->assertSessionHasErrors('project_id');

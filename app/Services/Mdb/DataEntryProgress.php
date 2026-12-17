@@ -5,15 +5,18 @@ namespace App\Services\Mdb;
 use App\Models\Feeder;
 use App\Models\Mdb\NetworkTransformer;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class DataEntryProgress
 {
+    public function __construct(private WorkflowAccess $access, private TransformerApproval $approvals) {}
+
     public function feeders(User $user)
     {
         return Feeder::withImportedKmz()->when(
             ! $user->hasAnyRole(['super_admin', 'project_manager', 'management_viewer']),
-            fn ($q) => $q->whereIn('id', app(WorkflowAccess::class)->visible($user)->select('feeder_id'))
+            fn ($q) => $q->whereIn('id', $this->access->visible($user)->select('feeder_id'))
         );
     }
 
@@ -21,35 +24,15 @@ class DataEntryProgress
     {
         $feeders = $this->feeders($user)->when($feederId, fn ($q) => $q->whereKey($feederId))
             ->with(['transformers' => fn ($q) => $q->whereNotNull('kmz_import_id')])->orderBy('feeder_code')->get();
-        $entries = NetworkTransformer::whereHas('batch', fn ($q) => $q->whereIn('feeder_id', $feeders->modelKeys()))
-            ->whereIn('batch_id', app(WorkflowAccess::class)->visible($user)->select('id'))
-            ->with(['batch.entryCorrections' => fn ($q) => $q->where('status', 'open')])
-            ->withCount(['entryRows', 'entryRows as unchecked_rows_count' => fn ($q) => $q->where(fn ($q) => $q->where('manually_verified', false)->orWhereNull('manually_verified'))])
-            ->get()->groupBy('batch.feeder_id');
+        $entries = $this->entries($user, $feeders)->get()->groupBy('batch.feeder_id');
         $rows = $feeders->map(function ($feeder) use ($entries) {
             $registry = $feeder->transformers->keyBy('id');
-            $codes = [];
-            foreach ($registry as $transformer) {
-                foreach (array_filter([$transformer->transformer_code, $transformer->source_transformer_code,
-                    $transformer->temporary_reference, ...($transformer->code_aliases ?? [])]) as $code) {
-                    $codes[TransformerIdentity::key($code)][$transformer->id] = true;
-                }
-            }
+            $codes = $this->registeredCodes($registry);
             $states = [];
             foreach ($entries->get($feeder->id, collect()) as $entry) {
-                $id = $entry->header['registered_transformer_id'] ?? null;
-                if ($id === null) {
-                    $matches = array_keys($codes[TransformerIdentity::key($entry->code)] ?? []);
-                    $id = count($matches) === 1 ? $matches[0] : null;
-                }
+                $id = $this->registeredId($entry, $codes);
                 if (! $registry->has($id)) continue;
-                $batch = $entry->batch;
-                $status = $batch->staged_workflow ? $batch->survey_status : $batch->status;
-                $reviewed = ! empty($entry->header['manually_verified']) && $entry->unchecked_rows_count === 0;
-                $correction = $batch->entryCorrections->contains(fn ($note) => $note->transformer_id == $entry->id
-                    || (! $note->transformer_id && TransformerIdentity::key($note->transformer_reference ?? '') === TransformerIdentity::key($entry->code)));
-                $complete = $entry->entry_rows_count > 0 && $status !== 'returned' && ! $correction
-                    && ($reviewed || in_array($status, ['submitted', 'awaiting_verification', 'approved'], true));
+                $complete = $entry->entry_rows_count > 0 && $this->completed($entry, $this->status($entry));
                 // Prefer a current draft/return over an older completed duplicate.
                 $states[$id] = isset($states[$id]) ? $states[$id] && $complete : $complete;
             }
@@ -61,6 +44,129 @@ class DataEntryProgress
         });
 
         return ['rows' => $rows, 'totals' => $this->totals($rows)];
+    }
+
+    public function summaryFeeders(User $user): Builder
+    {
+        return Feeder::whereIn('id', $this->access->visible($user)->select('feeder_id'))
+            ->with('project:id,code')->orderBy('feeder_code')->orderBy('id');
+    }
+
+    public function summary(User $user, ?int $feederId = null): array
+    {
+        $feeders = $this->summaryFeeders($user)->when($feederId, fn ($q) => $q->whereKey($feederId))
+            ->with('transformers:id,feeder_id,transformer_code,source_transformer_code,temporary_reference,code_aliases')->get();
+        $entries = $this->entries($user, $feeders)
+            ->where(fn ($q) => $q->has('entryRows')->orHas('sections'))
+            ->with(['batch.approvedRevision:id,batch_id,number', 'approval:id,batch_id,transformer_id,revision_id'])
+            ->withSum(['consumers as recorded_consumers' => fn ($q) => $q->where('category', '!=', 'pv')], 'count')
+            ->get()->groupBy('batch.feeder_id');
+
+        $metrics = ['entered', 'completed', 'approved', 'awaiting_verification', 'consumers', 'approved_consumers'];
+        $partialApprovals = [];
+        $rows = $feeders->map(function ($feeder) use ($entries, $metrics, &$partialApprovals) {
+            $registry = $feeder->transformers->keyBy('id');
+            $codes = $this->registeredCodes($registry);
+            // Report the latest survey with observations for each transformer in the feeder.
+            $current = $entries->get($feeder->id, collect())
+                ->sortByDesc(fn ($entry) => [$entry->batch->survey_date->toDateString(), $entry->batch_id, $entry->id])
+                ->unique(function ($entry) use ($codes, $registry) {
+                    $id = $this->registeredId($entry, $codes);
+
+                    return $registry->has($id) ? 'registered:'.$id : 'code:'.TransformerIdentity::key($entry->code);
+                });
+            $row = ['feeder' => $feeder] + array_fill_keys($metrics, 0);
+            foreach ($current as $entry) {
+                $status = $this->status($entry);
+                $consumers = (int) $entry->recorded_consumers;
+                $row['entered']++;
+                $row['consumers'] += $consumers;
+                if (! $this->completed($entry, $status)) {
+                    continue;
+                }
+
+                $row['completed']++;
+                if ($this->approved($entry, $status, $partialApprovals)) {
+                    $row['approved']++;
+                    $row['approved_consumers'] += $consumers;
+                } elseif (in_array($status, ['submitted', 'awaiting_verification'], true)) {
+                    $row['awaiting_verification']++;
+                }
+            }
+
+            return $row;
+        });
+
+        return [
+            'rows' => $rows,
+            'totals' => collect($metrics)->mapWithKeys(fn ($metric) => [$metric => $rows->sum($metric)])->all(),
+        ];
+    }
+
+    private function entries(User $user, Collection $feeders): Builder
+    {
+        return NetworkTransformer::whereIn('batch_id', $this->access->visible($user)
+            ->whereIn('feeder_id', $feeders->modelKeys())->select('id'))
+            ->with(['batch.entryCorrections' => fn ($q) => $q->where('status', 'open')])
+            ->withCount([
+                'entryRows',
+                'entryRows as unchecked_rows_count' => fn ($q) => $q->where(fn ($q) => $q->where('manually_verified', false)
+                    ->orWhereNull('manually_verified')),
+            ]);
+    }
+
+    private function registeredCodes(Collection $registry): array
+    {
+        $codes = [];
+        foreach ($registry as $transformer) {
+            foreach (array_filter([$transformer->transformer_code, $transformer->source_transformer_code,
+                $transformer->temporary_reference, ...($transformer->code_aliases ?? [])]) as $code) {
+                $codes[TransformerIdentity::key($code)][$transformer->id] = true;
+            }
+        }
+
+        return $codes;
+    }
+
+    private function registeredId(NetworkTransformer $entry, array $codes): int|string|null
+    {
+        if (isset($entry->header['registered_transformer_id'])) {
+            return $entry->header['registered_transformer_id'];
+        }
+        $matches = array_keys($codes[TransformerIdentity::key($entry->code)] ?? []);
+
+        return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    private function status(NetworkTransformer $entry): ?string
+    {
+        return $entry->batch->staged_workflow ? $entry->batch->survey_status : $entry->batch->status;
+    }
+
+    private function completed(NetworkTransformer $entry, ?string $status): bool
+    {
+        $reviewed = ! empty($entry->header['manually_verified']) && $entry->unchecked_rows_count === 0;
+        $correction = $entry->batch->entryCorrections->contains(fn ($note) => $note->transformer_id == $entry->id
+            || (! $note->transformer_id && TransformerIdentity::key($note->transformer_reference ?? '') === TransformerIdentity::key($entry->code)));
+
+        return $status !== 'returned' && ! $correction
+            && ($reviewed || in_array($status, ['submitted', 'awaiting_verification', 'approved'], true));
+    }
+
+    private function approved(NetworkTransformer $entry, ?string $status, array &$partialApprovals): bool
+    {
+        $batch = $entry->batch;
+        if ($status === 'approved') {
+            return $batch->status === 'approved' && $batch->approvedRevision?->batch_id === $batch->id
+                && $batch->approvedRevision->number === $batch->revision;
+        }
+        if (! $batch->staged_workflow || $status !== 'awaiting_verification'
+            || ! $entry->approval?->revision_id || (int) $entry->approval->batch_id !== $batch->id) {
+            return false;
+        }
+        $items = $partialApprovals[$batch->id] ??= $this->approvals->state($batch)['items'];
+
+        return ! empty($items[$entry->id]['revision_id']);
     }
 
     private function totals(Collection $rows): array

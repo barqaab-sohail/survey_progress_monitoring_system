@@ -6,8 +6,32 @@
     <form method="GET" class="card missing-register-filters">
         <div class="mdb-fields missing-filter-fields">
             <label>Status<select name="status">@foreach(['pending' => 'Pending', 'completed' => 'Completed', 'all' => 'All'] as $key => $label)<option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>@endforeach</select></label>
-            <label>Search<input name="search" value="{{ request('search') }}" maxlength="255" placeholder="Feeder, transformer, file or operator"></label>
-            <div class="missing-filter-actions"><button class="btn btn-primary">Apply filters</button><a class="btn btn-light" href="{{ route('mdb-workflow.missing-transformers.index') }}">Reset</a></div>
+            <label>Recorded user
+                <select name="recorded_user">
+                    <option value="">All recorded users</option>
+                    @foreach($recordedUsers as $name)
+                        <option value="{{ $name }}" @selected(($filters['recorded_user'] ?? null) === $name)>{{ $name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Feeder
+                <select name="feeder_id">
+                    <option value="">All feeders</option>
+                    @foreach($feeders as $feeder)
+                        <option value="{{ $feeder->id }}" @selected((int) ($filters['feeder_id'] ?? 0) === $feeder->id)>{{ $feeder->feeder_code }} | {{ $feeder->feeder_name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Batch
+                <select name="batch_id">
+                    <option value="">All batches</option>
+                    @foreach($batches as $batch)
+                        <option value="{{ $batch->id }}" @selected((int) ($filters['batch_id'] ?? 0) === $batch->id)>Batch #{{ $batch->id }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Search<input type="search" name="search" value="{{ $filters['search'] ?? '' }}" maxlength="255" placeholder="Feeder, transformer, file or operator"></label>
+            <div class="missing-filter-actions"><button type="submit" class="btn btn-primary">Apply filters</button><a class="btn btn-light" href="{{ route('mdb-workflow.missing-transformers.index') }}">Reset</a></div>
         </div>
     </form>
     <section class="card missing-register-results" aria-labelledby="missing-results-heading">

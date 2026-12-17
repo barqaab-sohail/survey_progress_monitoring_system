@@ -95,6 +95,8 @@ Deployment elsewhere: apply the new migration and clear/rebuild Laravel route/co
 
 ## Verified transformer calculations
 
-The calculator index offers an approved survey selector (project, feeder, batch and revision) and its transformer selector. No upload is needed. The server checks access to the active project and feeder, current approval, revision number, snapshot checksum, complete S/E pairs, matching stored GPX coordinates and connectivity. The first S/E pair locates the transformer at the first E point and contributes no line length. Remaining S/E pairs define spans and branches; unrelated points are excluded.
+On the calculator index, choose a feeder to list its approved transformers, or search all accessible feeders by full or partial transformer code. The results include both fully approved surveys and current individual approvals. Choose a transformer and select **Export KMZ** to download with horizontal length settings, or **Calculate length** to review and configure elevation or sag.
+
+The server checks feeder access, current approval, the snapshot checksum, complete S/E pairs, matching stored GPX coordinates and connectivity. The first E point locates the transformer. The remaining S/E pairs define the exported spans and branches.
 
 A saved calculation retains its approved revision and checksum. Its connections are fixed in previews and exports, including when a client submits altered sequence fields. Elevation and sag default to off and can be enabled independently using the existing calculation options. Sag requires a value in metres; missing elevations require an explicit fallback or exclusion choice. KMZ includes survey provenance and the calculation settings. A later approval requires a new calculation; previous calculations remain labelled with their original revision.

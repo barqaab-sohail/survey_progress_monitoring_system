@@ -35,7 +35,10 @@
     <div class="workspace">
         <aside class="sidebar" id="primary-navigation">
             @if($managementNavigation)
-                <a class="nav-link active" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a>
+                <a class="nav-link {{ request()->routeIs('mdb-workflow.operator-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a>
+                @can('mdb-workflow.view')
+                <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-summary') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-summary') }}">Feeder Data Entry Summary</a>
+                @endcan
             @else
             <a class="nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}" href="{{ route('profile.edit') }}">My Profile</a>
             @unless($dataEntryNavigation)
@@ -50,10 +53,11 @@
             @can('mdb-workflow.view')
                 <a class="nav-link {{ request()->routeIs('pv-consumers.*') ? 'active' : '' }}" href="{{ route('pv-consumers.index') }}">PV Consumers</a>
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-progress') }}">Data Entry Progress</a>
+                <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-summary') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-summary') }}">Feeder Data Entry Summary</a>
                 @if(auth()->user()->hasAnyRole(['super_admin','project_manager','management_viewer','survey_data_entry_operator']))
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.operator-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a>
                 @endif
-                <a class="nav-link {{ request()->routeIs('mdb-workflow.*') && !request()->routeIs('mdb-workflow.operator-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.index') }}">MDB Creation &amp; Validation</a>
+                <a class="nav-link {{ request()->routeIs('mdb-workflow.*') && !request()->routeIs('mdb-workflow.operator-progress', 'mdb-workflow.data-entry-summary') ? 'active' : '' }}" href="{{ route('mdb-workflow.index') }}">MDB Creation &amp; Validation</a>
             @endcan
             @can('mdb-workflow.edit')
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.index') && request('queue') === 'entry' ? 'active' : '' }}" href="{{ route('mdb-workflow.index', ['queue' => 'entry']) }}">PDF Data Entry</a>

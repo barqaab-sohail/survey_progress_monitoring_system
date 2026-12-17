@@ -4,6 +4,7 @@ namespace App\Services\Gpx;
 
 use App\Models\Feeder;
 use App\Models\GpxCalculation;
+use App\Models\Mdb\SurveyBatch;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\FieldSurveyAccess;
@@ -42,8 +43,16 @@ class Access
     {
         Gate::authorize('gpx-calculator.use');
 
-        return \App\Models\Mdb\SurveyBatch::query()->where('status', 'approved')->whereNotNull('approved_revision_id')
-            ->where(fn (Builder $q) => $q->where('staged_workflow', false)->orWhere('survey_status', 'approved'))
+        return SurveyBatch::query()
+            ->where(fn (Builder $batches) => $batches
+                ->where(fn (Builder $full) => $full->where('status', 'approved')
+                    ->where(fn (Builder $q) => $q->where('staged_workflow', false)->orWhere('survey_status', 'approved'))
+                    ->whereHas('approvedRevision', fn (Builder $revision) => $revision
+                        ->whereColumn('batch_id', 'mdb_workflow_batches.id')
+                        ->whereColumn('number', 'mdb_workflow_batches.revision')))
+                ->orWhere(fn (Builder $partial) => $partial->where('staged_workflow', true)
+                    ->where('survey_status', 'awaiting_verification')
+                    ->whereHas('transformerApprovals', fn (Builder $approval) => $approval->whereNotNull('revision_id'))))
             ->whereIn('project_id', $this->projects($user)->select('id'))
             ->whereIn('feeder_id', $this->feeders($user)->select('feeders.id'));
     }

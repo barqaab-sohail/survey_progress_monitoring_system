@@ -17,13 +17,36 @@ class MdbMissingTransformerController extends Controller
     public function index(Request $request)
     {
         abort_unless($this->access->allows($request->user(), 'view'), 403);
-        $filters = $request->validate(['status' => ['nullable', Rule::in(['pending', 'completed', 'all'])], 'search' => 'nullable|string|max:255']);
-        $query = MissingTransformer::whereIn('batch_id', $this->access->visible($request->user())->select('id'));
+        $filters = $request->validate([
+            'status' => ['nullable', Rule::in(['pending', 'completed', 'all'])],
+            'recorded_user' => 'nullable|string|max:255',
+            'feeder_id' => 'nullable|integer|min:1',
+            'batch_id' => 'nullable|integer|min:1',
+            'search' => 'nullable|string|max:255',
+        ]);
+
+        $visibleBatches = $this->access->visible($request->user());
+        $query = MissingTransformer::whereIn('batch_id', (clone $visibleBatches)->select('id'));
+        $recordedUsers = (clone $query)->distinct()->orderBy('recorder_name')->pluck('recorder_name');
+        $batches = $visibleBatches->whereHas('missingTransformers')->with('feeder:id,feeder_code,feeder_name')
+            ->latest('id')->get(['id', 'feeder_id']);
+        $feeders = $batches->pluck('feeder')->filter()->unique('id')->sortBy('feeder_code', SORT_NATURAL);
+
         $status = $filters['status'] ?? 'pending';
         if ($status !== 'all') {
             $query->where('status', $status);
         }
-        if ($search = $filters['search'] ?? null) {
+        if (isset($filters['recorded_user'])) {
+            $query->where('recorder_name', $filters['recorded_user']);
+        }
+        if (isset($filters['feeder_id'])) {
+            $query->whereHas('batch', fn ($batch) => $batch->where('feeder_id', $filters['feeder_id']));
+        }
+        if (isset($filters['batch_id'])) {
+            $query->where('batch_id', $filters['batch_id']);
+        }
+        if (isset($filters['search'])) {
+            $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 foreach (['feeder_code', 'transformer_code', 'pdf_name', 'gpx_name', 'recorder_name'] as $field) {
                     $q->orWhere($field, 'like', '%'.$search.'%');
@@ -31,7 +54,14 @@ class MdbMissingTransformerController extends Controller
             });
         }
 
-        return view('mdb-workflow.missing-transformers', ['records' => $query->latest('id')->paginate(30)->withQueryString(), 'status' => $status]);
+        return view('mdb-workflow.missing-transformers', [
+            'records' => $query->latest('id')->paginate(30)->withQueryString(),
+            'status' => $status,
+            'filters' => $filters,
+            'recordedUsers' => $recordedUsers,
+            'feeders' => $feeders,
+            'batches' => $batches,
+        ]);
     }
 
     public function store(Request $request, SurveyBatch $batch)

@@ -1,36 +1,55 @@
 @extends('layouts.app')
 @section('title', 'GPX Length Calculator & KMZ Export')
-@push('styles')<link rel="stylesheet" href="{{ asset('css/gpx-calculator.css') }}?v=20261107-layout">@endpush
+@push('styles')<link rel="stylesheet" href="{{ asset('css/gpx-calculator.css').'?v='.filemtime(public_path('css/gpx-calculator.css')) }}">@endpush
 @section('content')
 <div class="page-head"><div><h1>GPX Length Calculator &amp; KMZ Export</h1><p>Measure surveyed routes and confirmed support spans, with optional elevation and sag.</p></div></div>
-<form class="card gpx-panel" method="POST" action="{{ route('gpx-calculator.verified') }}">
-    @csrf
-    <h2>Calculate from a verified transformer</h2>
-    <p>Select an approved survey and transformer. Stored coordinates and S/E connections are loaded automatically; no files are needed. Elevation and sag can be enabled on the results page.</p>
-    <div class="gpx-fields">
-    <label>Project / feeder / approved survey<select name="batch_id" id="verified-batch" required><option value="">Select approved survey</option>
-        @foreach($verifiedBatches as $verifiedBatch)
-            @if($verifiedBatch->approvedRevision?->number === $verifiedBatch->revision)
-            <option value="{{ $verifiedBatch->id }}">{{ $verifiedBatch->project?->name }} / {{ $verifiedBatch->feeder?->feeder_code }} {{ $verifiedBatch->feeder?->feeder_name }} / Batch {{ $verifiedBatch->id }} / Revision {{ $verifiedBatch->revision }}</option>
-            @endif
-        @endforeach
-    </select></label>
-    <label>Verified transformer<select name="transformer_id" id="verified-transformer" required><option value="">Select transformer</option>
-        @foreach($verifiedBatches as $verifiedBatch)
-            @if($verifiedBatch->approvedRevision?->number === $verifiedBatch->revision)
-                @foreach($verifiedBatch->approvedRevision->snapshot['transformers'] ?? [] as $verifiedTransformer)
-                <option value="{{ $verifiedTransformer['id'] }}" data-batch="{{ $verifiedBatch->id }}" hidden disabled>{{ $verifiedTransformer['code'] }} ({{ $verifiedTransformer['capacity_kva'] ?? '?' }} kVA)</option>
-                @endforeach
-            @endif
-        @endforeach
-    </select></label>
-    </div>
-    <button class="btn btn-primary" type="submit">Calculate verified transformer length</button>
-    @if($verifiedBatches->isEmpty())<p class="muted">No accessible approved surveys are available. Complete survey verification first.</p>@endif
-</form>
-<script>
-document.addEventListener('DOMContentLoaded',()=>{const batch=document.getElementById('verified-batch'),transformer=document.getElementById('verified-transformer');batch.addEventListener('change',()=>{transformer.value='';for(const option of transformer.options){if(option.dataset.batch){option.hidden=option.dataset.batch!==batch.value;option.disabled=option.hidden;}}});});
-</script>
+<section class="card gpx-panel" aria-labelledby="approved-transformers">
+    <h2 id="approved-transformers">Approved transformers</h2>
+    @if($verifiedFeeders->isEmpty() && !$searching)
+        <p class="muted">No approved transformers are available for your feeders.</p>
+    @else
+        <p>Choose a feeder to list its approved transformers, or enter all or part of a transformer code to search across feeders.</p>
+        <form method="GET" action="{{ route('gpx-calculator.index') }}" class="gpx-fields gpx-verified-filters">
+            <label>Feeder
+                <select name="verified_feeder_id" id="verified-feeder">
+                    <option value="">All feeders</option>
+                    @foreach($verifiedFeeders as $feeder)
+                        <option value="{{ $feeder->id }}" @selected((int) $verifiedFeederId === $feeder->id)>{{ $feeder->feeder_code }} {{ $feeder->feeder_name }} &middot; {{ $feeder->project->code }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>Transformer code
+                <input type="search" name="code" value="{{ $verifiedCode }}" maxlength="100" spellcheck="false">
+            </label>
+            <div class="actions">
+                <button class="btn btn-primary" type="submit">Find transformers</button>
+                @if($searching)<a class="btn btn-light" href="{{ route('gpx-calculator.index') }}">Clear filters</a>@endif
+            </div>
+        </form>
+        @if($verifiedTransformers->isNotEmpty())
+            <form method="POST" action="{{ route('gpx-calculator.verified') }}" class="gpx-fields gpx-verified-results">
+                @csrf
+                <label>Approved transformer
+                    <select name="transformer_id" required>
+                        <option value="">Select transformer</option>
+                        @foreach($verifiedTransformers as $transformer)
+                            <option value="{{ $transformer['id'] }}" @selected((int) old('transformer_id', $verifiedTransformers->count() === 1 ? $transformer['id'] : null) === $transformer['id'])>
+                                {{ $transformer['code'] }}@if($transformer['capacity'] !== null) ({{ $transformer['capacity'] }} kVA)@endif
+                                &middot; {{ $transformer['feeder'] }} &middot; {{ $transformer['project'] }} &middot; Batch #{{ $transformer['batch_id'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="actions">
+                    <button class="btn btn-primary" type="submit" name="action" value="export">Export KMZ</button>
+                    <button class="btn btn-light" type="submit" name="action" value="calculate">Calculate length</button>
+                </div>
+            </form>
+        @elseif($searching)
+            <p class="muted" role="status">No approved transformers match your search.</p>
+        @endif
+    @endif
+</section>
 <form class="card gpx-panel" method="POST" action="{{ route('gpx-calculator.store') }}" enctype="multipart/form-data">
     @csrf
     <h2>Upload a GPX file</h2>
@@ -52,4 +71,4 @@ document.addEventListener('DOMContentLoaded',()=>{const batch=document.getElemen
     </tbody></table></div>{{ $calculations->links() }}
 </section>
 @endsection
-@push('scripts')<script src="{{ asset('js/gpx-calculator.js') }}" defer></script>@endpush
+@push('scripts')<script src="{{ asset('js/gpx-calculator.js').'?v='.filemtime(public_path('js/gpx-calculator.js')) }}" defer></script>@endpush

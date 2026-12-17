@@ -2,7 +2,7 @@
 @section('title', 'Transformer data entry progress')
 @section('content')
 <div class="mdb-workflow">
-    <div class="page-head"><div><h1>Transformer data entry progress</h1><p>KMZ imported transformers compared with PDF data entry completed and work pending.</p></div><a class="btn btn-light" href="{{ route('mdb-workflow.index') }}">Survey batches</a></div>
+    <div class="page-head"><div><h1>Transformer data entry progress</h1><p>KMZ imported transformers compared with PDF data entry completed and work pending.</p></div><div class="actions"><a class="btn btn-light" href="{{ route('mdb-workflow.data-entry-summary') }}">Feeder Data Entry Summary</a><a class="btn btn-light" href="{{ route('mdb-workflow.index') }}">Survey batches</a></div></div>
     <section class="card"><form method="GET" action="{{ route('mdb-workflow.data-entry-progress') }}" class="mdb-fields"><label>Feeder<select name="feeder_id"><option value="">All accessible imported feeders</option>@foreach($feeders as $feeder)<option value="{{ $feeder->id }}" @selected((string) $selected === (string) $feeder->id)>{{ $feeder->feeder_code }} | {{ $feeder->feeder_name }}</option>@endforeach</select></label><div class="actions"><button class="btn btn-primary">Apply filter</button><a class="btn btn-light" href="{{ route('mdb-workflow.data-entry-progress') }}">Reset</a></div></form></section>
     <div class="mdb-metrics">
         @foreach(['feeders'=>'Imported feeders', 'feeders_completed'=>'Feeders completed', 'feeders_pending'=>'Feeders pending', 'imported'=>'Imported transformers', 'completed'=>'Data entry completed', 'pending'=>'Transformers pending', 'in_progress'=>'In progress / returned', 'not_started'=>'Not started'] as $key=>$label)

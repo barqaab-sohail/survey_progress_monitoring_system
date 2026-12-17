@@ -2,20 +2,84 @@
 
 namespace App\Services\Gpx;
 
+use App\Models\Mdb\Revision;
 use App\Models\Mdb\SurveyBatch;
 use App\Services\Mdb\EntryTopology;
 use App\Services\Mdb\SnapshotService;
 use App\Services\Mdb\SurveyWaypoint;
+use App\Services\Mdb\TransformerApproval;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class VerifiedSurvey
 {
+    public function __construct(private TransformerApproval $approvals) {}
+
+    public function choices(Builder $batches, ?string $code): Collection
+    {
+        $match = function (Builder $transformers) use ($code): void {
+            if ($code !== null) {
+                $pattern = strtr(mb_strtolower($code), ['!' => '!!', '%' => '!%', '_' => '!_']);
+                $transformers->whereRaw("LOWER(code) LIKE ? ESCAPE '!'", ['%'.$pattern.'%']);
+            }
+        };
+        $batches->whereHas('transformers', $match)->with([
+            'project:id,code',
+            'feeder:id,feeder_code,feeder_name',
+            'transformers' => function ($transformers) use ($match): void {
+                $match($transformers->getQuery());
+                $transformers->select(['id', 'batch_id', 'code', 'capacity_kva']);
+            },
+        ]);
+
+        $choices = collect();
+        foreach ($batches->lazyById(50) as $batch) {
+            $transformers = $batch->transformers;
+            $approvals = $batch->staged_workflow && $batch->survey_status === 'awaiting_verification'
+                ? $this->approvals->state($batch)['items']
+                : null;
+            foreach ($transformers as $transformer) {
+                if ($approvals !== null && empty($approvals[$transformer->id]['revision_id'])) {
+                    continue;
+                }
+                $choices->push([
+                    'id' => $transformer->id,
+                    'code' => $transformer->code,
+                    'capacity' => $transformer->capacity_kva,
+                    'batch_id' => $batch->id,
+                    'project' => $batch->project->code,
+                    'feeder' => $batch->feeder->feeder_code.' '.$batch->feeder->feeder_name,
+                ]);
+            }
+        }
+
+        return $choices->sortBy([['code', 'asc'], ['batch_id', 'desc']])->values();
+    }
+
+    private function revision(SurveyBatch $batch, int $transformerId): ?Revision
+    {
+        if ($batch->status === 'approved' && (! $batch->staged_workflow || $batch->survey_status === 'approved')) {
+            $revision = $batch->approvedRevision;
+
+            return $revision?->number === $batch->revision ? $revision : null;
+        }
+        if ($batch->staged_workflow && $batch->survey_status === 'awaiting_verification') {
+            $revision = $this->approvals->revision($batch, $transformerId);
+            if ($revision && $batch->decisions()->where('revision_id', $revision->id)->where('decision', 'approve')
+                ->whereNotIn('decided_by', $batch->entry_actor_ids ?? [])->exists()) {
+                return $revision;
+            }
+        }
+
+        return null;
+    }
+
     public function source(SurveyBatch $batch, int $transformerId): array
     {
         $fail = fn ($message) => throw ValidationException::withMessages(['transformer_id' => $message]);
-        $revision = $batch->approvedRevision;
-        if ($batch->status !== 'approved' || ! $revision || $revision->batch_id !== $batch->id
-            || $revision->number !== $batch->revision || ($batch->staged_workflow && $batch->survey_status !== 'approved')) {
+        $revision = $this->revision($batch, $transformerId);
+        if (! $revision || $revision->batch_id !== $batch->id) {
             $fail('Select a transformer with a current approved survey revision.');
         }
         if (! hash_equals($revision->sha256, app(SnapshotService::class)->hash($revision->snapshot))) {
@@ -70,7 +134,7 @@ class VerifiedSurvey
         if (! $sequences) $fail('The transformer has no surveyed line spans.');
         $sequence = implode("\n", $sequences);
         return ['points' => $points, 'groups' => [['id' => 'survey', 'name' => 'Transformer '.$transformer['code'], 'kind' => 'waypoints', 'points' => array_keys($points)]],
-            'warnings' => [], 'survey' => ['verified' => true, 'transformer_code' => $transformer['code'], 'batch_id' => $batch->id,
+            'warnings' => [], 'survey' => ['verified' => true, 'transformer_code' => $transformer['code'], 'transformer_id' => $transformerId, 'batch_id' => $batch->id,
                 'revision' => $revision->number, 'revision_sha256' => $revision->sha256, 'root_point_id' => $root, 'span_sequences' => $sequence]];
     }
 }

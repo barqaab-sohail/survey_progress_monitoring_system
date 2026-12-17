@@ -1,5 +1,8 @@
 (() => {
     'use strict';
+    document.getElementById('verified-feeder')?.addEventListener('change', event => {
+        event.target.form.requestSubmit();
+    });
     document.querySelectorAll('[data-gpx-project]').forEach(project => {
         const feeder = project.closest('form').querySelector('[data-gpx-feeder]');
         const filter = () => {

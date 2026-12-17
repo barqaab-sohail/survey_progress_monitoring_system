@@ -23,6 +23,7 @@ Route::middleware(['auth', 'active', 'role:super_admin'])->prefix('admin/enginee
 
 Route::middleware(['auth', 'active'])->prefix('mdb-workflow')->name('mdb-workflow.')->controller(MdbWorkflowController::class)->group(function () {
     Route::get('/data-entry-progress', [\App\Http\Controllers\MdbDataEntryProgressController::class, 'index'])->name('data-entry-progress');
+    Route::get('/data-entry-summary', [\App\Http\Controllers\MdbDataEntryProgressController::class, 'summary'])->name('data-entry-summary');
     Route::get('/operator-progress', [\App\Http\Controllers\MdbOperatorProgressController::class, 'index'])->name('operator-progress');
     Route::get('/missing-transformers', [\App\Http\Controllers\MdbMissingTransformerController::class, 'index'])->name('missing-transformers.index');
     Route::post('/{batch}/missing-transformers', [\App\Http\Controllers\MdbMissingTransformerController::class, 'store'])->name('missing-transformers.store');

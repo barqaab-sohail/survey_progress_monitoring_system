@@ -8,6 +8,7 @@ use App\Services\Gpx\Access;
 use App\Services\Gpx\Calculator;
 use App\Services\Gpx\KmzExporter;
 use App\Services\Gpx\Parser;
+use App\Services\Gpx\VerifiedSurvey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -19,16 +20,46 @@ class GpxCalculatorController extends Controller
 {
     public function __construct(private Access $access, private Calculator $calculator, private AuditService $audit) {}
 
-    public function index(Request $request)
+    public function index(Request $request, VerifiedSurvey $surveys)
     {
-        return view('gpx-calculator.index', ['verifiedBatches' => $this->access->verifiedBatches($request->user())->with(['project', 'feeder', 'approvedRevision'])->get(), 'calculations' => $this->access->visible($request->user())->with(['project', 'feeder'])->latest('updated_at')->paginate(20)] + $this->references($request));
+        $batches = $this->access->verifiedBatches($request->user());
+        $filters = $request->validate(['verified_feeder_id' => 'nullable|integer|min:1', 'code' => 'nullable|string|max:100']);
+        $feederId = $filters['verified_feeder_id'] ?? null;
+        $code = $filters['code'] ?? null;
+        $searching = $feederId !== null || $code !== null;
+        $verifiedFeeders = $this->access->feeders($request->user())
+            ->whereIn('feeders.id', (clone $batches)->select('feeder_id'))
+            ->with('project:id,code')->orderBy('feeder_code')->get();
+        $transformers = $searching
+            ? $surveys->choices($batches->when($feederId, fn ($query) => $query->where('feeder_id', $feederId)), $code)
+            : collect();
+
+        return view('gpx-calculator.index', [
+            'verifiedFeeders' => $verifiedFeeders,
+            'verifiedFeederId' => $feederId,
+            'verifiedCode' => $code,
+            'searching' => $searching,
+            'verifiedTransformers' => $transformers,
+            'calculations' => $this->access->visible($request->user())->with(['project', 'feeder'])
+                ->latest('updated_at')->paginate(20)->appends($filters),
+        ] + $this->references($request));
     }
 
-    public function verified(Request $request, \App\Services\Gpx\VerifiedSurvey $surveys)
+    public function verified(Request $request, VerifiedSurvey $surveys, KmzExporter $exporter)
     {
-        $data = $request->validate(['batch_id' => 'required|integer', 'transformer_id' => 'required|integer']);
+        $data = $request->validate([
+            'batch_id' => 'nullable|integer|min:1',
+            'transformer_id' => 'required|integer|min:1',
+            'action' => 'nullable|in:calculate,export',
+        ]);
         $record = DB::transaction(function () use ($request, $surveys, $data) {
-            $batch = $this->access->verifiedBatches($request->user())->lockForUpdate()->findOrFail($data['batch_id']);
+            $batches = $this->access->verifiedBatches($request->user());
+            if (isset($data['batch_id'])) {
+                $batches->whereKey($data['batch_id']);
+            } else {
+                $batches->whereHas('transformers', fn ($query) => $query->whereKey($data['transformer_id']));
+            }
+            $batch = $batches->lockForUpdate()->firstOrFail();
             $source = $surveys->source($batch, (int) $data['transformer_id']);
             $settings = array_replace($this->calculator->defaults(), ['span_sequences' => $source['survey']['span_sequences'], 'connections_confirmed' => true, 'supports_confirmed' => true]);
             $result = $this->calculator->calculate($source, $settings);
@@ -41,6 +72,10 @@ class GpxCalculatorController extends Controller
             $this->audit->record($request->user(), 'gpx.verified_survey_loaded', $record, new: array_intersect_key($source['survey'], array_flip(['batch_id', 'transformer_id', 'transformer_code', 'revision', 'revision_sha256'])));
             return $record;
         });
+        if (($data['action'] ?? null) === 'export') {
+            return $this->downloadKmz($request, $record, $exporter);
+        }
+
         return redirect()->route('gpx-calculator.show', $record)->with('success', 'Verified transformer loaded and horizontal length calculated. Elevation and sag are optional.');
     }
 
@@ -110,14 +145,21 @@ class GpxCalculatorController extends Controller
             $this->audit->record($request->user(), 'gpx.calculated', $record, new: $association + ['settings' => $settings, 'final_m' => $result['final_m'], 'version' => $result['version']]);
         });
         if ($export) {
-            $path = $exporter->write($record->file_name, $record->source_data, $settings, $result);
-            $this->audit->record($request->user(), 'gpx.kmz_exported', $record, new: ['final_m' => $result['final_m'], 'settings' => $settings]);
-
-            return response()->download($path, (Str::slug(pathinfo($record->file_name, PATHINFO_FILENAME)) ?: 'gpx-calculation').'.kmz',
-                ['Content-Type' => 'application/vnd.google-earth.kmz', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
+            return $this->downloadKmz($request, $record, $exporter);
         }
 
         return back()->with('success', 'Calculation settings, associations and full-precision results saved.');
+    }
+
+    private function downloadKmz(Request $request, GpxCalculation $record, KmzExporter $exporter)
+    {
+        $path = $exporter->write($record->file_name, $record->source_data, $record->settings, $record->result);
+        $this->audit->record($request->user(), 'gpx.kmz_exported', $record, new: [
+            'final_m' => $record->result['final_m'], 'settings' => $record->settings,
+        ]);
+
+        return response()->download($path, (Str::slug(pathinfo($record->file_name, PATHINFO_FILENAME)) ?: 'gpx-calculation').'.kmz',
+            ['Content-Type' => 'application/vnd.google-earth.kmz', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend(true);
     }
 
     private function settings(Request $request): array

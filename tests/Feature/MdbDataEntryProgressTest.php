@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\{Circle, Division, Feeder, GridStation, Project, SubDivision, SurveyTeam, Transformer, User};
 use App\Models\Mdb\{NetworkTransformer, SurveyBatch};
 use App\Services\Mdb\DataEntryProgress;
+use App\Services\Mdb\SnapshotService;
+use App\Services\Mdb\TransformerApproval;
+use Database\Seeders\MdbWorkflowPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -105,10 +108,71 @@ class MdbDataEntryProgressTest extends TestCase
         $this->actingAs($operator)->get(route('mdb-workflow.data-entry-progress'))
             ->assertOk()->assertDontSee('First feeder')->assertViewHas('totals', fn ($totals) => $totals['imported'] === 0);
         $this->get(route('mdb-workflow.data-entry-progress', ['feeder_id' => $this->feeder->id]))->assertNotFound();
+        $this->get(route('mdb-workflow.data-entry-summary', ['feeder_id' => $this->feeder->id]))->assertNotFound();
         SurveyBatch::query()->update(['entry_assigned_to' => $operator->id]);
         $this->get(route('mdb-workflow.data-entry-progress'))->assertOk()->assertSee('First feeder');
+        $this->get(route('mdb-workflow.data-entry-summary'))->assertOk()->assertSee('First feeder');
         $surveyor = User::factory()->create(['role' => 'surveyor']);
         $this->actingAs($surveyor)->get(route('mdb-workflow.data-entry-progress'))->assertForbidden();
+        $this->get(route('mdb-workflow.data-entry-summary'))->assertForbidden();
+    }
+
+    public function test_management_summary_counts_latest_survey_consumers_and_current_approvals_by_feeder(): void
+    {
+        $this->seed(MdbWorkflowPermissionSeeder::class);
+        $manager = User::factory()->create(['role' => 'management_viewer']);
+        $registry = $this->imported($this->feeder, 'T1');
+        $approved = $this->entry($registry, 'approved');
+        $approved->sections()->create()->consumers()->createMany([
+            ['category' => 'rs', 'count' => 12],
+            ['category' => 'sc', 'count' => null],
+            ['category' => 'pv', 'count' => 3],
+        ]);
+        $snapshots = app(SnapshotService::class);
+        $approved->batch->update(['approved_revision_id' => $snapshots->capture($approved->batch, $this->admin->id)->id]);
+
+        $older = $this->entry($registry, 'entry');
+        $older->batch->update(['survey_date' => today()->subDay()]);
+        $older->update(['code' => ' t1 ', 'header' => []]);
+        $older->sections()->create()->consumers()->create(['category' => 'rs', 'count' => 99]);
+        $this->entry($registry, rows: false);
+
+        $htAdded = $this->feeder->transformers()->create(['transformer_code' => 'T2', 'latitude' => 34, 'longitude' => 73]);
+        $partial = $this->entry($htAdded, 'awaiting_verification');
+        $partial->sections()->create()->consumers()->create(['category' => 'rs', 'count' => 5]);
+        $waiting = $partial->batch->transformers()->create(['code' => 'LEGACY-PENDING']);
+        $waiting->sections()->create()->consumers()->create(['category' => 'rs', 'count' => 7]);
+        $approval = app(TransformerApproval::class);
+        $approval->record($partial->batch, $partial->id, $this->admin->id, null);
+        $revision = $snapshots->capture($partial->batch, $this->admin->id, $partial->id);
+        $approval->bindRevision($partial->batch, $partial->id, $revision);
+        $partial->batch->increment('revision');
+        $this->entry($this->imported($this->feeder, 'T4'), 'returned', true)
+            ->sections()->create()->consumers()->create(['category' => 'rs', 'count' => 4]);
+
+        $other = $this->feeder->replicate()->fill(['feeder_code' => 'F2', 'feeder_name' => 'Other feeder']);
+        $other->save();
+        $otherRegistry = $other->transformers()->create(['transformer_code' => 'T1', 'latitude' => 34, 'longitude' => 73]);
+        $legacy = $this->entry($otherRegistry, 'approved', rows: false);
+        $legacy->batch->update(['staged_workflow' => false]);
+        $legacy->sections()->create()->consumers()->create(['category' => 'rs', 'count' => 3]);
+        $legacy->batch->update(['approved_revision_id' => $snapshots->capture($legacy->batch, $this->admin->id)->id]);
+
+        $response = $this->actingAs($manager)->get(route('mdb-workflow.data-entry-summary'))
+            ->assertOk()->assertSee('Feeder Data Entry Summary')->assertSee('Awaiting verification')
+            ->assertSee('Consumers on approved transformers')->assertSee('Print / Save PDF');
+        $this->assertSame(['entered' => 5, 'completed' => 4, 'approved' => 3, 'awaiting_verification' => 1,
+            'consumers' => 31, 'approved_consumers' => 20], $response->viewData('totals'));
+        $filtered = $this->get(route('mdb-workflow.data-entry-summary', ['feeder_id' => $this->feeder->id]))
+            ->assertOk();
+        $this->assertSame(['entered' => 4, 'completed' => 3, 'approved' => 2, 'awaiting_verification' => 1,
+            'consumers' => 28, 'approved_consumers' => 17], $filtered->viewData('totals'));
+        $this->get(route('mdb-workflow.data-entry-summary', ['feeder_id' => 99999]))->assertNotFound();
+
+        $partial->update(['capacity_kva' => 25]);
+        $this->get(route('mdb-workflow.data-entry-summary', ['feeder_id' => $this->feeder->id]))
+            ->assertOk()->assertViewHas('totals', fn ($totals) => $totals['approved'] === 1
+                && $totals['awaiting_verification'] === 2 && $totals['approved_consumers'] === 12);
     }
 
     public function test_open_corrections_and_unstarted_feeders_remain_pending(): void
