@@ -26,7 +26,7 @@ class AdminNavigationTest extends TestCase
             ->assertSee('Teams &amp; Assignments', false)
             ->assertSee('Audit Log');
 
-        foreach (['master', 'teams', 'users', 'organizations', 'audit'] as $section) {
+        foreach (['master', 'teams', 'users', 'organizations', 'audit', 'database-backup'] as $section) {
             $response->assertSee(route("admin.{$section}.index"), false);
         }
     }
@@ -40,7 +40,7 @@ class AdminNavigationTest extends TestCase
 
         $this->actingAs($user)->get('/admin')->assertOk()->assertDontSee('Administration');
 
-        foreach (['master', 'teams', 'users', 'organizations', 'audit'] as $section) {
+        foreach (['master', 'teams', 'users', 'organizations', 'audit', 'database-backup'] as $section) {
             $this->get(route("admin.{$section}.index"))->assertForbidden();
         }
     }

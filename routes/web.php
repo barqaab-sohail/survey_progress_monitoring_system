@@ -3,6 +3,7 @@
 require __DIR__.'/mdb-workflow.php';
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\DatabaseBackupController;
 use App\Http\Controllers\Admin\HierarchyController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\OrganizationController;
@@ -191,6 +192,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::middleware('role:super_admin')->prefix('legacy-admin')->name('admin.')->group(function () {
+        Route::get('/database-backup', [DatabaseBackupController::class, 'index'])->name('database-backup.index');
+        Route::post('/database-backup/download', [DatabaseBackupController::class, 'download'])->middleware('throttle:3,1')->name('database-backup.download');
         Route::get('/assignments', [UserAssignmentController::class, 'index'])->name('assignments.index');
         Route::get('/assignments/options', [UserAssignmentController::class, 'options'])->name('assignments.options');
         Route::get('/assignments/survey/{assignment}/candidates', [UserAssignmentController::class, 'candidates'])->name('assignments.candidates');

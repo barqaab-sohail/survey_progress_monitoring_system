@@ -37,6 +37,12 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('4rem')
             ->favicon(fn (): string => app(ProjectBranding::class)->faviconUrl())
             ->navigationItems([
+                NavigationItem::make('Database Backup')
+                    ->group('Administration')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (): string => route('admin.database-backup.index'))
+                    ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') ?? false)
+                    ->sort(6),
                 NavigationItem::make('Android Survey Web Test')
                     ->group('Administration')
                     ->icon('heroicon-o-device-phone-mobile')

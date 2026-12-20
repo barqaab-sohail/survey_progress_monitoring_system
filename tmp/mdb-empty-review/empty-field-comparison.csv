@@ -1,0 +1,10 @@
+Table,Field,"Approved rows","Approved populated","Generated rows","Generated empty",Status,"Approved examples"
+InstFeeders,LocationLink,1,1,1,1,"ALL EMPTY",*
+InstFeeders,LastSavedDate,1,1,1,1,"ALL EMPTY",/Date(-2209179600000)/
+InstFeeders,BuiltDate,1,1,1,1,"ALL EMPTY",/Date(1777896124000)/
+InstMeterPoints,Description,2,1,2,1,"PARTLY EMPTY",Cholistan
+InstPrimaryTransformers,LocationLink,1,1,1,1,"ALL EMPTY",*
+InstSection,PhaseConductorId,37,37,514,292,"PARTLY EMPTY","DOG | ANT"
+InstSection,NeutralConductorId,37,35,514,1,"PARTLY EMPTY",ANT
+InstSection,PhaseConductor2Id,37,29,514,320,"PARTLY EMPTY","DOG | ANT"
+InstSection,PhaseConductor3Id,37,26,514,329,"PARTLY EMPTY","DOG | ANT"
