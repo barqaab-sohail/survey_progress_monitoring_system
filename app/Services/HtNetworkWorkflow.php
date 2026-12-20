@@ -36,17 +36,17 @@ class HtNetworkWorkflow
             && $actor->hasAnyRole(['super_admin', 'project_manager', 'survey_team_leader', 'surveyor', 'mobile_survey_user']);
     }
 
-    public function syncWeb(User $actor, array $data): HtNetworkUpdate
+    public function syncWeb(User $actor, array $data, bool $draft = false): HtNetworkUpdate
     {
         abort_unless($this->canCreateWeb($actor), 403);
-        return $this->sync($actor, $data, true);
+        return $this->sync($actor, $data, true, $draft);
     }
 
-    public function sync(User $actor, array $data, bool $web = false): HtNetworkUpdate
+    public function sync(User $actor, array $data, bool $web = false, bool $draft = false): HtNetworkUpdate
     {
         abort_unless($actor->canUseHtNetworkUpdates(), 403, 'HT Network Updates are not enabled for this account.');
 
-        return DB::transaction(function () use ($actor, $data, $web) {
+        return DB::transaction(function () use ($actor, $data, $web, $draft) {
             if ($web && $actor->hasAnyRole(['super_admin', 'project_manager'])) {
                 abort_unless(! $actor->organization_id || $actor->organization?->status->value === 'active', 403);
                 $team = \App\Models\SurveyTeam::where('status', 'active')->findOrFail($data['survey_team_id']);
@@ -60,8 +60,17 @@ class HtNetworkWorkflow
             abort_if($existing && $existing->collected_by !== $actor->id && ! ($web && $actor->hasRole('super_admin')), 409, 'HT update UUID belongs to another account.');
             $revision = $data['base_revision'];
             unset($data['base_revision']);
+            foreach (['source_files', 'survey_batch_id'] as $field) {
+                if (! $web || ! array_key_exists($field, $data)) {
+                    $data[$field] = $existing?->payload[$field] ?? null;
+                }
+                if ($data[$field] === null) {
+                    unset($data[$field]);
+                }
+            }
             $hash = app(SnapshotService::class)->hash($data);
-            if ($existing && hash_equals($existing->payload_hash, $hash)) {
+            $status = $draft ? 'draft' : 'pending';
+            if ($existing && ($existing->status === 'draft') === $draft && hash_equals($existing->payload_hash, $hash)) {
                 return $existing;
             }
             abort_unless((int) $revision === (int) ($existing?->revision ?? 0), 409, 'HT update changed. Download feeder data and review the current version.');
@@ -109,9 +118,9 @@ class HtNetworkWorkflow
             $update = $existing ?? new HtNetworkUpdate;
             $update->fill(['client_uuid' => $data['client_uuid'], 'feeder_id' => $data['feeder_id'], 'survey_team_id' => $data['survey_team_id'],
                 'collected_by' => $existing?->collected_by ?? $actor->id, 'transformer_code' => $data['transformer_code'], 'transformer_key' => $key,
-                'revision' => ($existing?->revision ?? 0) + 1, 'payload' => $data, 'payload_hash' => $hash, 'status' => 'pending',
+                'revision' => ($existing?->revision ?? 0) + 1, 'payload' => $data, 'payload_hash' => $hash, 'status' => $status,
                 'reviewed_by' => null, 'reviewed_at' => null, 'review_note' => null])->save();
-            app(AuditService::class)->record($actor, 'ht_update.submitted', $update, array_diff_key($before, ['payload' => 1]), $update->only(['client_uuid', 'revision', 'status', 'transformer_code']));
+            app(AuditService::class)->record($actor, $draft ? 'ht_update.draft_saved' : 'ht_update.submitted', $update, array_diff_key($before, ['payload' => 1]), $update->only(['client_uuid', 'revision', 'status', 'transformer_code']));
 
             return $update;
         });
@@ -138,9 +147,14 @@ class HtNetworkWorkflow
                     abort(422, 'Keep the original route nodes.');
                 }
                 foreach ($p['nodes'] as $i => &$node) {
-                    $node['latitude'] = (float) $data['nodes'][$i]['latitude'];
-                    $node['longitude'] = (float) $data['nodes'][$i]['longitude'];
-                    abort_if($node['latitude'] == 0 && $node['longitude'] == 0, 422, 'Resolve every waypoint coordinate before verification.');
+                    $latitude = $data['nodes'][$i]['latitude'] ?? null;
+                    $longitude = $data['nodes'][$i]['longitude'] ?? null;
+                    if (! is_numeric($latitude) || ! is_numeric($longitude) || abs($latitude) > 90 || abs($longitude) > 180
+                        || ($latitude == 0 && $longitude == 0)) {
+                        throw ValidationException::withMessages(['nodes.'.$i.'.latitude' => 'Resolve both coordinates for route row '.($i + 1).' before approving.']);
+                    }
+                    $node['latitude'] = (float) $latitude;
+                    $node['longitude'] = (float) $longitude;
                 }
                 unset($node);
                 $first = $p['nodes'][0];
@@ -179,6 +193,34 @@ class HtNetworkWorkflow
 
             return $update;
         });
+    }
+
+    public function resolveStart(array $node, array $feature, array $features): array
+    {
+        if (blank($node['waypoint'] ?? null) && ! empty($feature['waypoint'])) {
+            $node['waypoint'] = $feature['waypoint'];
+        }
+        if (filled($node['latitude'] ?? null) && filled($node['longitude'] ?? null)) {
+            return $node;
+        }
+        if ($feature['type'] === 'point') {
+            $coordinates = $feature['coordinates'][0];
+        } else {
+            $waypoint = $node['waypoint'] ?? null;
+            $points = collect($features)->filter(fn ($point) => filled($waypoint) && $point['type'] === 'point'
+                && ($point['waypoint'] ?? null) === $waypoint && isset($point['coordinates'][0]))
+                ->map(fn ($point) => $point['coordinates'][0])->unique()->values();
+            if ($points->count() !== 1) {
+                return $node;
+            }
+            $coordinates = $points->first();
+            if ($this->distanceToFeature(['latitude' => $coordinates[1], 'longitude' => $coordinates[0]], $feature) > 30) {
+                return $node;
+            }
+        }
+        [$node['longitude'], $node['latitude']] = $coordinates;
+
+        return $node;
     }
 
     private function distanceToFeature(array $point, array $feature): float

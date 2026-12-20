@@ -13,7 +13,7 @@ class HtNetworkUpdateApiController extends Controller
     {
         abort_unless($request->user()->canUseHtNetworkUpdates(), 403, 'HT Network Updates are not enabled for this mobile account.');
 
-        return response()->json(['ht_updates' => $workflow->visible($request->user())->get()->map(fn ($u) => $u->summary())->values()]);
+        return response()->json(['ht_updates' => $workflow->visible($request->user())->where('status', '!=', 'draft')->get()->map(fn ($u) => $u->summary())->values()]);
     }
 
     public function sync(SyncHtNetworkUpdateRequest $request, HtNetworkWorkflow $workflow)

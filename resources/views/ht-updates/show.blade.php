@@ -10,13 +10,25 @@
 <section class="card"><h2>Updated HT feeder KMZ</h2>
 @if($update->status === 'verified')
 <p>This addition is approved. The download contains the original feeder, all verified transformers, new poles and connecting HT spans. Keep it for future use in Google Earth.</p>
+@elseif($update->status === 'draft')
+<p>This route is a draft. Continue adding poles and submit the completed route for verification.</p>
 @else
 <p>This addition is {{ $update->status === 'returned' ? 'returned for correction' : 'awaiting HT approval' }}. It will appear in the updated feeder KMZ after approval. The current download includes previously verified additions only.</p>
+@endif
+@if($update->status === 'verified' && $surveyBatch)
+    <a class="btn btn-light" href="{{ route('mdb-workflow.show', $surveyBatch) }}#entry-transformer-panel">Open LT Batch #{{ $surveyBatch->id }}</a>
 @endif
 @if(auth()->user()->hasAnyRole(['super_admin','project_manager']))<a class="btn btn-primary" href="{{ route('ht-updates.export', $update->feeder_id) }}">{{ $update->status === 'verified' ? 'Download updated HT feeder KMZ' : 'Download current approved HT feeder KMZ' }}</a>@endif
 </section>
 <div class="page-head"><div><h1>HT Network Update — {{ $update->transformer_code }}</h1><p>{{ $update->feeder->feeder_code }} · {{ $update->feeder->feeder_name }} · {{ ucfirst($update->status) }} · Revision {{ $update->revision }}</p></div><a class="btn btn-light" href="{{ route('ht-updates.index') }}">HT updates</a></div>
 @if(($update->collected_by === auth()->id() || auth()->user()->hasRole('super_admin')) && $update->status !== 'verified' && app(\App\Services\HtNetworkWorkflow::class)->canCreateWeb(auth()->user()))<p><a class="btn btn-primary" href="{{ route('ht-updates.edit', $update) }}">Edit HT Network Update</a></p>@endif
+@if(!empty($p['source_files']))
+    <section class="card"><h2>Survey source files</h2><div class="actions">
+        @foreach($p['source_files'] as $kind => $source)
+            <a class="btn btn-light" href="{{ route('ht-updates.source', [$update, $kind]) }}" @if($kind === 'pdf') target="_blank" rel="noopener" @endif>{{ $source['name'] }}</a>
+        @endforeach
+    </div></section>
+@endif
 <section class="card"><h2>HT connection and transformer</h2><p>HT feeder data update. Verify the HT connection before starting LT survey or PDF data entry.</p><dl class="detail-list">
 @foreach(['kind'=>'Update type','capacity_kva'=>'Capacity (kVA)','make'=>'Make','location'=>'Location','mounting'=>'Mounting','observed_on'=>'Observed on','upstream_feature_id'=>'Selected HT feature','upstream_reference'=>'Upstream connection reference','remarks'=>'Field evidence / remarks'] as $key=>$label)
 <div><dt>{{ $label }}</dt><dd>{{ $key === 'kind' ? (($p[$key] ?? '') === 'missing_transformer' ? 'Transformer only — no new poles' : 'New poles / HT extension, then transformer') : ($p[$key] ?? 'Not selected') }}</dd></div>
@@ -24,8 +36,8 @@
 <div><dt>Review note</dt><dd>{{ $update->review_note ?: 'Pending HT verification' }}</dd></div></dl>
 <h3>Field photographs</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">@foreach($p['photos'] as $photo)<a href="{{ route('ht-updates.photo', [$update, $loop->index]) }}" target="_blank" rel="noopener"><img style="max-width:100%;max-height:260px" src="{{ route('ht-updates.photo', [$update, $loop->index]) }}" alt="HT connection evidence {{ $loop->iteration }}"></a>@endforeach</div></section>
 @if(auth()->user()->hasAnyRole(['super_admin','project_manager']) && $update->status === 'pending' && ($update->collected_by !== auth()->id() || auth()->user()->hasRole('super_admin')))
-<section class="card"><h2>Resolve waypoint coordinates</h2><p>Upload a GPX file to fill exact waypoint-name matches. Missing or repeated names need manual review. Coordinates are committed only when verified.</p>
-<form method="POST" enctype="multipart/form-data" action="{{ route('ht-updates.gpx', $update) }}">@csrf<input type="hidden" name="revision" value="{{ $update->revision }}"><input type="file" name="gpx" accept=".gpx" required><button class="btn btn-light">Preview GPX matches</button></form></section>
+<section class="card"><h2>Resolve waypoint coordinates</h2><p>Preview exact waypoint matches from the GPX. Missing or repeated names need manual review. Coordinates are saved on approval.</p>
+<form method="POST" enctype="multipart/form-data" action="{{ route('ht-updates.gpx', $update) }}">@csrf<input type="hidden" name="revision" value="{{ $update->revision }}"><label>{{ isset($p['source_files']['gpx']) ? 'Choose another GPX for this preview (optional)' : 'Survey GPX' }}<input type="file" name="gpx" accept=".gpx" @required(!isset($p['source_files']['gpx']))></label><button class="btn btn-light">Preview GPX matches</button></form></section>
 <section class="card ht-verification" aria-labelledby="ht-verification-title">
 <div class="ht-review-heading"><div><span class="ht-eyebrow">Review and approve</span><h2 id="ht-verification-title">HT verification</h2></div><span class="ht-review-status">Pending verification</span></div>
 <p>Check the route, conductor details and photographs before approving. The existing connection coordinates must meet the selected HT feature.</p>

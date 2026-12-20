@@ -2,7 +2,13 @@
 @section('title', 'Missing transformer register')
 @section('content')
 <div class="mdb-workflow missing-register">
-    <div class="page-head"><div><h1>Missing transformer register</h1><p>Transformer survey references recorded during PDF data entry for later completion.</p></div><a class="btn btn-light" href="{{ route('mdb-workflow.index') }}">All batches</a></div>
+    <div class="page-head">
+        <div><h1>Missing transformer register</h1><p>Transformer survey references recorded during PDF data entry for later completion.</p></div>
+        <div class="actions">
+            <a class="btn btn-primary" href="{{ route('mdb-workflow.missing-transformers.export', $filters) }}">Export to Excel</a>
+            <a class="btn btn-light" href="{{ route('mdb-workflow.index') }}">All batches</a>
+        </div>
+    </div>
     <form method="GET" class="card missing-register-filters">
         <div class="mdb-fields missing-filter-fields">
             <label>Status<select name="status">@foreach(['pending' => 'Pending', 'completed' => 'Completed', 'all' => 'All'] as $key => $label)<option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>@endforeach</select></label>

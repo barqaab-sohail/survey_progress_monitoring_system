@@ -11,6 +11,7 @@ use DOMElement;
 use DOMXPath;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use ZipArchive;
 
 class HtKmzService
@@ -24,8 +25,8 @@ class HtKmzService
 
     public function path(TransformerKmzImport $import): string
     {
-        $path = Storage::disk('local')->path($import->stored_path);
-        abort_unless(is_file($path), 422, 'The original client KMZ is unavailable. Restore it before HT verification/export.');
+        $path = $import->stored_path ? Storage::disk('local')->path($import->stored_path) : null;
+        abort_unless($path && is_file($path), 422, 'The original client KMZ is unavailable. Restore it to continue.');
         abort_if($import->file_sha256 && ! hash_equals($import->file_sha256, hash_file('sha256', $path)), 422, 'The original client KMZ checksum changed.');
 
         return $path;
@@ -33,7 +34,11 @@ class HtKmzService
 
     private function document(string $path): DOMDocument
     {
-        $xml = app(TransformerKmzImportService::class)->readKml($path);
+        try {
+            $xml = app(TransformerKmzImportService::class)->readKml($path);
+        } catch (RuntimeException $error) {
+            abort(422, $error->getMessage());
+        }
         $xml = preg_replace('/\s+xsi:schemaLocation\s*=\s*(["\']).*?\1/is', '', $xml);
         $doc = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
@@ -70,7 +75,7 @@ class HtKmzService
         $path = $this->path($baseline);
         $hash = hash_file('sha256', $path);
 
-        $network = Cache::remember('ht-network:'.$baseline->id.':'.$hash, 3600, function () use ($path, $hash) {
+        $network = Cache::remember('ht-network:waypoints:'.$baseline->id.':'.$hash, 3600, function () use ($path, $hash) {
             $doc = $this->document($path);
             $xp = new DOMXPath($doc);
             $features = [];
@@ -90,15 +95,17 @@ class HtKmzService
                 $points = [];
                 foreach (preg_split('/\s+/', trim($node->textContent)) as $tuple) {
                     $coords = explode(',', $tuple);
-                    if (count($coords) >= 2) {
+                    if (count($coords) >= 2 && is_numeric($coords[0]) && is_numeric($coords[1])) {
                         $points[] = [(float) $coords[0], (float) $coords[1]];
                     }
                 }
                 $id = $feature->getAttribute('id');
-                if ($id === '') {
+                if ($id === '' || $points === []) {
                     continue;
                 }
-                $features[] = ['id' => $id, 'label' => $normal['equipmentnumber'] ?? $normal['sectionid'] ?? $normal['polenumber'] ?? $id,
+                $waypoint = ($normal['gpswaypointnumber'] ?? '') ?: ($normal['gpsno'] ?? '') ?: ($normal['polenumber'] ?? '');
+                $features[] = ['id' => $id, 'label' => ($normal['equipmentnumber'] ?? '') ?: ($normal['sectionid'] ?? '') ?: $waypoint ?: $id,
+                    'waypoint' => $waypoint,
                     'type' => $xp->query('.//*[local-name()="LineString"]', $feature)->length ? 'line' : 'point', 'coordinates' => $points];
             }
 
@@ -109,7 +116,7 @@ class HtKmzService
             foreach ($nodes as $i => $node) {
                 if ($i === 0) continue;
                 $network['features'][] = ['id' => 'field-'.$update->client_uuid.'-p'.$i,
-                    'label' => 'Verified HT '.$update->transformer_code.' / '.$node['waypoint'], 'type' => 'point',
+                    'label' => 'Verified HT '.$update->transformer_code.' / '.$node['waypoint'], 'type' => 'point', 'waypoint' => $node['waypoint'],
                     'coordinates' => [[(float) $node['longitude'], (float) $node['latitude']]]];
                 if ($update->payload['kind'] === 'ht_extension') {
                     $network['features'][] = ['id' => 'field-'.$update->client_uuid.'-l'.$i,

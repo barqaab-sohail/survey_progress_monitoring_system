@@ -2,6 +2,7 @@
 
 namespace App\Services\Mdb;
 
+use App\Models\HtNetworkUpdate;
 use App\Models\Mdb\Configuration;
 use App\Models\Mdb\EntryRow;
 use App\Models\Mdb\NetworkSection;
@@ -32,6 +33,8 @@ class EntryService
         $workflowStatus = $batch->staged_workflow ? $batch->survey_status : $batch->status;
         $approvals = $batch->staged_workflow && $workflowStatus === 'awaiting_verification'
             ? app(TransformerApproval::class)->state($batch)['items'] : [];
+        $verifiedHt = HtNetworkUpdate::where('feeder_id', $batch->feeder_id)->where('status', 'verified')
+            ->whereNotNull('transformer_id')->pluck('transformer_id')->flip();
 
         return ['batch_id' => $batch->id, 'revision' => $batch->revision, 'status' => $batch->status,
             'span_length_reviews' => $batch->transformers->flatMap(fn ($t) => app(SpanElevationReview::class)->transformer([
@@ -60,7 +63,8 @@ class EntryService
             'registered_transformers' => $feeder?->transformers()->orderBy('transformer_code')->get(['id', 'transformer_code', 'capacity_kva', 'capacity_verification_status', 'code_verification_status', 'source_transformer_code'])
                 ->map(fn ($transformer) => ['id' => $transformer->id, 'code' => $transformer->transformer_code, 'capacity_kva' => $transformer->capacity_kva,
                     'capacity_verification_status' => $transformer->capacity_verification_status, 'code_verification_status' => $transformer->code_verification_status,
-                    'source_transformer_code' => $transformer->source_transformer_code])->all() ?? [],
+                    'source_transformer_code' => $transformer->source_transformer_code,
+                    'ht_approved' => $verifiedHt->has($transformer->id)])->all() ?? [],
             'entry_settings' => app(SurveyWaypoint::class)->settings($batch->project_id),
             'waypoints' => $batch->waypoints->map(fn ($point) => $point->only(['id', 'name', 'source_file_id', 'latitude', 'longitude', 'elevation', 'correction', 'correction_approved_by', 'correction_approved_at']) + ['recorded_at' => $point->recorded_at?->utc()->toIso8601String(), 'service_coordinates' => app(ServiceCableService::class)->previewCoordinates($point->toArray())])->values()->all(),
             'transformers' => $batch->transformers->map(fn ($transformer) => app(SurveyWaypoint::class)->transformerLocation(app(TransformerRegistryService::class)->freeze([

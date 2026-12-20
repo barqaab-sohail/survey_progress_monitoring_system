@@ -6,15 +6,109 @@ use App\Models\Mdb\MissingTransformer;
 use App\Models\Mdb\SurveyBatch;
 use App\Services\AuditService;
 use App\Services\Mdb\WorkflowAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MdbMissingTransformerController extends Controller
 {
     public function __construct(private WorkflowAccess $access, private AuditService $audit) {}
 
     public function index(Request $request)
+    {
+        $filters = $this->registerFilters($request);
+        $visibleBatches = $this->access->visible($request->user());
+        $query = $this->registerQuery($visibleBatches, $filters);
+        $recordedUsers = $this->registerQuery($visibleBatches, ['status' => 'all'])
+            ->distinct()->orderBy('recorder_name')->pluck('recorder_name');
+        $batches = $visibleBatches->whereHas('missingTransformers')->with('feeder:id,feeder_code,feeder_name')
+            ->latest('id')->get(['id', 'feeder_id']);
+        $feeders = $batches->pluck('feeder')->filter()->unique('id')->sortBy('feeder_code', SORT_NATURAL);
+
+        return view('mdb-workflow.missing-transformers', [
+            'records' => $query->latest('id')->paginate(30)->withQueryString(),
+            'status' => $filters['status'],
+            'filters' => $filters,
+            'recordedUsers' => $recordedUsers,
+            'feeders' => $feeders,
+            'batches' => $batches,
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $filters = $this->registerFilters($request);
+        $query = $this->registerQuery($this->access->visible($request->user()), $filters);
+
+        return response()->streamDownload(function () use ($query): void {
+            $workbook = new Spreadsheet;
+            try {
+                $sheet = $workbook->getActiveSheet();
+                $sheet->setTitle('Missing transformers');
+                $sheet->fromArray([
+                    'Feeder code', 'Transformer code', 'Batch ID', 'PDF file name', 'GPX file name',
+                    'Recorded by', 'Recorded at (PKT)', 'Status', 'Operator notes',
+                    'Completed by', 'Completed at (PKT)', 'Completion notes',
+                ]);
+
+                $row = 1;
+                foreach ($query->lazyByIdDesc() as $record) {
+                    $row++;
+                    $values = [
+                        'A' => $record->feeder_code,
+                        'B' => $record->transformer_code,
+                        'C' => (int) $record->batch_id,
+                        'D' => $record->pdf_name,
+                        'E' => $record->gpx_name,
+                        'F' => $record->recorder_name,
+                        'G' => $record->created_at ? Date::dateTimeToExcel($record->created_at->timezone('Asia/Karachi')) : null,
+                        'H' => ucfirst($record->status),
+                        'I' => $record->notes,
+                        'J' => $record->completer_name,
+                        'K' => $record->completed_at ? Date::dateTimeToExcel($record->completed_at->timezone('Asia/Karachi')) : null,
+                        'L' => $record->completion_notes,
+                    ];
+                    foreach ($values as $column => $value) {
+                        if ($value !== null) {
+                            $type = is_int($value) || is_float($value) ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING;
+                            $sheet->setCellValueExplicit($column.$row, $value, $type);
+                        }
+                    }
+                }
+
+                foreach (['A' => 16, 'B' => 22, 'C' => 13, 'D' => 34, 'E' => 34, 'F' => 24,
+                    'G' => 23, 'H' => 15, 'I' => 46, 'J' => 24, 'K' => 23, 'L' => 46] as $column => $width) {
+                    $sheet->getColumnDimension($column)->setWidth($width);
+                }
+                $sheet->getStyle('A1:L1')->getFont()->setBold(true);
+                $sheet->freezePane('A2');
+                $sheet->setAutoFilter('A1:L'.$row);
+                if ($row > 1) {
+                    foreach (['G', 'K'] as $column) {
+                        $sheet->getStyle($column.'2:'.$column.$row)->getNumberFormat()->setFormatCode('yyyy-mm-dd hh:mm');
+                    }
+                    foreach (['D', 'E', 'I', 'L'] as $column) {
+                        $sheet->getStyle($column.'2:'.$column.$row)->getAlignment()->setWrapText(true);
+                    }
+                }
+
+                (new Xlsx($workbook))->save('php://output');
+            } finally {
+                $workbook->disconnectWorksheets();
+            }
+        }, 'missing-transformer-register.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function registerFilters(Request $request): array
     {
         abort_unless($this->access->allows($request->user(), 'view'), 403);
         $filters = $request->validate([
@@ -24,17 +118,16 @@ class MdbMissingTransformerController extends Controller
             'batch_id' => 'nullable|integer|min:1',
             'search' => 'nullable|string|max:255',
         ]);
+        $filters['status'] ??= 'pending';
 
-        $visibleBatches = $this->access->visible($request->user());
+        return $filters;
+    }
+
+    private function registerQuery(Builder $visibleBatches, array $filters): Builder
+    {
         $query = MissingTransformer::whereIn('batch_id', (clone $visibleBatches)->select('id'));
-        $recordedUsers = (clone $query)->distinct()->orderBy('recorder_name')->pluck('recorder_name');
-        $batches = $visibleBatches->whereHas('missingTransformers')->with('feeder:id,feeder_code,feeder_name')
-            ->latest('id')->get(['id', 'feeder_id']);
-        $feeders = $batches->pluck('feeder')->filter()->unique('id')->sortBy('feeder_code', SORT_NATURAL);
-
-        $status = $filters['status'] ?? 'pending';
-        if ($status !== 'all') {
-            $query->where('status', $status);
+        if ($filters['status'] !== 'all') {
+            $query->where('status', $filters['status']);
         }
         if (isset($filters['recorded_user'])) {
             $query->where('recorder_name', $filters['recorded_user']);
@@ -54,14 +147,7 @@ class MdbMissingTransformerController extends Controller
             });
         }
 
-        return view('mdb-workflow.missing-transformers', [
-            'records' => $query->latest('id')->paginate(30)->withQueryString(),
-            'status' => $status,
-            'filters' => $filters,
-            'recordedUsers' => $recordedUsers,
-            'feeders' => $feeders,
-            'batches' => $batches,
-        ]);
+        return $query;
     }
 
     public function store(Request $request, SurveyBatch $batch)

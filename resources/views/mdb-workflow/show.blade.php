@@ -57,6 +57,9 @@
         @if($canUpload && ($batch->staged_workflow || in_array($batch->status, ['draft', 'returned'], true)))
         <p><button type="button" class="btn btn-primary" id="entry-report-missing-transformer">Record missing transformer</button> <small>Use this if the transformer is shown in the PDF but is missing from the list.</small></p>
         @endif
+        @if(app(\App\Services\HtNetworkWorkflow::class)->canCreateWeb(auth()->user()))
+        <p><a class="btn btn-light" data-entry-leave href="{{ route('ht-updates.create', ['feeder_id' => $batch->feeder_id, 'batch_id' => $batch->id]) }}">New HT Network Update for this batch</a></p>
+        @endif
         <p id="entry-reference-verification" class="mdb-note" role="status" hidden></p>
         <details id="entry-header-panel"><summary>Transformer header <span id="entry-header-caption"></span></summary>
             @if($canEdit)<form id="entry-header-form" autocomplete="off" novalidate><div class="entry-fields">

@@ -15,6 +15,8 @@ use App\Models\User;
 use Database\Seeders\MdbWorkflowPermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use Tests\TestCase;
 
 class MdbMissingTransformerTest extends TestCase
@@ -156,5 +158,58 @@ class MdbMissingTransformerTest extends TestCase
         $other->save();
         $this->putJson(route('mdb-workflow.missing-transformers.complete', [$other, $record]), ['completion_notes' => 'Wrong batch'])
             ->assertNotFound();
+    }
+
+    public function test_register_exports_all_matching_visible_rows_as_excel(): void
+    {
+        $storeUrl = route('mdb-workflow.missing-transformers.store', $this->batch);
+        $this->postJson($storeUrl, array_replace($this->payload(), ['notes' => '=1+1']))->assertOk();
+        $report = ['feeder_code' => '000407', 'recorded_by' => $this->operator->id, 'recorder_name' => $this->operator->name];
+        for ($index = 1; $index <= 30; $index++) {
+            $this->batch->missingTransformers()->create(array_replace($this->payload(), [
+                'transformer_code' => 'TX-'.$index,
+            ]) + $report);
+        }
+        $this->batch->missingTransformers()->create(array_replace($this->payload(), [
+            'transformer_code' => 'TX-OTHER-FILE', 'gpx_name' => 'Other.gpx',
+        ]) + $report);
+        $this->batch->missingTransformers()->create(array_replace($this->payload(), [
+            'transformer_code' => 'TX-COMPLETED', 'status' => 'completed', 'completer_name' => $this->admin->name,
+            'completed_at' => now(), 'completion_notes' => 'Survey entry completed.',
+        ]) + $report);
+        $hiddenBatch = $this->batch->replicate()->fill(['entry_assigned_to' => $this->admin->id]);
+        $hiddenBatch->save();
+        $hiddenBatch->missingTransformers()->create(array_replace($this->payload(), ['transformer_code' => 'TX-HIDDEN']) + $report);
+
+        $filters = ['status' => 'all', 'search' => 'Waypoints'];
+        $exportUrl = route('mdb-workflow.missing-transformers.export', $filters);
+        $this->get(route('mdb-workflow.missing-transformers.index', $filters + ['page' => 2]))
+            ->assertOk()->assertSee($exportUrl)->assertSee('Export to Excel');
+        $response = $this->get($exportUrl)->assertOk()->assertDownload('missing-transformer-register.xlsx')
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $path = tempnam(sys_get_temp_dir(), 'missing-register-');
+        $workbook = null;
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $workbook = (new Xlsx)->load($path);
+            $sheet = $workbook->getActiveSheet();
+            $this->assertSame(33, $sheet->getHighestDataRow());
+            $this->assertSame('TX-COMPLETED', $sheet->getCell('B2')->getValue());
+            $this->assertSame('Completed', $sheet->getCell('H2')->getValue());
+            $this->assertSame($this->admin->name, $sheet->getCell('J2')->getValue());
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('K2')->getDataType());
+            $this->assertSame('Survey entry completed.', $sheet->getCell('L2')->getValue());
+            $this->assertSame('000407', $sheet->getCell('A33')->getValue());
+            $this->assertSame('00001', $sheet->getCell('B33')->getValue());
+            $this->assertSame('=1+1', $sheet->getCell('I33')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('I33')->getDataType());
+        } finally {
+            $workbook?->disconnectWorksheets();
+            unlink($path);
+        }
+
+        $surveyor = User::factory()->create(['role' => 'surveyor']);
+        $this->actingAs($surveyor)->get($exportUrl)->assertForbidden();
     }
 }

@@ -26,6 +26,7 @@ Route::middleware(['auth', 'active'])->prefix('mdb-workflow')->name('mdb-workflo
     Route::get('/data-entry-summary', [\App\Http\Controllers\MdbDataEntryProgressController::class, 'summary'])->name('data-entry-summary');
     Route::get('/operator-progress', [\App\Http\Controllers\MdbOperatorProgressController::class, 'index'])->name('operator-progress');
     Route::get('/missing-transformers', [\App\Http\Controllers\MdbMissingTransformerController::class, 'index'])->name('missing-transformers.index');
+    Route::get('/missing-transformers/export', [\App\Http\Controllers\MdbMissingTransformerController::class, 'export'])->name('missing-transformers.export');
     Route::post('/{batch}/missing-transformers', [\App\Http\Controllers\MdbMissingTransformerController::class, 'store'])->name('missing-transformers.store');
     Route::put('/{batch}/missing-transformers/{missingTransformer}/complete', [\App\Http\Controllers\MdbMissingTransformerController::class, 'complete'])->name('missing-transformers.complete');
     Route::get('/offline-synergee', [SynergeeOfflineController::class, 'index'])->name('offline-synergee.index');

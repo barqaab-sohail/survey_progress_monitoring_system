@@ -10,6 +10,7 @@ use App\Models\FeederAssignment;
 use App\Models\FieldSurvey;
 use App\Models\GridStation;
 use App\Models\HtNetworkUpdate;
+use App\Models\Mdb\SurveyBatch;
 use App\Models\MobileDeviceToken;
 use App\Models\Organization;
 use App\Models\Project;
@@ -136,7 +137,7 @@ class HtNetworkUpdateTest extends TestCase
         $reviewer = User::factory()->create(['role' => UserRole::SuperAdmin]);
         $this->actingAs($this->admin)->get(route('ht-updates.create', ['feeder_id' => $this->feeder->id]))
             ->assertOk()->assertSee('Transformer only')->assertSee('New poles, then transformer')
-            ->assertSee('Number of poles to add')->assertSee('Review and download updated KMZ');
+            ->assertSee('Save & Add Next')->assertSee('Submit for verification');
 
         foreach (['missing_transformer', 'ht_extension'] as $kind) {
             $this->actingAs($this->admin);
@@ -190,28 +191,53 @@ class HtNetworkUpdateTest extends TestCase
         }
     }
 
-    public function test_web_ht_picker_requires_an_available_completed_kmz_import(): void
+    public function test_web_ht_picker_lists_only_feeders_with_available_imported_kmz_files(): void
     {
+        $other = $this->feeder->replicate()->fill(['feeder_code' => '0013', 'feeder_name' => 'Feeder without import']);
+        $other->save();
+        $inactive = $this->feeder->replicate()->fill(['feeder_code' => '0014', 'feeder_name' => 'Inactive feeder', 'status' => 'inactive']);
+        $inactive->save();
         $url = route('ht-updates.create', ['feeder_id' => $this->feeder->id]);
-        $this->actingAs($this->admin)->get($url)->assertOk()
-            ->assertViewHas('feeders', fn ($feeders) => $feeders->isEmpty())
-            ->assertSee('The selected feeder has no available imported KMZ');
+        $this->actingAs($this->admin)->get(route('ht-updates.create'))->assertOk()
+            ->assertSee('No feeders with an available imported KMZ were found for your account.')
+            ->assertDontSee('Choose feeder');
+        $this->get($url)->assertOk()
+            ->assertDontSee('0012 - Assigned feeder')
+            ->assertSee('This feeder has no completed KMZ import.')
+            ->assertDontSee('Submit HT Network Update for verification');
 
         $import = $this->baseline();
+        $import->replicate()->fill(['feeder_id' => $inactive->id])->save();
         $this->get($url)->assertOk()
-            ->assertViewHas('feeders', fn ($feeders) => $feeders->contains('id', $this->feeder->id))
+            ->assertSee('0012 - Assigned feeder')
+            ->assertDontSee('Feeder without import')
+            ->assertDontSee('Inactive feeder')
             ->assertSee('ht-line');
 
         $import->update(['status' => 'failed']);
-        $this->get($url)->assertOk()->assertViewHas('feeders', fn ($feeders) => $feeders->isEmpty());
+        $this->get($url)->assertOk()->assertDontSee('0012 - Assigned feeder')
+            ->assertSee('This feeder has no completed KMZ import.');
         $import->update(['status' => 'completed']);
 
+        $originalKmz = Storage::disk('local')->get($import->stored_path);
         Storage::disk('local')->put($import->stored_path, 'changed file');
-        $this->get($url)->assertOk()->assertViewHas('feeders', fn ($feeders) => $feeders->isEmpty());
+        $this->get($url)->assertOk()->assertSee('0012 - Assigned feeder')
+            ->assertSee('The original client KMZ checksum changed.')->assertDontSee('ht-line');
         Storage::disk('local')->delete($import->stored_path);
-        $this->get($url)->assertOk()->assertViewHas('feeders', fn ($feeders) => $feeders->isEmpty());
+        $this->get($url)->assertOk()->assertDontSee('0012 - Assigned feeder')
+            ->assertSee('The original client KMZ is unavailable.')->assertDontSee('ht-line');
         $this->post(route('ht-updates.store'), ['feeder_id' => $this->feeder->id])
             ->assertSessionHasErrors('feeder_id');
+        $this->assertDatabaseCount('ht_network_updates', 0);
+
+        Storage::disk('local')->put($import->stored_path, $originalKmz);
+        $other->update(['feeder_name' => 'Unassigned imported feeder']);
+        $import->replicate()->fill(['feeder_id' => $other->id])->save();
+        $teamLeader = User::factory()->create(['organization_id' => $this->organization->id, 'role' => UserRole::SurveyTeamLeader]);
+        $this->team->members()->attach($teamLeader->id, ['is_leader' => true]);
+        $this->actingAs($teamLeader)->get(route('ht-updates.create', ['feeder_id' => $other->id]))
+            ->assertOk()->assertSee('0012 - Assigned feeder')->assertDontSee('Unassigned imported feeder')
+            ->assertSee('This feeder is unavailable to your account.');
     }
 
     public function test_web_ht_picker_does_not_fall_back_to_an_older_import(): void
@@ -220,7 +246,67 @@ class HtNetworkUpdateTest extends TestCase
         TransformerKmzImport::create(['feeder_id' => $this->feeder->id, 'imported_by' => $this->admin->id,
             'file_name' => 'missing.kmz', 'stored_path' => 'missing.kmz', 'status' => 'completed']);
         $this->actingAs($this->admin)->get(route('ht-updates.create', ['feeder_id' => $this->feeder->id]))
-            ->assertOk()->assertViewHas('feeders', fn ($feeders) => $feeders->isEmpty());
+            ->assertOk()->assertDontSee('0012 - Assigned feeder')->assertDontSee('ht-line')
+            ->assertSee('The original client KMZ is unavailable.');
+    }
+
+    public function test_web_uploads_ht_sources_and_makes_the_transformer_available_in_the_lt_batch_after_approval(): void
+    {
+        $batch = SurveyBatch::create(['project_id' => $this->project->id, 'feeder_id' => $this->feeder->id,
+            'survey_team_id' => $this->team->id, 'created_by' => $this->admin->id, 'survey_date' => today(),
+            'staged_workflow' => true, 'status' => 'draft', 'survey_status' => 'entry']);
+        $otherFeeder = $this->feeder->replicate()->fill(['feeder_code' => 'OTH']);
+        $otherFeeder->save();
+        $otherBatch = $batch->replicate()->fill(['feeder_id' => $otherFeeder->id]);
+        $otherBatch->save();
+        $gpx = '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">'
+            .'<wpt lat="34.001" lon="73.002"><name>0224</name></wpt>'
+            .'<wpt lat="34.010" lon="73.010"><name>0223</name></wpt>'
+            .'<wpt lat="34.011" lon="73.011"><name>0223</name></wpt></gpx>';
+        $pdf = "%PDF-1.7\nHT survey sheet";
+        $this->actingAs($this->admin)->postJson(route('ht-updates.gpx-preview'), [
+            'gps_gpx' => UploadedFile::fake()->createWithContent('survey.gpx', $gpx),
+        ])->assertOk()->assertJsonPath('matches.waypoint:0224.latitude', 34.001)->assertJsonPath('matches.waypoint:0223', null);
+
+        $data = $this->htPayload();
+        unset($data['photos']);
+        $data['survey_batch_id'] = $otherBatch->id;
+        $data['nodes'][1] = ['waypoint' => '0223'];
+        $store = route('ht-updates.store');
+        $this->post($store, $data)->assertSessionHasErrors('survey_batch_id');
+        $data['survey_batch_id'] = $batch->id;
+        $this->assertDatabaseCount('ht_network_updates', 0);
+
+        $data['nodes'][1]['waypoint'] = '0224';
+        $this->post($store, $data + [
+            'survey_pdf' => UploadedFile::fake()->createWithContent('survey.pdf', $pdf),
+            'gps_gpx' => UploadedFile::fake()->createWithContent('survey.gpx', $gpx),
+        ])->assertSessionHasNoErrors();
+        $update = HtNetworkUpdate::where('client_uuid', $data['client_uuid'])->firstOrFail();
+        $this->assertSame($batch->id, $update->payload['survey_batch_id']);
+        $this->assertSame(34.001, $update->payload['nodes'][1]['latitude']);
+        $this->assertSame(73.002, $update->payload['nodes'][1]['longitude']);
+        $this->assertSame(34, $update->payload['nodes'][0]['latitude']);
+        $this->assertArrayNotHasKey('source_files', $update->summary()['payload']);
+        Storage::disk('local')->assertExists($update->payload['source_files']['pdf']['path']);
+        Storage::disk('local')->assertExists($update->payload['source_files']['gpx']['path']);
+        $this->get(route('ht-updates.source', [$update, 'pdf']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get(route('ht-updates.source', [$update, 'gpx']))->assertOk()->assertDownload('survey.gpx');
+        $this->postJson(route('ht-updates.gpx-preview', $update))->assertOk()->assertJsonPath('matches.waypoint:0224.longitude', 73.002);
+        $this->post(route('ht-updates.gpx', $update), ['revision' => $update->revision])->assertSessionHasNoErrors()
+            ->assertSessionHasInput('nodes.1.latitude', 34.001);
+        $outsider = User::factory()->create(['role' => UserRole::SurveyTeamLeader]);
+        $this->actingAs($outsider)->get(route('ht-updates.source', [$update, 'pdf']))->assertNotFound();
+
+        $this->actingAs($this->admin)->getJson(route('mdb-workflow.entry.data', $batch))->assertOk()->assertJsonCount(0, 'registered_transformers');
+        $this->post(route('ht-updates.review', $update), ['revision' => $update->revision, 'decision' => 'verified',
+            'review_note' => 'Checked the HT route against the source files.', 'connection_confirmed' => 1, 'nodes' => $update->payload['nodes']])
+            ->assertSessionHasNoErrors();
+        $this->get(route('ht-updates.show', $update))->assertOk()->assertSee('Open LT Batch #'.$batch->id);
+        $this->getJson(route('mdb-workflow.entry.data', $batch))->assertOk()
+            ->assertJsonPath('registered_transformers.0.code', $update->transformer_code)
+            ->assertJsonPath('registered_transformers.0.ht_approved', true);
+        $this->getJson(route('mdb-workflow.entry.data', $otherBatch))->assertOk()->assertJsonCount(0, 'registered_transformers');
     }
 
     public function test_web_minimal_ht_update_verifies_on_correct_feeder_and_keeps_optional_rating_unknown(): void
@@ -233,21 +319,11 @@ class HtNetworkUpdateTest extends TestCase
             'transformer_code' => 'WEB-HT-001', 'kind' => 'missing_transformer',
             'upstream_feature_id' => 'ht-line', 'baseline_sha256' => $this->baseline()->file_sha256,
             'nodes' => [['waypoint' => 'J1'], ['waypoint' => 'NEW-TR']]];
-        $this->from(route('ht-updates.create', ['feeder_id' => $this->feeder->id]))
-            ->post(route('ht-updates.store'), $data)->assertRedirect()
-            ->assertSessionHasErrors(['nodes.0.latitude', 'nodes.0.longitude', 'nodes.1.latitude', 'nodes.1.longitude']);
-        $this->assertDatabaseMissing('ht_network_updates', ['client_uuid' => $data['client_uuid']]);
-        $this->assertStringContainsString('route row #1', session('errors')->first('nodes.0.latitude'));
-        foreach ($data['nodes'] as &$node) {
-            $node['latitude'] = 34;
-            $node['longitude'] = 73;
-        }
-        unset($node);
         $this->post(route('ht-updates.store'), $data)->assertRedirect()->assertSessionHasNoErrors();
         $update = HtNetworkUpdate::where('transformer_code', 'WEB-HT-001')->firstOrFail();
         $incomplete = $data;
         $incomplete['base_revision'] = 1;
-        unset($incomplete['nodes'][1]['longitude']);
+        $incomplete['nodes'][1]['latitude'] = 34;
         $this->put(route('ht-updates.update', $update), $incomplete)->assertSessionHasErrors('nodes.1.longitude');
         $this->assertSame(1, $update->fresh()->revision);
         $this->assertSame('pending', $update->status);
@@ -255,6 +331,10 @@ class HtNetworkUpdateTest extends TestCase
         $this->assertSame([], $update->payload['photos']);
         $this->assertNull($update->transformer_id);
         $this->get(route('ht-updates.show', $update))->assertOk()->assertSee('Verify HT Network Update');
+        $this->post(route('ht-updates.review', $update), ['revision' => 1, 'decision' => 'verified',
+            'connection_confirmed' => 1, 'review_note' => 'Check coordinates', 'nodes' => [['latitude' => 34, 'longitude' => 73], ['longitude' => 73]]])
+            ->assertSessionHasErrors('nodes.1.latitude');
+        $this->assertNull($update->fresh()->transformer_id);
         $this->post(route('ht-updates.review', $update), ['revision' => 1, 'decision' => 'verified',
             'connection_confirmed' => 1, 'review_note' => 'Checked HT connection', 'nodes' => [['latitude'=>34,'longitude'=>73],['latitude'=>34,'longitude'=>73]]])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('verified', $update->fresh()->status);
@@ -264,6 +344,51 @@ class HtNetworkUpdateTest extends TestCase
         $this->assertSame('pending_field', $registered->capacity_verification_status);
         $this->assertNull($registered->capacity_kva);
         $this->actingAs($this->admin)->put(route('ht-updates.update', $update), $data)->assertForbidden();
+    }
+
+    public function test_web_saves_each_ht_pole_in_order_and_uses_the_original_sources_without_entering_coordinates(): void
+    {
+        $this->actingAs($this->admin);
+        $gpx = '<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">'
+            .'<wpt lat="34.001" lon="73.001"><name>222</name></wpt>'
+            .'<wpt lat="34.002" lon="73.002"><name>223</name></wpt>'
+            .'<wpt lat="34.003" lon="73.003"><name>224</name></wpt></gpx>';
+        $data = $this->htPayload();
+        unset($data['photos']);
+        $data['nodes'] = [['waypoint' => 'OLD'], ['waypoint' => null]];
+        $data['entry_action'] = 'next';
+        $data['route_row'] = 0;
+        $this->post(route('ht-updates.store'), $data + ['gps_gpx' => UploadedFile::fake()->createWithContent('survey.gpx', $gpx)])
+            ->assertStatus(303)->assertSessionHasNoErrors();
+        $update = HtNetworkUpdate::where('client_uuid', $data['client_uuid'])->firstOrFail();
+        $this->assertSame('draft', $update->status);
+        $this->assertEquals(34, $update->payload['nodes'][0]['latitude']);
+        $edit = route('ht-updates.edit', [$update, 'route_row' => 1, 'add_pole' => 1]);
+        $this->get($edit)->assertOk()->assertSee('data-add-pole="1"', false)->assertSee('Save & Add Next');
+        $this->post(route('ht-updates.review', $update), ['revision' => 1, 'decision' => 'returned', 'review_note' => 'Draft'])
+            ->assertConflict();
+
+        foreach (['222', '223'] as $index => $waypoint) {
+            $data['base_revision'] = $update->revision;
+            $data['route_row'] = $index + 1;
+            array_splice($data['nodes'], -1, 0, [['waypoint' => $waypoint, 'pole_height' => 36]]);
+            $this->put(route('ht-updates.update', $update), $data)
+                ->assertRedirect(route('ht-updates.edit', [$update, 'route_row' => $index + 2, 'add_pole' => 1]));
+            $update->refresh();
+            $this->assertSame('draft', $update->status);
+            $this->assertSame([34.001, 34.002][$index], $update->payload['nodes'][$index + 1]['latitude']);
+        }
+        $data['base_revision'] = $update->revision;
+        $data['entry_action'] = 'submit';
+        $data['nodes'][3]['waypoint'] = '224';
+        $this->put(route('ht-updates.update', $update), $data)
+            ->assertRedirect(route('ht-updates.show', $update))->assertSessionHasNoErrors();
+        $update->refresh();
+        $this->assertSame('pending', $update->status);
+        $this->assertSame(['OLD', '222', '223', '224'], array_column($update->payload['nodes'], 'waypoint'));
+        $this->assertEquals(73.003, $update->payload['nodes'][3]['longitude']);
+        $this->assertSame('survey.gpx', $update->payload['source_files']['gpx']['name']);
+        $this->assertSame('verified', $this->verify($update)->status);
     }
 
     public function test_web_super_admin_can_edit_and_delete_another_collectors_pending_update(): void

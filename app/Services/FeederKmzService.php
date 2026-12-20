@@ -36,7 +36,7 @@ class FeederKmzService
                 try { $ht->path($baseline); }
                 catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) { $issues[] = $exception->getMessage(); }
             }
-            $pendingHt = HtNetworkUpdate::where('feeder_id', $feeder->id)->where('status', '!=', 'verified')->count();
+            $pendingHt = HtNetworkUpdate::where('feeder_id', $feeder->id)->whereIn('status', ['pending', 'returned'])->count();
             if ($pendingHt) $warnings[] = "{$pendingHt} pending or returned HT updates are excluded. The original HT network and verified HT updates remain included.";
         }
         foreach ($registry as $record) $duties[$record->id] = $this->duty($record->equipment_use);

@@ -62,6 +62,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::post('/gpx-preview/{update?}', 'previewGpx')->whereNumber('update')->middleware('throttle:20,1')->name('gpx-preview');
         Route::get('/{update}/edit', 'edit')->name('edit');
         Route::put('/{update}', 'store')->name('update');
         Route::delete('/{update}', 'destroy')->name('destroy');
@@ -70,6 +71,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/{update}/review', 'review')->name('review');
         Route::post('/{update}/gpx', 'resolveGpx')->name('gpx');
         Route::get('/{update}/photos/{index}', 'photo')->whereNumber('index')->name('photo');
+        Route::get('/{update}/sources/{kind}', 'source')->whereIn('kind', ['pdf', 'gpx'])->name('source');
     });
     Route::middleware('role:super_admin,mdb_generator')->prefix('mobile-gpx')->name('mobile-gpx.')->controller(MobileGpxController::class)->group(function () {
         Route::get('/', 'index')->name('index');

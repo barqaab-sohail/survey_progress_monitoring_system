@@ -34,7 +34,7 @@ class HtNetworkUpdate extends Model
     public function summary(): array
     {
         $payload = $this->payload;
-        unset($payload['photos']);
+        unset($payload['photos'], $payload['source_files'], $payload['survey_batch_id']);
 
         return $this->only(['client_uuid', 'feeder_id', 'survey_team_id', 'transformer_code', 'transformer_id', 'status', 'revision', 'review_note'])
             + ['payload' => $payload];
