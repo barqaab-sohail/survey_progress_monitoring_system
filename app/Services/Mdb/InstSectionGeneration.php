@@ -148,6 +148,9 @@ class InstSectionGeneration
                             $connection['phase'].'N', $mode === SurveyNodeMode::CUSTOMERS ? self::SERVICE_CABLE_DESCRIPTION : 'Secondary Pole', $cable, $cableConductors));
                         if ($recordedCable) {
                             $serviceCableProvenance[] = ['service_cable_id' => $recordedCable['id'], 'section_id' => $customerId,
+                                'consumer_category' => $recordedCable['category'], 'connected_phases' => $recordedCable['phase'] ?? null,
+                                'phase_exception' => (bool) ($recordedCable['phase_exception'] ?? false),
+                                'phase_exception_reason' => $recordedCable['phase_exception_reason'] ?? null,
                                 'from_node_id' => $to['NodeId'], 'to_node_id' => $customer['NodeId'], 'meter_identity' => $recordedCable['composite_identifier'],
                                 'length_m' => $cable, 'length_source' => ! empty($recordedCable['route_points']) ? 'mapped_route'
                                     : (($recordedCable['measured_length_m'] ?? null) !== null ? 'recorded_measured' : 'coordinate_distance_estimate')];

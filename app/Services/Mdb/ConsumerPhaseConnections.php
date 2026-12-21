@@ -19,6 +19,12 @@ class ConsumerPhaseConnections
         }
         $this->check(is_array($phases), $label.': PDF phase availability is ambiguous.');
         $available = array_values(array_intersect(['R', 'Y', 'B'], $phases));
+        foreach ($section['service_cables'] ?? [] as $cable) {
+            if (! empty($cable['phase_exception'])) {
+                $error = app(ServiceCableService::class)->phaseError($cable, $available);
+                $this->check($error === null, $label.': '.($error ?? 'Invalid supply exception.'));
+            }
+        }
         $consumers = [];
         $physicalCount = 0;
         foreach ($section['consumers'] ?? [] as $consumer) {
@@ -87,9 +93,12 @@ class ConsumerPhaseConnections
                 }
             } else {
                 for ($i = 0; $i < $consumer['count']; $i++) {
-                    foreach ($this->threePhaseLegs($available) as $leg => $phase) {
+                    $cable = app(ServiceCableService::class)->forConnection($section, ['kind' => 'consumer', 'category' => $category, 'consumer_number' => $i + 1]);
+                    $exception = ! empty($cable['phase_exception']);
+                    $legs = $exception ? str_split($cable['phase']) : $this->threePhaseLegs($available);
+                    foreach ($legs as $leg => $phase) {
                         $plan[] = ['suffix' => $leg === 0 ? ++$physical : $extra++, 'phase' => $phase, 'kind' => 'consumer', 'category' => $category]
-                            + ['consumer_number' => $i + 1];
+                            + ['consumer_number' => $i + 1] + ($exception ? ['customer_share' => 1 / count($legs)] : []);
                     }
                 }
             }

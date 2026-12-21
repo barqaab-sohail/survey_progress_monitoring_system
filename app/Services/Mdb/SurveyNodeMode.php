@@ -60,7 +60,14 @@ class SurveyNodeMode
             if (! isset($customers[$id])) {
                 throw ValidationException::withMessages(['export' => $label.': customer waypoint '.$id.' has no matching customer count.']);
             }
-            if (! in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true) && $customers[$id]['phase'] !== 'RYB') {
+            if (! empty($cable['phase_exception'])) {
+                if ($error = app(ServiceCableService::class)->phaseError($cable, str_split($customers[$id]['phase']))) {
+                    throw ValidationException::withMessages(['export' => $label.': '.$error]);
+                }
+                if ($customers[$id]['phase'] !== $cable['phase']) {
+                    throw ValidationException::withMessages(['export' => $label.': supply exception phases differ from the generated connection.']);
+                }
+            } elseif (! in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true) && $customers[$id]['phase'] !== 'RYB') {
                 throw ValidationException::withMessages(['export' => $label.': three-phase customer waypoint '.$id.' requires all three pole phases.']);
             }
         }

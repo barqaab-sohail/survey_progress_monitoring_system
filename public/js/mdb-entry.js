@@ -4,7 +4,7 @@ import {saveFeedback, savedTime} from './mdb-save-feedback.js?v=2';
 import {installCompactSelects} from './mdb-entry-select.js?v=5';
 import {pdfLoadErrorMessage, clearPdfFallback, showPdfFallback} from './mdb-pdf-errors.js';
 import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=1';
-import {installServiceCableEntry} from './mdb-service-cables.js?v=10';
+import {installServiceCableEntry} from './mdb-service-cables.js?v=11';
 import {entrySpanReview} from './mdb-span-elevation.js?v=3';
 
 export function transformerCodeKey(code) {

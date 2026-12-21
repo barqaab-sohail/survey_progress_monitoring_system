@@ -24,7 +24,7 @@ class EntryLookups
         return ['conductors' => $conductors, 'transformer_capacities' => ApprovedWarehouse::capacities(),
             'equipment_types' => array_replace(['TR' => 'TR — form code (description unconfirmed)', 'SP' => 'SP — form code (description unconfirmed)', 'Ang' => 'Ang — Angle', 'WB' => 'WB — Wall bracket'], $this->namedOptions($metadata['entry_lookups']['equipment_types'] ?? [])),
             'pole_classes' => array_replace(['S' => 'S — Steel structure', 'PCO' => 'PCO — PC ordinary', 'PCS' => 'PCS — PC spun',
-                'RS' => 'RS — Rail steel', 'TS' => 'TS — Tubular steel', 'WB' => 'WB — Wall bracket'], $this->namedOptions($metadata['entry_lookups']['pole_classes'] ?? [])),
+                'RS' => 'RS — Rail steel', 'TS' => 'TS — Tubular steel', 'WB' => 'WB — Wall bracket', 'Wood' => 'Wood'], $this->namedOptions($metadata['entry_lookups']['pole_classes'] ?? [])),
             'consumers' => self::CONSUMERS,
             'pole_height_unit' => config('mdb_workflow.entry.pole_height_unit'),
         ];

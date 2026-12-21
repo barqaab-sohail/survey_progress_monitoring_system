@@ -18,7 +18,7 @@ class ExportPayloadBuilder
 
     public const EXTENDED_VERSION = 'synergee-reviewed-v2';
 
-    public const EXPORT_REVISION = 'required-transformer-type-v1';
+    public const EXPORT_REVISION = 'service-cable-phase-exceptions-v1';
 
     public const TABLES = ['SAI_Control', 'Node', 'InstFeeders', 'InstSection', 'InstPrimaryTransformers', 'Loads'];
 
@@ -52,7 +52,8 @@ class ExportPayloadBuilder
             $this->require(! $referenceIssues, implode(' ', array_column($referenceIssues, 'message')));
             // Strip recorded meter cables from the modelling copy, including older
             // snapshots that already have cables attached to their pole sections.
-            if ($surveyNodeMode === SurveyNodeMode::CUSTOMERS) {
+            $hasPhaseExceptions = collect($transformer['service_cables'] ?? [])->contains(fn ($cable) => ! empty($cable['phase_exception']));
+            if ($surveyNodeMode === SurveyNodeMode::CUSTOMERS || ($surveyNodeMode === SurveyNodeMode::POLES && $hasPhaseExceptions)) {
                 $this->require(collect($transformer['entry_rows'] ?? [])->contains(fn ($row) => isset($row['composite_identifier'])),
                     'Customer waypoint export requires verified S/E survey identities.');
                 $cables = app(ServiceCableService::class);
@@ -62,7 +63,9 @@ class ExportPayloadBuilder
                 unset($transformer['service_cables'], $transformer['service_cables_enabled']);
             }
             foreach ($transformer['sections'] as &$section) {
-                if ($surveyNodeMode !== SurveyNodeMode::CUSTOMERS) {
+                if ($surveyNodeMode === SurveyNodeMode::POLES && $hasPhaseExceptions) {
+                    $section['service_cables'] = array_values(array_filter($section['service_cables'] ?? [], fn ($cable) => ! empty($cable['phase_exception'])));
+                } elseif ($surveyNodeMode !== SurveyNodeMode::CUSTOMERS) {
                     unset($section['service_cables']);
                 }
                 foreach ($section['conductors'] ?? [] as $phase => $code) {
@@ -459,6 +462,10 @@ class ExportPayloadBuilder
             }
         }
 
+        $phaseExceptions = collect($transformers)->flatMap(fn ($t) => $t['service_cables'] ?? [])
+            ->filter(fn ($cable) => ! empty($cable['phase_exception']))
+            ->map(fn ($cable) => array_intersect_key($cable, array_flip(['id', 'entry_row_id', 'category', 'consumer_number', 'composite_identifier', 'phase', 'phase_exception', 'phase_exception_reason'])))->values()->all();
+
         return [
             'payload_version' => 1, 'mapping_version' => $version, 'idempotency_key' => $idempotencyKey,
             'revision' => ['id' => $revision->id, 'number' => $revision->number, 'sha256' => $revision->sha256],
@@ -473,7 +480,7 @@ class ExportPayloadBuilder
             'entry_rows' => array_merge(...array_map(fn ($t) => $t['entry_rows'] ?? [], $transformers)),
             'engineering_acceptance' => 'pending_synergee_analysis',
             'engineering_omissions' => array_values(array_unique($this->omissions)),
-        ];
+        ] + ($phaseExceptions ? ['service_cable_phase_exceptions' => $phaseExceptions] : []);
     }
 
     private function copyConsumerSummariesToSectionNotes(array &$tables): void

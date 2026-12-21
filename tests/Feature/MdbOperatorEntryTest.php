@@ -341,6 +341,44 @@ class MdbOperatorEntryTest extends TestCase
             'meter_waypoint_id' => $point->id, 'source_pdf_id' => $this->pdf->id, 'source_page' => 1, 'phase' => 'R', 'meter_number' => 'M-001'];
     }
 
+    public function test_three_phase_service_cable_requires_explicit_supply_exception_and_reason(): void
+    {
+        $data = $this->serviceCableFixture();
+        $this->transformer->update(['service_cables_enabled' => true]);
+        $end = $this->transformer->entryRows()->findOrFail($data['entry_row_id']);
+        $end->update(['consumers' => ['rl' => 1]]);
+        $data['category'] = 'rl';
+        $url = route('mdb-workflow.service-cables.store', [$this->batch, $this->transformer]);
+        $this->postJson($url, $data)->assertUnprocessable();
+        $this->postJson($url, $data + ['phase_exception' => true])->assertUnprocessable();
+        $data += ['phase_exception' => true, 'phase_exception_reason' => 'Only R connected at site; equal allocation confirmed.'];
+        $this->postJson($url, array_replace($data, ['phase' => 'Y']))->assertUnprocessable();
+        $this->postJson($url, $data)->assertOk()
+            ->assertJsonPath('transformers.0.service_cables.0.phase_exception', true)
+            ->assertJsonPath('transformers.0.service_cables.0.category', 'rl');
+        $cable = $this->transformer->serviceCables()->sole();
+        $this->assertSame('R', $cable->phase);
+        $this->assertSame(1, $end->fresh()->consumers['rl']);
+        $snapshot = app(SnapshotService::class)->snapshot($this->batch->fresh(), false);
+        $this->assertSame($data['phase_exception_reason'], $snapshot['transformers'][0]['service_cables'][0]['phase_exception_reason']);
+        $review = app(\App\Services\Mdb\ReviewService::class)->state($this->batch->fresh(), $this->transformer->fresh(), $this->admin->id);
+        $this->assertTrue(collect($review['pairs'][0]['rows']['E']['fields'])->contains('value', $data['phase_exception_reason']));
+        $update = route('mdb-workflow.service-cables.update', [$this->batch, $this->transformer, $cable]);
+        $data['revision'] = $this->batch->fresh()->revision;
+        $this->putJson($update, array_replace($data, ['phase_exception' => false]))->assertUnprocessable();
+        $this->assertTrue($cable->fresh()->phase_exception);
+        $start = $this->transformer->entryRows()->where('designation', 'S')->firstOrFail();
+        $start->update(['conductors' => ['R' => 'ANT', 'Y' => 'ANT', 'B' => '', 'N' => 'ANT']]);
+        $this->putJson($update, array_replace($data, ['phase' => 'RY']))->assertOk();
+        $this->assertSame('RY', $cable->fresh()->phase);
+        $start->update(['conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT')]);
+        $data['revision'] = $this->batch->fresh()->revision;
+        unset($data['phase_exception']);
+        $this->putJson($update, array_replace($data, ['phase' => 'RYB']))->assertOk();
+        $this->assertFalse($cable->fresh()->phase_exception);
+        $this->assertNull($cable->fresh()->phase_exception_reason);
+    }
+
     public function test_service_cable_route_length_is_calculated_and_survives_snapshot_capture(): void
     {
         $data = $this->serviceCableFixture();

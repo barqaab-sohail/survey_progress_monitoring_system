@@ -44,6 +44,9 @@ class MdbServiceCableController extends Controller
         $data = $request->validate(['revision' => 'required|integer'] + app(ServiceCableService::class)->rules(requirePhase: true),
             ['phase.required' => 'Select the recorded meter phase before saving this service cable.']);
         unset($data['revision']);
+        // Omission on an update must not preserve a previously checked exception.
+        $data['phase_exception'] = $request->boolean('phase_exception');
+        if (! $data['phase_exception']) $data['phase_exception_reason'] = null;
         $data = app(\App\Services\ServiceCableRoute::class)->normalize($data);
         $data['composite_identifier'] = app(SurveyWaypoint::class)->compose($data['group_number'], $data['row_date'], $data['waypoint_reference'],
             app(SurveyWaypoint::class)->settings($batch->project_id)['two_digit_year_start']);

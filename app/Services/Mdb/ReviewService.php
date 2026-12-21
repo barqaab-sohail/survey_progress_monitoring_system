@@ -107,6 +107,12 @@ class ReviewService
                                 'text', [], 'Service cables', false);
                         }
                         $point = $batch->waypoints->firstWhere('id', $cable->meter_waypoint_id);
+                        if ($cable->phase_exception) {
+                            $fields[] = $field('service_cables.'.$cable->id.'.phase_exception', 'Meter '.$cable->consumer_number.' Supply exception',
+                                'Confirmed: equal load allocation across '.$cable->phase, 'text', [], 'Service cables', false);
+                            $fields[] = $field('service_cables.'.$cable->id.'.phase_exception_reason', 'Meter '.$cable->consumer_number.' Supply exception reason',
+                                $cable->phase_exception_reason, 'text', [], 'Service cables', false);
+                        }
                         foreach (['latitude', 'longitude'] as $axis) {
                             $fields[] = $field('service_cables.'.$cable->id.'.'.$axis, 'Meter '.$cable->consumer_number.' '.$axis, $point?->$axis,
                                 'text', [], 'Service cables', false);

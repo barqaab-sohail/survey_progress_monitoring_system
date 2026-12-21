@@ -80,13 +80,24 @@ class LoadsTableGeneration
                     $categoryCounts[$category] = ($categoryCounts[$category] ?? 0) + (int) $count;
                     $assigned = $byCategory[$category] ?? [];
                     $counts = array_fill_keys(self::PHASES, 0);
-                    if ($mode === SurveyNodeMode::POLES && $available !== []) {
+                    $hasException = collect($assigned)->contains(fn ($connection) => isset($connection['customer_share']));
+                    if ($mode === SurveyNodeMode::POLES && $hasException) {
+                        foreach ($assigned as $connection) {
+                            foreach ($this->connectionShares($connection, $mode) as $phase => $share) $counts[$phase] += $share;
+                        }
+                    } elseif ($mode === SurveyNodeMode::POLES && $available !== []) {
                         $recorded = $recordedPhases->fromRows($sectionEntries, $category);
                         foreach ($available as $phase) {
                             $counts[$phase] = $recorded === null ? $count / count($available) : $recorded[$phase];
                         }
                     } elseif ($expanded) {
                         $expected = (int) $count * ($mode === SurveyNodeMode::CUSTOMERS || in_array($category, EntryLookups::SINGLE_PHASE_CONSUMERS, true) ? 1 : 3);
+                        if ($hasException && $mode !== SurveyNodeMode::CUSTOMERS) {
+                            $expected = 0;
+                            foreach (collect($assigned)->groupBy('consumer_number') as $legs) {
+                                $expected += isset($legs->first()['customer_share']) ? strlen(implode('', $legs->pluck('phase')->unique()->all())) : 3;
+                            }
+                        }
                         $this->check(count($assigned) === $expected, $label.': customer connections do not reconcile to the source count and phase expansion.');
                         foreach ($assigned as $connection) {
                             foreach ($this->connectionShares($connection, $mode) as $phase => $share) {
@@ -127,6 +138,11 @@ class LoadsTableGeneration
                             $value = $demand['phase_values'][$phase][$sourceField] ?? null;
                             $this->check($value === null || (is_numeric($value) && is_finite((float) $value)), $label.': invalid source demand value.');
                             $phaseValues[$phase] = $value === null ? null : (float) $value;
+                        }
+                        if ($hasException && array_sum($counts) > 0
+                            && count(array_filter($available, fn ($phase) => $phaseValues[$phase] === null)) === 0) {
+                            $categoryRate = array_sum($phaseValues) / array_sum($counts);
+                            $phaseValues = array_map(fn ($customers) => $customers * $categoryRate, $counts);
                         }
                         // Historic category-rate records may carry only their total
                         // and equal phase fractions. Preserve that total at the
@@ -171,7 +187,7 @@ class LoadsTableGeneration
                                 continue;
                             }
                             $split = $categoryRate !== null || $value === null ? []
-                                : array_values($this->apportion((float) $value, array_fill(0, count($phaseConnections), 1), $this->precision((float) $value)));
+                                : array_values($this->apportion((float) $value, array_map(fn ($c) => $this->connectionShares($c, $mode)[$phase], $phaseConnections), $this->precision((float) $value)));
                             foreach ($phaseConnections as $index => $connection) {
                                 $rows[$connection['section_id']][$field] = $categoryRate === null ? ($split[$index] ?? null)
                                     : $this->connectionShares($connection, $mode)[$phase] * $categoryRate;
@@ -293,6 +309,9 @@ class LoadsTableGeneration
             $legs = $connection['phase_legs'];
 
             return array_map(fn ($count) => $count / array_sum($legs), $legs);
+        }
+        if (isset($connection['customer_share'])) {
+            return [$connection['phase'] => $connection['customer_share']];
         }
         $singlePhase = in_array($connection['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true);
 

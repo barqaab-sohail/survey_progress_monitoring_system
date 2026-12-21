@@ -180,6 +180,75 @@ class MdbServiceCableExportTest extends TestCase
         $this->assertSame(['RN', 'YN', 'YN', 'BN'], array_map(fn ($n) => $sections['1081026001.'.$n], range(1, 4)));
     }
 
+    public function test_supply_exceptions_export_actual_phases_without_losing_customers_or_demand(): void
+    {
+        foreach (['R', 'RY', 'RB', 'YB', 'Y', 'B'] as $phase) {
+            foreach (['RYB', $phase] as $supply) {
+                $snapshot = $this->snapshot();
+                $t = &$snapshot['transformers'][0];
+                $t['service_cables_enabled'] = true;
+                $t['service_cables'] = [$this->cable(['category' => 'rl', 'phase' => $phase, 'phase_exception' => true,
+                    'phase_exception_reason' => 'Observed partial supply; equal allocation confirmed.'])];
+                $t['entry_rows'][1]['consumers'] = ['rl' => 1];
+                $t['sections'][0]['consumers'] = [['category' => 'rl', 'count' => 1,
+                    'demand' => ['quantity' => 'kva', 'allocation_basis' => 'equal',
+                        'phase_values' => array_combine(['R', 'Y', 'B'], array_map(fn ($p) => [
+                            'customers' => str_contains($supply, $p) ? 1 / strlen($supply) : 0,
+                            'kva' => str_contains($supply, $p) ? 5 / strlen($supply) : 0,
+                            'kw' => str_contains($supply, $p) ? 3 / strlen($supply) : 0,
+                            'kvar' => str_contains($supply, $p) ? 1.5 / strlen($supply) : 0,
+                        ], ['R', 'Y', 'B']))]]];
+                $t['sections'][1]['consumers'] = [];
+                foreach ($t['sections'] as &$surveySection) {
+                    $surveySection['phases'] = str_split($supply.'N');
+                    $surveySection['conductors'] = array_combine(['R', 'Y', 'B', 'N'], array_map(fn ($p) => str_contains($supply.'N', $p) ? 'ANT' : '', ['R', 'Y', 'B', 'N']));
+                }
+                unset($surveySection);
+                foreach ($t['entry_rows'] as &$entry) {
+                    if ($entry['designation'] === 'S') $entry['conductors'] = $t['sections'][0]['conductors'];
+                }
+                unset($entry);
+                foreach ([SurveyNodeMode::CUSTOMERS, SurveyNodeMode::POLES] as $mode) {
+                    $payload = $this->build($snapshot, $mode);
+                    $tables = $payload['tables'];
+                    $id = '00040701081026001';
+                    if ($mode === SurveyNodeMode::CUSTOMERS) {
+                        $section = collect($tables['InstSection'])->sole('ToNodeId', '1081026001.1');
+                        $this->assertSame($phase.'N', $section['SectionPhases']);
+                        $id = $section['SectionId'];
+                        foreach (['R' => 'PhaseConductorId', 'Y' => 'PhaseConductor2Id', 'B' => 'PhaseConductor3Id'] as $p => $field) {
+                            $this->assertSame(str_contains($phase, $p), !empty($section[$field]));
+                        }
+                    }
+                    $load = collect($tables['Loads'])->sole('SectionId', $id);
+                    foreach (['R', 'Y', 'B'] as $index => $p) {
+                        $share = str_contains($phase, $p) ? 1 / strlen($phase) : 0;
+                        foreach (['Customers' => 1, 'Kva' => 5, 'Kw' => 3, 'Kvar' => 1.5] as $quantity => $total) {
+                            $this->assertEqualsWithDelta($share * $total, $load['Phase'.($index + 1).$quantity], 1e-7, $mode.' '.$phase.' '.$quantity);
+                        }
+                    }
+                    $this->assertSame('rl', $payload['service_cable_phase_exceptions'][0]['category']);
+                    $this->assertAnnualBaseYearMatchesLoads($tables);
+                }
+                unset($t);
+            }
+        }
+    }
+
+    public function test_export_rejects_supply_exception_without_a_reason(): void
+    {
+        $s = $this->snapshot();
+        $t = &$s['transformers'][0];
+        $t['service_cables_enabled'] = true;
+        $t['entry_rows'][1]['consumers'] = ['rl' => 1];
+        $t['sections'][0]['consumers'] = [['category' => 'rl', 'count' => 1]];
+        $t['sections'][1]['consumers'] = [];
+        $t['service_cables'] = [$this->cable(['category' => 'rl', 'phase' => 'R', 'phase_exception' => true])];
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('reason');
+        $this->build($s, SurveyNodeMode::CUSTOMERS);
+    }
+
     private function assertPrimaryTransformerOnFeederSide(array $tables): void
     {
         $sections = array_column($tables['InstSection'], null, 'ToNodeId');

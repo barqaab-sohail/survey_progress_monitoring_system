@@ -90,6 +90,8 @@ class ServiceCableExcelExport
             'length_m' => $length, 'length_source' => $length === null ? 'Not recorded' : ($route ? 'Mapped route' : (isset($cable['measured_length_m']) ? 'Recorded measurement' : 'Coordinate estimate')),
             'evidence' => $cable['length_evidence'] ?? null, 'route_points' => $route,
             'remarks' => $cable['remarks'] ?? null,
+            'phase_exception' => (bool) ($cable['phase_exception'] ?? false),
+            'phase_exception_reason' => $cable['phase_exception_reason'] ?? null,
             'group' => $cable['group'] ?? $cable['group_number'] ?? null,
             'cable_date' => $cable['date'] ?? $cable['row_date'] ?? null,
             'waypoint_reference' => $cable['gps_waypoint'] ?? $cable['waypoint_reference'] ?? null,
@@ -124,6 +126,8 @@ class ServiceCableExcelExport
             $three = $cables->where('phase', 'RYB')->concat($withoutPhase->whereIn('category', $threePhaseCategories));
             $unknown = $cables->whereNull('length_m')->count();
             $remarks = [$cables->count().' saved cables; '.$unknown.' without length.'];
+            $exceptions = $cables->where('phase_exception', true)->count();
+            if ($exceptions) $remarks[] = $exceptions.' three-phase consumer supply exceptions; see Service Cable Records for actual phases and reasons.';
             if ($withoutPhase->isNotEmpty()) {
                 $missing = $withoutPhase->count().' missing phase';
                 if ($unassignedSingle->isNotEmpty()) {
@@ -159,6 +163,7 @@ class ServiceCableExcelExport
             'Phase', 'Cable conductor', 'Service cable length (m)', 'Length source', 'Length evidence', 'Route point count', 'Remarks',
             'Survey group', 'Cable observation date', 'Meter waypoint reference', 'Recorded measured length (m)',
             'Saved mapped route length (m)', 'Source PDF ID', 'PDF page', 'PDF row / reference', 'Phase status',
+            'Supply exception', 'Supply exception reason',
         ]);
         foreach ($records as $i => $record) {
             $row = $i + 2;
@@ -169,7 +174,8 @@ class ServiceCableExcelExport
                 $record['meter_waypoint'], $record['phase'], $record['conductor'], $record['length_m'], $record['length_source'],
                 $record['evidence'], count($record['route_points']), $record['remarks'], $record['group'], $record['cable_date'],
                 $record['waypoint_reference'], $record['measured_length_m'], $record['route_length_m'], $record['source_pdf_id'],
-                $record['source_page'], $record['source_row'], $phaseMissing ? 'Missing phase' : 'Recorded']);
+                $record['source_page'], $record['source_row'], $phaseMissing ? 'Missing phase' : 'Recorded',
+                !empty($record['phase_exception']) ? 'Yes' : 'No', $record['phase_exception_reason'] ?? null]);
             if ($phaseMissing) {
                 $details->getStyle('AD'.$row)->applyFromArray([
                     'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'FFF2CC']],
@@ -179,7 +185,7 @@ class ServiceCableExcelExport
         }
         $details->getStyle('Q2:Q'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
         $details->getStyle('Y2:Z'.max(2, $records->count() + 1))->getNumberFormat()->setFormatCode('0.000');
-        $details->setAutoFilter('A1:AD'.max(1, $records->count() + 1));
+        $details->setAutoFilter('A1:AF'.max(1, $records->count() + 1));
         $book->setActiveSheetIndex(1);
 
         return $book;

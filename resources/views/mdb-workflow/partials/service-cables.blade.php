@@ -25,6 +25,9 @@
                 <label>Consumer/reference number<input name="consumer_reference" maxlength="255"></label>
                 <label>Meter number<input name="meter_number" maxlength="255"></label>
                 <label>Recorded phase (required)<select name="recorded_phase" required><option value="">Select phase</option><option>R</option><option>Y</option><option>B</option><option value="RYB">Three phase (RYB)</option></select></label>
+                <label class="mdb-check" id="service-cable-phase-exception"><input type="checkbox" name="phase_exception" value="1"> Allow a three-phase consumer supplied on one or two phases</label>
+                <label id="service-cable-phase-reason" hidden>Supply exception reason<textarea name="phase_exception_reason" maxlength="4000" rows="2"></textarea><small>Confirm the actual supply observed at site. Checking the exception confirms equal load allocation across the selected connected phases; the consumer category remains unchanged.</small></label>
+                <p id="service-cable-phase-warning" class="mdb-note" role="status" aria-live="polite"></p>
                 <label>Service cable<select name="conductor_code"><option value="">Not recorded</option>@foreach(\App\Services\Mdb\ApprovedWarehouse::selectableConductors() as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach</select><small>Single phase: PVC 7/0.052. Three phase: PVC 19/0.052. Correct this if the survey records another cable; export requires an approved library code.</small></label>
                 <label>Measured cable length (m)<input name="measured_length_m" type="number" min="0.001" max="100000" step="any"><small>Record a field-measured length with evidence when available. Feeder Excel exports use mapped route or measured lengths; endpoint estimates are excluded.</small></label>
                 <label>Measured length evidence<input name="length_evidence" maxlength="4000"></label>

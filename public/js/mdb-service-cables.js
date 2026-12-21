@@ -59,7 +59,38 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         $('service-cable-status').textContent = value;
         $('service-cable-status').className = failed ? 'entry-error-summary' : 'mdb-note';
     };
-    const values = () => form ? Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.value])) : {};
+    const values = () => form ? Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.type === 'checkbox' ? el.checked : el.value])) : {};
+    function phaseOptions(selected = control('recorded_phase')?.value || '') {
+        const checkbox = control('phase_exception');
+        if (!checkbox) return;
+        const category = control('category').value;
+        const eligible = !['rs','sc','st','pv'].includes(category);
+        if ($('service-cable-phase-exception')) $('service-cable-phase-exception').hidden = !eligible;
+        const exception = eligible && checkbox.checked;
+        const reason = control('phase_exception_reason');
+        $('service-cable-phase-reason').hidden = !exception;
+        reason.required = exception;
+        const end = active()?.rows?.find(row => row.id === Number(control('entry_row_id').value));
+        const start = active()?.rows?.find(row => row.pair_number === end?.pair_number && row.designation === 'S');
+        const available = ['R','Y','B'].filter(phase => start?.conductors?.[phase] && start.conductors[phase] !== '__none__');
+        const choices = exception ? ['R','Y','B','RY','RB','YB'].filter(phases => [...phases].every(phase => available.includes(phase))) : ['R','Y','B','RYB'];
+        const phase = control('recorded_phase');
+        if (phase.tagName === 'SELECT') options(phase, choices.map(value => [value, value === 'RYB' ? 'Three phase (RYB)' : value]), selected, 'Select phase');
+        $('service-cable-phase-warning').textContent = exception
+            ? 'Supply exception: select the actual connected phases and enter a reason. Load will be shared equally across these phases; consumer category and total stay unchanged.'
+            : eligible ? 'Three-phase consumers require R, Y and B. If fewer phases are connected at site, check the supply exception and record the actual supply.' : '';
+    }
+    function restoreValues(fields) {
+        for (const name of ['category', 'entry_row_id']) if (fields[name] != null) control(name).value = fields[name];
+        if (control('phase_exception')) control('phase_exception').checked = fields.phase_exception === true || fields.phase_exception === 1 || fields.phase_exception === '1';
+        phaseOptions(fields.phase ?? fields.recorded_phase ?? '');
+        for (const [name, value] of Object.entries(fields)) {
+            const input = control(name === 'phase' ? 'recorded_phase' : name);
+            if (!input || input.type === 'checkbox' || name === 'meter_waypoint_id') continue;
+            input.value = name === 'row_date' ? displayDate(value) : name === 'route_points' && Array.isArray(value) ? routeText(value)
+                : name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value ?? '';
+        }
+    }
     const routeText = points => (Array.isArray(points) ? points : []).map(point => `${point.latitude}, ${point.longitude}${point.waypoint ? ', '+point.waypoint : ''}`).join('\n');
     function routePreview() {
         const input = control('route_points');
@@ -114,6 +145,9 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         return a && b && Number(a.latitude) === Number(b.latitude) && Number(a.longitude) === Number(b.longitude);
     }
     function cableDefault() {
+        if (control('phase_exception')) control('phase_exception').checked = false;
+        if (control('phase_exception_reason')) control('phase_exception_reason').value = '';
+        phaseOptions();
         control('conductor_code').value = ['rs','sc','st'].includes(control('category').value) ? 'PVC 7/0.052' : 'PVC 19/0.052';
         control('recorded_phase').value = ['rs','sc','st','pv'].includes(control('category').value) ? '' : 'RYB';
     }
@@ -217,10 +251,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
                 cableId = confirmed.id;
                 if ($('service-cable-editor-title')) $('service-cable-editor-title').textContent = 'Edit service cable';
                 if (control('route_points')) control('route_points').value = routeText(confirmed.route_points);
-                for (const [name,value] of Object.entries(confirmed)) {
-                    const input = control(name === 'phase' ? 'recorded_phase' : name);
-                    if (input) input.value = name === 'row_date' ? displayDate(value) : name === 'route_points' ? routeText(value) : value ?? '';
-                }
+                restoreValues(confirmed);
                 identity();control('meter_waypoint_id').value = confirmed.meter_waypoint_id;coordinates();
             }
             saved = true;
@@ -288,7 +319,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         if ($('service-cable-next')) $('service-cable-next').disabled = page === pages;
         $('service-cable-list').innerHTML = filtered.length ? '<table class="table"><thead><tr><th>E pole / consumer</th><th>Meter waypoint</th><th>Phase</th><th>Length</th><th>Source</th><th></th></tr></thead><tbody>'+filtered.slice((page-1)*pageSize,page*pageSize).map(c => {
             const row = ends.find(e => e.id === c.entry_row_id);
-            return `<tr><td>${esc(row?.waypoint_reference)} / ${esc(c.category.toUpperCase())} ${c.consumer_number}</td><td>${esc(c.composite_identifier)}</td><td>${esc(c.phase || 'Not recorded')}</td><td>${lengthLabel(c.measured_length_m, polePoint(row), (data().waypoints || []).find(p => p.id === Number(c.meter_waypoint_id)), c.route_length_m)}</td><td>PDF #${c.source_pdf_id}, page ${c.source_page}<small>${esc(c.source_row)}</small></td><td>${canEdit() ? `<button type="button" class="btn btn-sm btn-light" data-service-edit="${c.id}">Edit</button> <button type="button" class="btn btn-sm btn-light" data-service-delete="${c.id}">Delete</button>` : ''}</td></tr>`;
+            return `<tr><td>${esc(row?.waypoint_reference)} / ${esc(c.category.toUpperCase())} ${c.consumer_number}</td><td>${esc(c.composite_identifier)}</td><td>${esc(c.phase || 'Not recorded')}${c.phase_exception ? `<small>Supply exception: ${esc(c.phase_exception_reason)}</small>` : ''}</td><td>${lengthLabel(c.measured_length_m, polePoint(row), (data().waypoints || []).find(p => p.id === Number(c.meter_waypoint_id)), c.route_length_m)}</td><td>PDF #${c.source_pdf_id}, page ${c.source_page}<small>${esc(c.source_row)}</small></td><td>${canEdit() ? `<button type="button" class="btn btn-sm btn-light" data-service-edit="${c.id}">Edit</button> <button type="button" class="btn btn-sm btn-light" data-service-delete="${c.id}">Delete</button>` : ''}</td></tr>`;
         }).join('')+'</tbody></table>' : '<p>No matching meter waypoints.</p>';
         if (form) {
             const retained = changed ? drafts.get(t.id) : {values:current, cableId};
@@ -300,7 +331,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
                 if (!retained) {form.reset();control('entry_row_id').value=ends[0]?.id || '';seed();}
             }
             if (retained) {
-                for (const [name, value] of Object.entries(retained.values)) if (control(name) && name !== 'meter_waypoint_id') control(name).value = name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value;
+                restoreValues(retained.values);
                 identity();
                 if (retained.values.meter_waypoint_id) control('meter_waypoint_id').value = retained.values.meter_waypoint_id;
                 coordinates();
@@ -327,6 +358,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
             control('consumer_number').value = next;
             cableDefault();
         }
+        if (event.target.name === 'phase_exception') phaseOptions();
         if (event.target.name === 'recorded_phase' && control('recorded_phase').value) {
             control('conductor_code').value = control('recorded_phase').value === 'RYB' ? 'PVC 19/0.052' : 'PVC 7/0.052';
         }
@@ -343,6 +375,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
             (c.entry_row_id === Number(body.entry_row_id) && c.category === body.category && c.consumer_number === Number(body.consumer_number))));
         if (duplicate) {message('This meter waypoint or consumer already has a service connection. Check the existing records.', true); return;}
         body.phase = body.recorded_phase;
+        if (!body.phase_exception) body.phase_exception_reason = null;
         delete body.recorded_phase;
         try {body.row_date = isoDate(body.row_date, data().entry_settings?.two_digit_year_start ?? 2000); completeWaypoint(body.group_number, body.row_date, body.waypoint_reference, data().entry_settings?.two_digit_year_start ?? 2000);}
         catch (error) {message(error.message, true);return;}
@@ -369,6 +402,11 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         if (!previous) {message('No previous cable for this pole and category.');return;}
         control('conductor_code').value = (previous.conductor_code || '').replace(/^PVC(?=\d)/, 'PVC ');
         control('recorded_phase').value = previous.phase || '';
+        if (control('phase_exception')) {
+            control('phase_exception').checked = false;
+            control('phase_exception_reason').value = '';
+            phaseOptions(previous.phase || '');
+        }
         dirty = true;message('Phase and cable type copied. Check these values before saving.');
         saveFeedback($('service-cable-save-status'),'Unsaved changes','dirty');
     });
@@ -400,10 +438,7 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
             const cable = active().service_cables.find(c => c.id === Number(edit.dataset.serviceEdit));
             cableId = cable.id;
             if (control('route_points')) control('route_points').value = routeText(cable.route_points);
-            for (const [name,value] of Object.entries(cable)) {
-                const input = control(name === 'phase' ? 'recorded_phase' : name);
-                if (input) input.value = name === 'row_date' ? displayDate(value) : name === 'route_points' ? routeText(value) : name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value ?? '';
-            }
+            restoreValues(cable);
             identity(); control('meter_waypoint_id').value = cable.meter_waypoint_id;coordinates();
             dirty = false;openEditor();message('Saved cable loaded for editing.');
         }

@@ -18,7 +18,9 @@ class ServiceCableService
             'waypoint_reference' => ['required', 'string', 'regex:/^\d{3}$/D'],
             'gpx_source_id' => 'required|integer', 'meter_waypoint_id' => 'required|integer',
             'consumer_reference' => 'nullable|string|max:255', 'meter_number' => 'nullable|string|max:255',
-            'phase' => [$requirePhase ? 'required' : 'nullable', 'in:R,Y,B,RYB'],
+            'phase' => [$requirePhase ? 'required' : 'nullable', 'in:R,Y,B,RY,RB,YB,RYB'],
+            'phase_exception' => 'sometimes|boolean',
+            'phase_exception_reason' => 'nullable|string|max:4000',
             'conductor_code' => ['nullable', 'string', 'max:255', Rule::in(ApprovedWarehouse::conductors())],
             'measured_length_m' => 'nullable|numeric|gt:0|max:100000',
             'length_evidence' => 'required_with:measured_length_m|nullable|string|max:4000',
@@ -99,10 +101,9 @@ class ServiceCableService
             $available = EntryLookups::phase($start['conductors'] ?? [])['phases'];
             $phase = $cable['phase'] ?? null;
             if ($phase) {
-                $single = in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true);
-                if (($single && strlen($phase) !== 1) || (! $single && $cable['category'] !== 'pv' && $phase !== 'RYB') || array_diff(str_split($phase), $available)) {
-                    $add('Recorded meter phase does not match its consumer category or available pole phases.');
-                }
+                if ($error = $this->phaseError($cable, $available)) $add($error);
+            } elseif (! empty($cable['phase_exception'])) {
+                $add('Select the actual connected phases for the supply exception.');
             }
             if ($sources) {
                 $pdf = collect($sources)->firstWhere('id', $cable['source_pdf_id']);
@@ -137,6 +138,29 @@ class ServiceCableService
     {
         $issues = $this->issues($transformer, $points, $sources, $snapshot);
         if ($issues) throw ValidationException::withMessages(['service_cables' => array_column($issues, 'message')]);
+    }
+
+    /** The exception changes the connection, never the recorded consumer category. */
+    public function phaseError(array $cable, array $available): ?string
+    {
+        $phase = $cable['phase'] ?? '';
+        $single = in_array($cable['category'], EntryLookups::SINGLE_PHASE_CONSUMERS, true);
+        $exception = ! empty($cable['phase_exception']);
+        if ($exception && ($single || $cable['category'] === 'pv')) {
+            return 'The supply exception is only available for three-phase consumer categories.';
+        }
+        if (! in_array($phase, ['R', 'Y', 'B', 'RY', 'RB', 'YB', 'RYB'], true)
+            || ($single && strlen($phase) !== 1)
+            || ($cable['category'] === 'pv' && strlen($phase) === 2)
+            || (! $single && $cable['category'] !== 'pv' && ! $exception && $phase !== 'RYB')
+            || array_diff(str_split($phase), $available)) {
+            return 'Recorded meter phase does not match its consumer category or available pole phases. For a three-phase consumer supplied on fewer phases, confirm the supply exception and select only connected phases.';
+        }
+        if ($exception && ($phase === 'RYB' || trim($cable['phase_exception_reason'] ?? '') === '')) {
+            return 'A supply exception requires one or two connected phases and a reason confirming the observed supply and equal load allocation.';
+        }
+
+        return null;
     }
 
     public function point(array $cable, array $points): array

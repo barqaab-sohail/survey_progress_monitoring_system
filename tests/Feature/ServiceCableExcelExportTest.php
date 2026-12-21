@@ -158,7 +158,27 @@ class ServiceCableExcelExportTest extends TestCase
             $this->assertSame([['R'], [null], [null], [null]], $details->rangeToArray('O2:O5'));
             $this->assertSame([['Phase status'], ['Recorded'], ['Missing phase'], ['Missing phase'], ['Missing phase']],
                 $details->rangeToArray('AD1:AD5'));
-            $this->assertSame('A1:AD5', $details->getAutoFilter()->getRange());
+            $this->assertSame('A1:AF5', $details->getAutoFilter()->getRange());
+        } finally {
+            $book->disconnectWorksheets();
+        }
+    }
+
+    public function test_supply_exception_keeps_category_actual_phases_and_reason_in_excel(): void
+    {
+        $this->survey($this->feeder, 'TR-EXCEPTION', [[
+            'pole_row_id' => 'pole', 'gps_waypoint' => '002', 'consumer_number' => 1, 'category' => 'rl',
+            'phase' => 'RY', 'phase_exception' => true, 'phase_exception_reason' => 'Only R and Y connected at site.',
+            'measured_length_m' => 10,
+        ]]);
+        $book = app(ServiceCableExcelExport::class)->workbook($this->feeder);
+        try {
+            $details = $book->getSheetByName('Service Cable Records');
+            $this->assertSame('rl', $details->getCell('I2')->getValue());
+            $this->assertSame('RY', $details->getCell('O2')->getValue());
+            $this->assertSame('Yes', $details->getCell('AE2')->getValue());
+            $this->assertSame('Only R and Y connected at site.', $details->getCell('AF2')->getValue());
+            $this->assertStringContainsString('1 three-phase consumer supply exceptions', $book->getSheetByName('Consumer Sheet')->getCell('K8')->getValue());
         } finally {
             $book->disconnectWorksheets();
         }

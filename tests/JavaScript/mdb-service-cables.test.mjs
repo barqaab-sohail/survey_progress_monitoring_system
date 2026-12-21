@@ -4,11 +4,16 @@ import {JSDOM} from '../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js';
 import {installServiceCableEntry, serviceCableDistance, parseServiceCableRoute, serviceCableRouteLength} from '../../public/js/mdb-service-cables.js';
 import {isoDate, displayDate, completeWaypoint, waypointMatches} from '../../public/js/mdb-entry.js';
 
-function fixture({route = false} = {}) {
+function fixture({route = false, exception = false} = {}) {
     const fields = ['entry_row_id','category','gpx_source_id','source_pdf_id','meter_waypoint_id'];
     const inputs = ['consumer_number','group_number','row_date','waypoint_reference','composite_identifier','consumer_reference','meter_number','recorded_phase','conductor_code','measured_length_m','length_evidence','source_page','source_row','remarks'];
     const dom = new JSDOM(`<section id="entry-service-cables"><input type="checkbox" id="service-cables-enabled"><button type="button" id="service-cable-add">Add cable</button><p id="service-cable-status"></p><div id="service-cable-content"><div id="service-cable-coverage"></div><input id="service-cable-search"><select id="service-cable-filter-pole"></select><select id="service-cable-filter-status"><option value=""></option><option value="incomplete">Incomplete</option></select><span id="service-cable-count"></span><button id="service-cable-prev"></button><span id="service-cable-page"></span><button id="service-cable-next"></button><div id="service-cable-list"></div><details id="service-cable-editor"><form id="service-cable-form">${fields.map(name=>`<select name="${name}">${name==='category' ? '<option value="rs">RS</option><option value="rl">RL</option>' : ''}</select>`).join('')}${inputs.map(name=>`<input name="${name}">`).join('')}<span id="service-cable-save-status"></span><button id="service-cable-save-stay" type="submit" value="stay">Save</button><p id="service-cable-coordinates"></p><button type="button" id="service-cable-pole-location">At E</button><button type="submit">Save</button><button type="button" id="service-cable-cancel">Cancel</button></form></details></div></section>`, {url:'http://localhost'});
     if (route) dom.window.document.getElementById('service-cable-form').insertAdjacentHTML('beforeend', '<textarea name="route_points"></textarea><p id="service-cable-route-preview"></p><button type="button" id="service-cable-route-endpoints">Route endpoints</button>');
+    if (exception) {
+        const form = dom.window.document.getElementById('service-cable-form');
+        form.elements.namedItem('recorded_phase').outerHTML = '<select name="recorded_phase" required><option value="">Select phase</option><option>R</option><option>Y</option><option>B</option><option>RYB</option></select>';
+        form.insertAdjacentHTML('beforeend', '<input type="checkbox" name="phase_exception" value="1"><label id="service-cable-phase-reason" hidden><textarea name="phase_exception_reason"></textarea></label><p id="service-cable-phase-warning"></p>');
+    }
     Object.assign(globalThis, {window:dom.window,document:dom.window.document,Option:dom.window.Option});
     let state = {revision:1,service_cables_can_enter:true,entry_settings:{two_digit_year_start:2000},
         sources:[{id:1,kind:'gpx',status:'ready',original_name:'Survey.gpx'},{id:2,kind:'pdf',status:'ready',original_name:'Survey.pdf'}],
@@ -32,6 +37,43 @@ function fixture({route = false} = {}) {
         close:()=>{dom.window.close();delete globalThis.window;delete globalThis.document;delete globalThis.Option;}};
 }
 const settle = async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));};
+
+test('supply exception is opt-in, restricts phases, requires a reason and survives saved edit', async()=>{
+    const f = fixture({exception:true});
+    try {
+        f.state().transformers[0].rows.push({id:1,designation:'S',pair_number:1,conductors:{R:'ANT',Y:'ANT',B:'',N:'ANT'}});
+        f.field('category').value = 'rl';
+        f.field('category').dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
+        assert.equal(f.field('phase_exception').checked,false);
+        assert.equal(f.field('recorded_phase').value,'RYB');
+        f.field('phase_exception').checked = true;
+        f.field('phase_exception').dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
+        assert.deepEqual([...f.field('recorded_phase').options].map(o=>o.value),['','R','Y','RY']);
+        assert.equal(f.field('phase_exception_reason').required,true);
+        f.field('recorded_phase').value = 'RY';
+        f.form.dispatchEvent(new f.dom.window.Event('submit',{bubbles:true,cancelable:true}));
+        await settle();
+        assert.equal(f.posted(),null);
+        f.field('phase_exception_reason').value = 'Only R and Y connected; equal load allocation confirmed.';
+        f.form.dispatchEvent(new f.dom.window.Event('submit',{bubbles:true,cancelable:true}));
+        await settle();
+        assert.equal(f.posted().phase_exception,true);
+        assert.equal(f.posted().phase,'RY');
+        assert.equal(f.posted().category,'rl');
+        assert.equal(f.field('phase_exception').checked,false,'new consumers must opt in separately');
+        f.dom.window.document.querySelector('[data-service-edit]').click();
+        assert.equal(f.field('phase_exception').checked,true);
+        assert.equal(f.field('recorded_phase').value,'RY');
+        assert.match(f.field('phase_exception_reason').value,/Only R and Y/);
+        f.feature.render();
+        assert.equal(f.field('phase_exception').checked,true);
+        assert.equal(f.field('recorded_phase').value,'RY');
+        f.field('phase_exception').checked = false;
+        f.field('phase_exception').dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
+        assert.equal(f.field('phase_exception_reason').required,false);
+        assert.equal(f.field('recorded_phase').value,'');
+    } finally {f.close();}
+});
 
 test('meter entry suggests consecutive GPX waypoints and preserves identity and counts on save',async()=>{
     const f=fixture();
