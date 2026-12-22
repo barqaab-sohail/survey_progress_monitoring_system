@@ -37,11 +37,58 @@ test('available fields enable; unavailable existing values remain visible and cl
     assert.equal(input('R').value,'2');assert.equal(input('R').readOnly,true);assert.equal(input('Y').readOnly,false);assert.equal(input('B').disabled,false);
     assert.match(form.querySelector('[role=alert]').textContent,/R-phase customer count 2/);
     assert.match(input('R').parentElement.textContent,/missing R conductor/);
-    updatePhaseFields(form,end,[{...start,conductors:{R:'A',Y:'A',B:'__none__'}}],'T-test');
+    updatePhaseFields(form,end,[{...start,conductors:{R:'A',Y:'A',B:'__none__',N:'A'}}],'T-test');
     assert.equal(input('R').readOnly,false);assert.equal(input('B').disabled,true);assert.equal(input('R').value,'2');
     updatePhaseFields(form,end,[start],'T-test');
     input('R').parentElement.querySelector('button').click();
     assert.equal(input('R').value,'');assert.equal(inputEvents,1);assert.equal(end.consumer_phases.rs.R,2);
+    dom.window.close();
+});
+
+test('PDF consumer controls lock on S and on E without the paired S neutral', async () => {
+    const {JSDOM}=await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const dom = new JSDOM(`<form><p data-consumer-lock-note></p><input name="consumers[rl]" value="0"><input name="consumer_phases[rs][Y]"><input data-pv-key="reference"><button data-pv-add type="button">Add PV</button></form>`);
+    const form = dom.window.document.querySelector('form');
+    const total = form.elements.namedItem('consumers[rl]');
+    const phase = form.elements.namedItem('consumer_phases[rs][Y]');
+    const consumers = {consumers: {rl: 0}, pv_details: [{reference: 'PV-1'}]};
+    const savedStart = {...start, ...consumers};
+    assert.deepEqual(updatePhaseFields(form, savedStart, [savedStart]).errors, {});
+    assert.equal(total.value, '0');
+    assert.equal(total.readOnly, true);
+    assert.equal(phase.readOnly, true);
+    assert.equal(form.querySelector('[data-pv-add]').disabled, true);
+    assert.ok(phaseEntryState({...savedStart, consumers: {rl: 1}}, [savedStart]).errors['consumers.rl']);
+
+    const draftEnd = {...end, ...consumers, consumer_phases: {}, conductors: {N: 'A'}};
+    const noNeutral = {...start, conductors: {...start.conductors, N: '__none__'}};
+    const locked = updatePhaseFields(form, draftEnd, [noNeutral]);
+    assert.ok(locked.errors['consumers.rl']);
+    assert.ok(locked.errors.pv_details);
+    assert.match(form.querySelector('[data-consumer-lock-note]').textContent, /neutral conductor/);
+    assert.equal(total.readOnly, true);
+    assert.deepEqual(updatePhaseFields(form, draftEnd, [start]).errors, {});
+    assert.equal(total.readOnly, false);
+    assert.equal(phase.readOnly, false);
+    assert.equal(form.querySelector('[data-pv-add]').disabled, false);
+    dom.window.close();
+});
+
+test('PDF phase selections and saves cap the next span at the previous phase count', async () => {
+    const {JSDOM}=await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const dom = new JSDOM(`<form>${['R','Y','B'].map(phase => `<select name="conductors[${phase}]"><option value="">Choose</option><option value="__none__">None</option><option value="A">A</option></select>`).join('')}</form>`);
+    const form = dom.window.document.querySelector('form');
+    const field = phase => form.elements.namedItem(`conductors[${phase}]`);
+    for (const phase of ['R','Y']) field(phase).value = 'A';
+    const next = {...start, pair_number: 2, conductors: {R: 'A', Y: 'A', B: null, N: 'A'}};
+    assert.equal(updatePhaseFields(form, next, [start]).phaseLimit, 2);
+    assert.equal(field('B').options[2].disabled, true);
+    assert.deepEqual(phaseEntryState(next, [start]).errors, {});
+    assert.ok(phaseEntryState({...next, conductors: {...next.conductors, B: 'A'}}, [start]).errors['conductors.R']);
+    assert.ok(phaseEntryState({...start, conductors: {...start.conductors, Y: '__none__'}}, [next, start]).errors['conductors.R']);
+    field('Y').value = '__none__';
+    updatePhaseFields(form, {...next, conductors: {...next.conductors, Y: '__none__'}}, [start]);
+    assert.equal(field('B').options[2].disabled, false);
     dom.window.close();
 });
 
@@ -52,9 +99,14 @@ test('verification correction displays phase values and blocks invalid saves bef
     const document=dom.window.document;
     dom.window.eval([...document.scripts].find(script=>script.textContent.includes('window.mdbVerificationBoot')).textContent);
     const boot=dom.window.mdbVerificationBoot, pair=boot.pairs[0];
-    pair.rows.S.data.conductors.R=''; pair.rows.S.data.conductors.Y='A';
+    pair.rows.S.data.conductors.R=''; pair.rows.S.data.conductors.Y='ANT'; pair.rows.S.data.conductors.N='ANT';
     pair.rows.E.data.consumer_phases={rs:{R:2,Y:null,B:null}};
-    for(const phase of ['R','Y','B'])pair.rows.E.fields.push({key:`row.${pair.rows.E.id}.consumer_phases.rs.${phase}`,path:`consumer_phases.rs.${phase}`,label:`RS ${phase} phase customers`,value:phase==='R' ? 2 : null,type:'number',editable:true,group:'Consumers',hash:'a'.repeat(64)});
+    for (const phase of ['R','Y','B']) {
+        const path = `consumer_phases.rs.${phase}`, value = phase === 'R' ? 2 : null;
+        const field = pair.rows.E.fields.find(field => field.path === path);
+        if (field) field.value = value;
+        else pair.rows.E.fields.push({key:`row.${pair.rows.E.id}.${path}`,path,label:`RS ${phase} phase customers`,value,type:'number',editable:true,group:'Consumers',hash:'a'.repeat(64)});
+    }
     dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
     dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
     Object.assign(globalThis,{window:dom.window,document});

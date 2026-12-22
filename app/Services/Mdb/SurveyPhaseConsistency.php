@@ -17,6 +17,51 @@ class SurveyPhaseConsistency
         return ! in_array(strtolower(trim((string) $conductor)), ['', '__none__', '+', '-', '–', '—', 'x', '×'], true);
     }
 
+    public function phaseCountBounds(array $conductors): array
+    {
+        $min = $max = 0;
+        foreach (['R', 'Y', 'B'] as $phase) {
+            $available = $this->availability($conductors[$phase] ?? null);
+            $min += (int) ($available === true);
+            $max += (int) ($available !== false);
+        }
+
+        return ['min' => $min, 'max' => $max];
+    }
+
+    public function lockedConsumerErrors(array $row, array $saved, string $message): array
+    {
+        $errors = [];
+        $rowPhases = $row['consumer_phases'] ?? [];
+        $savedPhases = $saved['consumer_phases'] ?? [];
+        foreach (array_keys(EntryLookups::CONSUMERS) as $category) {
+            $count = $row['consumers'][$category] ?? null;
+            $previous = $saved['consumers'][$category] ?? null;
+            if ((string) $count !== (string) $previous) {
+                $errors['consumers.'.$category] = $message;
+            }
+            foreach (['R', 'Y', 'B'] as $phase) {
+                if ((string) ($rowPhases[$category][$phase] ?? '') !== (string) ($savedPhases[$category][$phase] ?? '')) {
+                    $errors['consumer_phases.'.$category.'.'.$phase] = $message;
+                }
+            }
+        }
+        if ($this->comparablePv($row['pv_details'] ?? []) !== $this->comparablePv($saved['pv_details'] ?? [])) {
+            $errors['pv_details'] = $message;
+        }
+
+        return $errors;
+    }
+
+    private function comparablePv(array $records): array
+    {
+        return array_map(fn (array $record) => [
+            trim((string) ($record['reference'] ?? '')), trim((string) ($record['meter_number'] ?? '')), trim((string) ($record['remarks'] ?? '')),
+            isset($record['service_load_kw']) ? (float) $record['service_load_kw'] : null,
+            isset($record['installed_capacity_kw']) ? (float) $record['installed_capacity_kw'] : null,
+        ], $records);
+    }
+
     public function counts(array $conductors, array $counts, string $label, array $requiredPhases = []): array
     {
         $issues = [];

@@ -1,6 +1,6 @@
 import {displayDate, isoDate} from './mdb-entry.js';
 import {paperHeader, paperRows} from './mdb-verification-sheet.js?v=3';
-import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=1';
+import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=2';
 
 export function initializeVerification(boot, root = document) {
     const $ = id => root.getElementById('verification-' + id);
@@ -136,7 +136,7 @@ export function initializeVerification(boot, root = document) {
         $('editor-fields').innerHTML = editing.fields.filter(field=>field.editable).map(field=>{
             const heading = group!==field.group ? `<h3 class="verification-editor-group">${esc(field.group)}</h3>` : '';group=field.group;
             return heading+`<label>${esc(field.label)}${inputFor(field)}</label>`;
-        }).join('')+(row ? `<div id="verification-pv-fields" style="display:contents">${pvFields(editing.pv)}</div><button type="button" class="btn btn-light" id="verification-add-pv">Add PV record</button>` : '');
+        }).join('')+(row ? `<div id="verification-pv-fields" style="display:contents">${pvFields(editing.pv)}</div><button type="button" class="btn btn-light" id="verification-add-pv">Add PV record</button><p class="entry-phase-help" data-consumer-lock-note hidden></p>` : '');
         updateCorrectionPhases();
         $('editor-fields').querySelectorAll('[data-measurement-type]').forEach(select=>{
             const custom=select.closest('label').querySelector('[data-measurement-custom]');
@@ -180,11 +180,6 @@ export function initializeVerification(boot, root = document) {
         }
         const body = readInputs(structuredClone(editing.row.data));
         updatePhaseFields($('edit-form'),body,savedRows(),state.header?.title || boot.transformer_code || '(unrecorded)',!busy);
-        const counts = body.consumer_phases || {};
-        for (const category of ['rs','sc','st']) {
-            const input=$('edit-form').elements.namedItem(`consumers[${category}]`);
-            if(input) input.readOnly=Object.values(counts[category] || {}).some(value=>value!==null && value!=='');
-        }
     }
     $('edit-form').addEventListener('input',updateCorrectionPhases);
     $('edit-form').addEventListener('change',updateCorrectionPhases);
@@ -197,7 +192,7 @@ export function initializeVerification(boot, root = document) {
         const body=readInputs(initial);
         if(editing.row) {
             const errors=phaseEntryState(body,savedRows(),state.header?.title || '(unrecorded)').errors;
-            if(Object.keys(errors).length){updateCorrectionPhases();errorBox($('editor-errors'),{message:'Correction not saved. Resolve the phase/conductor conflicts.',errors});return;}
+            if(Object.keys(errors).length){updateCorrectionPhases();errorBox($('editor-errors'),{message:'Correction not saved. Resolve the highlighted survey fields.',errors});return;}
         }
         body.revision=state.revision;body.correction_reason=$('correction-reason').value;
         if(editing.row){body.inheritance={};body.manually_verified=false;body.pole_height_unit='ft';body.save_uuid=crypto.randomUUID();delete body.composite_identifier;}

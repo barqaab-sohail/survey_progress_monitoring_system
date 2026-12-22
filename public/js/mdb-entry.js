@@ -3,8 +3,8 @@ import {installPdfReadingAids} from './mdb-pdf-reading-aids.js?v=2';
 import {saveFeedback, savedTime} from './mdb-save-feedback.js?v=2';
 import {installCompactSelects} from './mdb-entry-select.js?v=5';
 import {pdfLoadErrorMessage, clearPdfFallback, showPdfFallback} from './mdb-pdf-errors.js';
-import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=1';
-import {installServiceCableEntry} from './mdb-service-cables.js?v=11';
+import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=2';
+import {installServiceCableEntry} from './mdb-service-cables.js?v=12';
 import {entrySpanReview} from './mdb-span-elevation.js?v=3';
 
 export function transformerCodeKey(code) {
@@ -132,19 +132,36 @@ export function rowValidationErrors(payload, yearStart = null) {
     return errors;
 }
 
-export function nextDraft(previous = {}, defaults = {}) {
-    let pair=previous.designation === 'S' ? Number(previous.pair_number) : Number(defaults.next_pair || 1), designation=previous.designation === 'S' ? 'E' : 'S';
-    const rows=defaults.rows || [];
-    if(rows.some(row=>row.pair_number===pair && row.designation===designation)) {
-        const open=rows.find(row=>row.designation==='S' && !rows.some(end=>end.pair_number===row.pair_number && end.designation==='E'));
-        pair=open ? Number(open.pair_number) : Number(defaults.next_pair || 1);designation=open ? 'E' : 'S';
+function nextRowSlot(rows) {
+    const pairs = new Map();
+    for (const row of rows) {
+        const pair = Number(row.pair_number);
+        if (!pairs.has(pair)) pairs.set(pair, []);
+        pairs.get(pair).push(row);
     }
-    return {pair_number: pair, designation, group_number: previous.group_number ?? defaults.group_number ?? '',
-        row_date: previous.row_date ?? defaults.row_date ?? '', waypoint_reference: '', gpx_source_id: defaults.gpx_source_id ?? null,
+    const numbers = [...pairs.keys()].sort((a, b) => a - b);
+    const openPair = numbers.find(number => pairs.get(number).length === 1);
+    const counterpart = pairs.get(openPair)?.[0];
+    return {pair_number: openPair ?? (numbers.at(-1) ?? 0) + 1, designation: counterpart?.designation === 'S' ? 'E' : 'S', counterpart};
+}
+
+function nextRowError(payload, rows) {
+    const next = nextRowSlot(rows);
+    if (payload.pair_number === next.pair_number && payload.designation === next.designation) return '';
+    return next.counterpart ? `Complete pair ${next.pair_number} by saving its ${next.designation} row before entering another pair.`
+        : `Start pair ${next.pair_number} by saving its S row first.`;
+}
+
+export function nextDraft(previous = {}, defaults = {}) {
+    const rows = defaults.rows ?? (previous.designation ? [previous] : []);
+    const {pair_number, designation, counterpart} = nextRowSlot(rows);
+    const source = counterpart || previous;
+    return {pair_number, designation, group_number: source.group_number ?? defaults.group_number ?? '',
+        row_date: source.row_date ?? defaults.row_date ?? '', waypoint_reference: '', gpx_source_id: defaults.gpx_source_id ?? null,
         source_pdf_id: defaults.source_pdf_id ?? null, source_page: defaults.source_page ?? null, source_row: '',
         conductors: {R: null, Y: null, B: null, N: null}, equipment_type: '', pole_class: '', pole_height: null,
         pole_height_unit: defaults.pole_height_unit ?? '', consumers: Object.fromEntries(['rs','rl','sc','lc','si','li','pb','ag','st','pv'].map(key => [key,null])),
-        intersection: false, pv_details: [], inheritance: previous.id ? {group_date:previous.id} : {}, manually_verified: false};
+        intersection: false, pv_details: [], inheritance: source.id ? {group_date:source.id} : {}, manually_verified: false};
 }
 
 // Bounds use fractions of the page at its original rotation, independent of zoom.
@@ -317,7 +334,9 @@ function initialize(boot) {
     function setBusy(value) {
         busy = value;
         serviceCables.setBusy(value);
-        [rowForm, headerForm].filter(Boolean).forEach(form => Array.from(form.elements).forEach(el => el.disabled = value || !editable()));
+        [rowForm, headerForm].filter(Boolean).forEach(form => Array.from(form.elements).forEach(el => {
+            el.disabled = value || !editable() || (form === rowForm && ['pair_number', 'designation'].includes(el.name));
+        }));
         document.querySelectorAll('.entry-source-files form input,.entry-source-files form button').forEach(el=>el.disabled=value || !editable());
         $('entry-transformer').disabled = value;
         document.querySelectorAll('[data-entry-switch-transformer]').forEach(button=>button.disabled=value);
@@ -326,7 +345,7 @@ function initialize(boot) {
         document.querySelectorAll('.entry-copy-bar button').forEach(el=>el.disabled=value || !editable());
         $('entry-refresh').disabled=value;
         if(rowForm)updatePhaseFields(rowForm,rowPayload(),active()?.rows || [],active()?.code,editable() && !busy);
-        if (!value) { updateAssociation(); if(rowId && rowForm){field(rowForm,'pair_number').disabled=true;field(rowForm,'designation').disabled=true;} }
+        if (!value) updateAssociation();
         syncSelects();
         renderPdfRows();
     }
@@ -462,18 +481,12 @@ function initialize(boot) {
         payload.pdf_progress_row_id=selected && selected.source_file_id===payload.source_pdf_id && selected.page===payload.source_page ? selected.id : null;
         return payload;
     }
-    function pairs(selected) {
-        const rows=active()?.rows || [], numbers=[...new Set(rows.map(r=>r.pair_number))];
-        const next=Math.max(0,...numbers)+1;
-        if (!numbers.includes(Number(selected))) numbers.push(Number(selected || next));
-        if (!numbers.includes(next)) numbers.push(next);
-        optionList($('entry-pair'), numbers.sort((a,b)=>a-b).map(n=>[n,`Pair ${n}${rows.filter(r=>r.pair_number===n).length===1 ? ' — incomplete' : ''}`]), 'Choose pair', String(selected || next));
-    }
     function fillRow(payload, id = null, identity = null) {
         if (!rowForm) return;
         selectedPdfRowId=pdfRows().find(row=>row.entry_row_id===id && id)?.id || payload.pdf_progress_row_id || null;
         rowId=id; clientUuid=identity || uuid(); saveUuid=null; inheritance=structuredClone(payload.inheritance || {});
-        rowForm.reset(); pairs(payload.pair_number);
+        rowForm.reset();
+        optionList($('entry-pair'), [[payload.pair_number, `Pair ${payload.pair_number}`]], '', String(payload.pair_number));
         const consumerPhases=payload.consumer_phases ?? payload.original_entry?.consumer_phases ?? {};
         enteredConsumerPhases=new Set(Object.keys(consumerPhases));
         const legacy=!!id && !payload.identity_version && !payload.composite_identifier;
@@ -489,18 +502,21 @@ function initialize(boot) {
         setPoleHeight(payload.pole_height,payload.pole_height_unit || 'ft');
         $('entry-pv-records').replaceChildren(); (payload.pv_details || []).forEach(addPv);
         $('entry-pv-count').textContent=`(${payload.pv_details?.length || 0})`;
-        $('entry-row-title').textContent=id ? `Edit pair ${payload.pair_number} ${payload.designation} row` : 'Enter S/E row';
-        field(rowForm,'pair_number').disabled=!!id; field(rowForm,'designation').disabled=!!id;
+        $('entry-row-title').textContent=`${id ? 'Edit' : 'Enter'} pair ${payload.pair_number} ${payload.designation} row`;
+        field(rowForm,'pair_number').disabled=true; field(rowForm,'designation').disabled=true;
         rowDirty=false; updateRowHints();
     }
     function newRow(previous = {}) {
         const rows=active()?.rows || [], context=active()?.header || data.defaults;
         if(!previous.designation && rows.length)previous=rows.at(-1);
-        const draft=nextDraft(previous,{rows,next_pair:Math.max(0,...rows.map(r=>r.pair_number))+1,group_number:/^\d{2}$/.test(context.team_group || '') ? context.team_group : '',row_date:context.survey_date,
+        const draft=nextDraft(previous,{rows,group_number:/^\d{2}$/.test(context.team_group || '') ? context.team_group : '',row_date:context.survey_date,
             source_pdf_id:number($('entry-pdf-source').value),source_page:pageNumber,gpx_source_id:null,pole_height_unit:data.entry_settings?.pole_height_unit});
-        // Resume the only open pair when its S is already saved.
-        if (!previous.designation) { const open=rows.find(r=>r.designation==='S' && !rows.some(e=>e.pair_number===r.pair_number && e.designation==='E')); if(open){draft.pair_number=open.pair_number;draft.designation='E';} }
         fillRow(draft); persist();
+    }
+    function draftSequenceError(payload) {
+        const rows = active()?.rows;
+        // A saved client UUID may be a retry after the response was lost.
+        return !rows || rowId || rows.some(row => row.client_uuid === clientUuid) ? '' : nextRowError(payload, rows);
     }
     function topologyWarnings(payload) {
         const rows=(active()?.rows || []).filter(row=>String(row.id)!==String(rowId));
@@ -533,11 +549,18 @@ function initialize(boot) {
         }
         if (!rowForm) return;
         const payload=rowPayload(), phase=derivePhase(payload.conductors);
-        updatePhaseFields(rowForm,payload,active()?.rows || [],active()?.code,editable() && !busy);
+        const sequenceNote = $('entry-row-sequence-note');
+        if (sequenceNote) {
+            const message = draftSequenceError(payload);
+            sequenceNote.hidden = !message;
+            sequenceNote.textContent = message ? `${message} Use New row / cancel edit to open the required row.` : '';
+        }
+        const phaseState=updatePhaseFields(rowForm,payload,active()?.rows || [],active()?.code,editable() && !busy);
         $('entry-phase').value=phase.display || '—';
-        $('entry-phase-note').textContent=phase.complete ? '' : 'Incomplete';
+        const phaseLimit=phaseState.phaseLimit !== null && phaseState.phaseLimit < 3 ? `Maximum ${phaseState.phaseLimit} from previous span` : '';
+        $('entry-phase-note').textContent=[phase.complete ? '' : 'Incomplete', phaseLimit].filter(Boolean).join(' · ');
         $('entry-phase').title=phase.complete ? 'R/Y/B phases derived; neutral stays separate.' : 'Incomplete: choose a conductor or None for each R/Y/B field.';
-        $('entry-phase-note').hidden=phase.complete;
+        $('entry-phase-note').hidden=phase.complete && !phaseLimit;
         let identityError='';
         try{set(rowForm,'composite_identifier',completeWaypoint(payload.group_number,payload.row_date,payload.waypoint_reference,data.entry_settings?.two_digit_year_start ?? 2000));}catch(e){set(rowForm,'composite_identifier','');identityError=e.message;}
         const topology=topologyWarnings(payload), warning=$('entry-topology-warning');
@@ -573,8 +596,6 @@ function initialize(boot) {
         for(const category of singlePhaseConsumers) {
             set(rowForm,`consumers[${category}]`,payload.consumers[category]);
             const hasPhases=Object.values(payload.consumer_phases?.[category] || {}).some(value=>value!==null);
-            const total=field(rowForm,`consumers[${category}]`);
-            if(total){total.readOnly=hasPhases;total.tabIndex=hasPhases ? -1 : 0;}
             const legacyNote=rowForm.querySelector(`[data-consumer-legacy="${category}"]`);
             if(legacyNote)legacyNote.hidden=hasPhases || payload.consumers[category]===null;
         }
@@ -702,6 +723,8 @@ function initialize(boot) {
         clearErrors();
         const body=rowPayload(), validation={...rowValidationErrors(body,data.entry_settings?.two_digit_year_start ?? 2000),
             ...phaseEntryState(body,active()?.rows || [],active()?.code).errors};
+        const sequenceError = draftSequenceError(body);
+        if (sequenceError) validation.designation = [sequenceError + ' Use New row / cancel edit to open the required row.'];
         const firstPair=Math.min(Number(body.pair_number),...(active()?.rows || []).map(row=>Number(row.pair_number)));
         const firstStart=body.designation==='S' && Number(body.pair_number)===firstPair;
         if(!firstStart){
@@ -728,14 +751,14 @@ function initialize(boot) {
             const confirmation = `Pole ${saved.composite_identifier || saved.waypoint_reference} (${saved.designation}) saved at ${savedTime()}`;
             status(confirmation);saveFeedback($('entry-row-save-status'),confirmation,'saved',true);persist();succeeded=true;
         }catch(e){rowDirty=true;error(`Row not saved. ${e.message} Your fields are retained.`,e.errors || {},rowForm);persist();}
-        finally{setBusy(false);if(rowId){field(rowForm,'pair_number').disabled=true;field(rowForm,'designation').disabled=true;}
+        finally{setBusy(false);
             if(succeeded && advance){const nextField=['group_number','row_date','waypoint_reference'].find(key=>!val(rowForm,key)) || 'waypoint_reference';field(rowForm,nextField).focus({preventScroll:true});$('entry-row-panel').scrollIntoView({block:'nearest'});}
             else if(!succeeded)revealRowErrors();
         }
     }
     function revealRowErrors() {
         const invalid=rowForm.querySelector('[aria-invalid=true]:not([type=hidden])') || document.querySelector('[aria-invalid=true]:not([type=hidden])');
-        const target=invalid?.closest('.entry-combobox')?.querySelector('.entry-combobox-trigger') || invalid || $('entry-errors');
+        const target=invalid?.closest('.entry-combobox')?.querySelector('.entry-combobox-trigger') || (!invalid?.disabled && invalid) || $('entry-errors');
         for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;
         target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});
     }
@@ -1033,7 +1056,7 @@ function initialize(boot) {
     $('entry-next-transformer-cancel')?.addEventListener('click',()=>nextTransformerDialog.close());
     rowForm?.addEventListener('focusin',()=>{if(active() && !headerDirty)showTransformerPanel(false);});
     rowForm?.addEventListener('submit',event=>{event.preventDefault();saveRow(true);});rowForm?.addEventListener('input',event=>markDirty(event,'row'));rowForm?.addEventListener('change',event=>markDirty(event,'row'));
-    $('entry-save-draft')?.addEventListener('click',()=>saveRow(false));$('entry-row-new')?.addEventListener('click',()=>{if(allowSwitch()){newRow();status('New draft row.');}});
+    $('entry-save-draft')?.addEventListener('click',()=>saveRow(false));$('entry-row-new')?.addEventListener('click',()=>{if(allowSwitch()){clearErrors();newRow();status('New draft row.');}});
     $('entry-transformer').addEventListener('change',()=>{if(allowSwitch()){chooseTransformer($('entry-transformer').value);persist();}else $('entry-transformer').value=transformerSelection();});
     $('entry-transformer-tabs')?.addEventListener('click',async event=>{
         const button=event.target.closest('[data-entry-switch-transformer]');

@@ -187,13 +187,75 @@ test('all phase combinations and neutral use the same explicit absence/unknown c
 });
 
 test('next row keeps only group/date, offers the paired E and clears electrical/consumer/PV observations', () => {
-    const next=nextDraft({pair_number:3,designation:'S',group_number:'01',row_date:'2026-10-08',waypoint_reference:'010',consumers:{rs:8},intersection:true,pv_details:[{reference:'001'}],conductors:{R:'A'}},{next_pair:4});
+    const next=nextDraft({pair_number:3,designation:'S',group_number:'01',row_date:'2026-10-08',waypoint_reference:'010',consumers:{rs:8},intersection:true,pv_details:[{reference:'001'}],conductors:{R:'A'}});
     assert.equal(next.designation,'E');assert.equal(next.pair_number,3);assert.equal(next.group_number,'01');assert.equal(next.row_date,'2026-10-08');
     assert.equal(next.waypoint_reference,'');assert.equal(next.intersection,false);assert.deepEqual(next.pv_details,[]);assert.equal(next.consumers.rs,null);assert.equal(next.conductors.R,null);
     const rows=[{pair_number:3,designation:'S'},{pair_number:3,designation:'E'}];
-    const afterCorrection=nextDraft(rows[0],{rows,next_pair:4});assert.equal(afterCorrection.designation,'S');assert.equal(afterCorrection.pair_number,4);
+    const afterCorrection=nextDraft(rows[0],{rows});assert.equal(afterCorrection.designation,'S');assert.equal(afterCorrection.pair_number,4);
     rows.push({pair_number:4,designation:'S'});
-    const resume=nextDraft(rows[0],{rows,next_pair:5});assert.equal(resume.designation,'E');assert.equal(resume.pair_number,4);
+    const resume=nextDraft(rows[0],{rows});assert.equal(resume.designation,'E');assert.equal(resume.pair_number,4);
+});
+
+test('a new draft resumes the earliest incomplete pair even with later saved pairs', () => {
+    const start = {id:7, pair_number:4, designation:'S', group_number:'02', row_date:'2026-10-08'};
+    const laterStart = {id:9, pair_number:5, designation:'S', group_number:'03', row_date:'2026-10-10'};
+    const laterEnd = {...laterStart, id:10, designation:'E'};
+    const draft = nextDraft(laterEnd, {rows:[laterEnd, laterStart, start]});
+    assert.equal(draft.pair_number,4);
+    assert.equal(draft.designation,'E');
+    assert.equal(draft.group_number,'02');
+    assert.equal(draft.row_date,'2026-10-08');
+    assert.equal(draft.inheritance.group_date,7);
+    const missingStart = nextDraft(laterEnd, {rows:[{...start, designation:'E'}, laterStart, laterEnd]});
+    assert.equal(missingStart.pair_number,4);
+    assert.equal(missingStart.designation,'S');
+});
+
+test('the PDF form locks the earlier missing S/E slot and blocks an out-of-order draft', async () => {
+    const {JSDOM}=await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const html=await fs.readFile(new URL('../../tmp/mdb-entry-qa/operator.html',import.meta.url),'utf8');
+    const dom = new JSDOM(html, {url:'http://localhost/mdb-workflow/1', runScripts:'outside-only'});
+    const document = dom.window.document;
+    dom.window.eval([...document.scripts].find(script=>script.textContent.includes('window.mdbEntryBoot')).textContent);
+    const boot = dom.window.mdbEntryBoot;
+    const transformer = boot.transformers[0];
+    boot.active_transformer_id = transformer.id;
+    boot.pdfjs_url = 'data:text/javascript,export function getDocument(){throw new Error("No PDF needed for this test");}';
+    transformer.rows = [[4,'S'],[5,'S'],[5,'E']].map(([pair_number,designation],index)=>({
+        ...nextDraft(), id:index + 1, pair_number, designation, group_number:'01', row_date:'2026-10-08',
+        waypoint_reference:'001', conductors:{R:'ANT',Y:'',B:'',N:'ANT'},
+    }));
+    dom.window.confirm=()=>true;
+    dom.window.Element.prototype.scrollIntoView=()=>{};
+    const globals = {window:dom.window, document, location:dom.window.location, history:dom.window.history,
+        Option:dom.window.Option, localStorage:dom.window.localStorage, ResizeObserver:class{observe(){}}};
+    const originalGlobals = Object.fromEntries(Object.keys(globals).map(key=>[key,globalThis[key]]));
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    Object.assign(globalThis,globals);
+    globalThis.fetch = async () => { requests++; throw new Error('Unexpected request'); };
+    try {
+        await import(pathToFileURL(path.resolve('public/js/mdb-entry.js')).href+'?pair-order-test');
+        for (let turn = 0; turn < 15; turn++) await new Promise(resolve=>setImmediate(resolve));
+        const pair = document.querySelector('[name="pair_number"]');
+        const designation = document.querySelector('[name="designation"]');
+        assert.equal(pair.value,'4');
+        assert.equal(designation.value,'E');
+        assert.equal(pair.disabled,true);
+        assert.equal(designation.disabled,true);
+        assert.match(document.getElementById('entry-row-title').textContent,/Enter pair 4 E row/);
+        designation.value = 'S';
+        document.getElementById('entry-save-draft').click();
+        assert.equal(requests,0);
+        assert.match(document.getElementById('entry-errors').textContent,/Complete pair 4 by saving its E row/);
+        document.getElementById('entry-row-new').click();
+        assert.equal(designation.value,'E');
+        assert.equal(document.getElementById('entry-errors').hidden,true);
+    } finally {
+        globalThis.fetch = originalFetch;
+        Object.assign(globalThis,originalGlobals);
+        dom.window.close();
+    }
 });
 
 test('rendered operator DOM retains drafts across pages/reload, saves once, copies explicit scopes and isolates transformers', async () => {

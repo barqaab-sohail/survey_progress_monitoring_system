@@ -102,9 +102,9 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_super_admin_deletes_one_transformer_with_its_dependents_and_refreshes_progress(): void
     {
-        $row = $this->save(['consumers' => array_replace(array_fill_keys(array_keys(EntryLookups::CONSUMERS), null), ['rs' => 2, 'pv' => 1]),
+        $this->save();
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'consumers' => array_replace(array_fill_keys(array_keys(EntryLookups::CONSUMERS), null), ['rs' => 2, 'pv' => 1]),
             'pv_details' => [['reference' => 'PV-delete', 'installed_capacity_kw' => 3]]]);
-        $this->save(['designation' => 'E', 'waypoint_reference' => '010']);
         $section = $this->transformer->sections()->firstOrFail();
         $other = $this->batch->transformers()->create(['code' => 'KEEP-TX', 'capacity_kva' => 100]);
         $otherSection = $section->replicate();
@@ -225,7 +225,7 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_customer_phase_save_uses_s_row_and_rejects_contradictions_without_losing_values(): void
     {
-        $this->save(['conductors' => ['R' => '__none__', 'Y' => 'A', 'B' => 'A', 'N' => 'A']]);
+        $this->save(['conductors' => ['R' => '__none__', 'Y' => 'ANT', 'B' => 'ANT', 'N' => 'ANT']]);
         $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
         $counts = ['rs' => ['R' => 2, 'Y' => null, 'B' => null]];
         $this->postJson($url, $this->payload(['designation' => 'E', 'waypoint_reference' => '010', 'consumer_phases' => $counts]))
@@ -246,9 +246,9 @@ class MdbOperatorEntryTest extends TestCase
         $revision = $this->batch->fresh()->revision;
         foreach (['__none__', null] as $removed) {
             $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $start]),
-                $this->payload(['client_uuid' => $start->client_uuid, 'conductors' => ['R' => $removed, 'Y' => '__none__', 'B' => '__none__', 'N' => 'A']]))
+                $this->payload(['client_uuid' => $start->client_uuid, 'conductors' => ['R' => $removed, 'Y' => '__none__', 'B' => '__none__', 'N' => 'ANT']]))
                 ->assertUnprocessable()->assertJsonValidationErrors('conductors.R')->assertSee('SC R-phase customer count 2');
-            $this->assertSame('A', $start->fresh()->conductors['R']);
+            $this->assertSame('ANT', $start->fresh()->conductors['R']);
             $this->assertSame($counts, $end->fresh()->surveyData()['consumer_phases']);
             $this->assertSame($revision, $this->batch->fresh()->revision);
         }
@@ -256,15 +256,108 @@ class MdbOperatorEntryTest extends TestCase
             $this->payload(['client_uuid' => $end->client_uuid, 'designation' => 'E', 'waypoint_reference' => '010',
                 'consumer_phases' => ['sc' => ['R' => 0, 'Y' => null, 'B' => null]]]))->assertOk();
         $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $start]),
-            $this->payload(['client_uuid' => $start->client_uuid, 'conductors' => ['R' => '__none__', 'Y' => '__none__', 'B' => '__none__', 'N' => 'A']]))->assertOk();
+            $this->payload(['client_uuid' => $start->client_uuid, 'conductors' => ['R' => '__none__', 'Y' => '__none__', 'B' => '__none__', 'N' => 'ANT']]))->assertOk();
     }
 
-    public function test_incomplete_draft_with_unrecorded_conductor_can_be_saved(): void
+    public function test_incomplete_draft_with_unrecorded_phase_conductors_can_be_saved_with_neutral(): void
     {
-        $row = $this->save(['conductors' => ['R' => null, 'Y' => null, 'B' => null, 'N' => null],
+        $start = $this->save(['conductors' => ['R' => null, 'Y' => null, 'B' => null, 'N' => 'ANT']]);
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010',
             'consumer_phases' => ['rs' => ['R' => 2, 'Y' => null, 'B' => null]]]);
-        $this->assertNull($row->conductors['R']);
+        $this->assertNull($start->conductors['R']);
         $this->assertSame(2, $row->surveyData()['consumer_phases']['rs']['R']);
+    }
+
+    public function test_pdf_row_requires_e_and_the_paired_s_neutral_for_consumer_entry(): void
+    {
+        $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
+        $counts = ['consumers' => ['rl' => 0], 'consumer_phases' => ['rs' => ['R' => 2, 'Y' => null, 'B' => null]],
+            'pv_details' => [['reference' => 'PV-1']]];
+        $fields = ['consumers.rl', 'consumer_phases.rs.R', 'pv_details'];
+        $this->postJson($url, $this->payload($counts))->assertUnprocessable()->assertJsonValidationErrors($fields);
+        $end = ['designation' => 'E', 'waypoint_reference' => '010'];
+        $this->postJson($url, $this->payload($end + $counts))->assertUnprocessable()->assertJsonValidationErrors('designation');
+
+        $conductors = ['R' => 'ANT', 'Y' => '__none__', 'B' => '__none__', 'N' => '__none__'];
+        $start = $this->save(['conductors' => $conductors]);
+        $this->postJson($url, $this->payload($end + $counts))->assertUnprocessable()->assertJsonValidationErrors($fields);
+        $startUrl = route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $start]);
+        $this->putJson($startUrl, $this->payload(['client_uuid' => $start->client_uuid]))->assertOk();
+        $savedEnd = $this->save($end + $counts);
+        $this->assertSame(2, $savedEnd->consumers['rs']);
+        $this->putJson($startUrl, $this->payload(['client_uuid' => $start->client_uuid, 'conductors' => $conductors]))
+            ->assertUnprocessable()->assertJsonValidationErrors('conductors.N');
+
+        $start->update(['consumers' => ['rl' => 3]]);
+        $this->putJson($startUrl, $this->payload(['client_uuid' => $start->client_uuid, 'consumers' => ['rl' => 3], 'pole_height' => 36]))->assertOk();
+        $this->putJson($startUrl, $this->payload(['client_uuid' => $start->client_uuid, 'consumers' => ['rl' => null]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('consumers.rl');
+        $this->assertSame(3, $start->fresh()->consumers['rl']);
+    }
+
+    public function test_pdf_span_phase_count_cannot_increase_and_earlier_edits_check_the_next_span(): void
+    {
+        $two = ['R' => 'ANT', 'Y' => 'ANT', 'B' => '__none__', 'N' => 'ANT'];
+        $three = array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT');
+        $first = $this->save(['conductors' => $two]);
+        $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $two]);
+        $next = ['pair_number' => 2, 'waypoint_reference' => '010'];
+        $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
+        $this->postJson($url, $this->payload($next + ['conductors' => $three]))
+            ->assertUnprocessable()->assertJsonValidationErrors('conductors.R');
+        $second = $this->save($next + ['conductors' => $two]);
+        $this->postJson($url, $this->payload(['designation' => 'E', 'waypoint_reference' => '002'] + $next + ['conductors' => $three]))
+            ->assertUnprocessable()->assertJsonValidationErrors('conductors.R');
+        $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $first]),
+            $this->payload(['client_uuid' => $first->client_uuid]))->assertUnprocessable()->assertJsonValidationErrors('conductors.R');
+        $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $second]),
+            $this->payload($next + ['client_uuid' => $second->client_uuid]))->assertOk();
+        $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $first]),
+            $this->payload(['client_uuid' => $first->client_uuid]))->assertOk();
+    }
+
+    public function test_pdf_row_creation_requires_s_then_e_before_the_next_pair(): void
+    {
+        $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
+        $end = ['designation' => 'E', 'waypoint_reference' => '010'];
+        $next = ['pair_number' => 2, 'waypoint_reference' => '002'];
+        $this->postJson($url, $this->payload($end))->assertUnprocessable()->assertJsonValidationErrors('designation')
+            ->assertSee('Start pair 1 by saving its S row first.');
+
+        $this->save();
+        $this->postJson($url, $this->payload($next))->assertUnprocessable()->assertJsonValidationErrors('designation')
+            ->assertSee('Complete pair 1 by saving its E row');
+        $this->postJson($url, $this->payload($next + ['designation' => 'E']))->assertUnprocessable()->assertJsonValidationErrors('designation');
+        $this->assertSame(1, $this->transformer->entryRows()->count());
+
+        $this->save($end);
+        $this->postJson($url, $this->payload($next + ['designation' => 'E']))->assertUnprocessable()->assertJsonValidationErrors('designation')
+            ->assertSee('Start pair 2 by saving its S row first.');
+        $this->postJson($url, $this->payload(['pair_number' => 3] + $next))->assertUnprocessable()->assertJsonValidationErrors('designation');
+        $this->save(['waypoint_reference' => '010'] + $next);
+        $this->save($next + ['designation' => 'E']);
+        $this->assertSame(4, $this->transformer->entryRows()->count());
+    }
+
+    public function test_pdf_row_creation_completes_an_earlier_pair_without_replacing_later_rows(): void
+    {
+        $this->save();
+        $end = $this->save(['designation' => 'E', 'waypoint_reference' => '010']);
+        $this->save(['pair_number' => 2, 'waypoint_reference' => '010']);
+        $later = ['pair_number' => 2, 'designation' => 'E', 'waypoint_reference' => '002'];
+        $laterEnd = $this->save($later);
+        $this->deleteJson(route('mdb-workflow.entry.rows.destroy', [$this->batch, $this->transformer, $end]),
+            ['revision' => $this->batch->fresh()->revision, 'confirmed' => true])->assertOk();
+
+        $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
+        $this->postJson($url, $this->payload(['pair_number' => 3, 'waypoint_reference' => '002']))
+            ->assertUnprocessable()->assertJsonValidationErrors('designation')->assertSee('Complete pair 1 by saving its E row');
+        $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $laterEnd]),
+            $this->payload($later + ['client_uuid' => $laterEnd->client_uuid, 'pole_height' => 36]))->assertOk();
+        $this->save(['designation' => 'E', 'waypoint_reference' => '010']);
+        $this->assertSame(36.0, $laterEnd->fresh()->pole_height);
+        $this->save(['pair_number' => 3, 'waypoint_reference' => '002']);
+        $this->assertSame(5, $this->transformer->entryRows()->count());
     }
 
     public function test_submit_and_verification_approval_reject_historical_phase_conflicts(): void
@@ -448,6 +541,11 @@ class MdbOperatorEntryTest extends TestCase
         $url = route('mdb-workflow.service-cables.store', [$this->batch, $this->transformer]);
         $this->postJson($url, $data)->assertUnprocessable();
         $end->update(['consumers' => array_replace($end->consumers, ['rs' => null])]);
+        $start = $this->transformer->entryRows()->where('designation', 'S')->firstOrFail();
+        $conductors = $start->conductors;
+        $start->update(['conductors' => array_replace($conductors, ['N' => ''])]);
+        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('entry_row_id');
+        $start->update(['conductors' => $conductors]);
         $this->postJson($url, $data)->assertOk();
         $this->assertNull($end->fresh()->consumers['rs']);
         $section = $this->transformer->sections()->first();
@@ -817,7 +915,8 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_si_saves_as_one_three_phase_consumer_count(): void
     {
-        $row = $this->save(['consumers' => ['si' => 8]]);
+        $this->save();
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'consumers' => ['si' => 8]]);
         $this->assertSame(8, $row->fresh()->consumers['si']);
         $this->assertArrayNotHasKey('si', $row->original_entry['consumer_phases'] ?? []);
     }
@@ -825,11 +924,12 @@ class MdbOperatorEntryTest extends TestCase
     public function test_clearing_pv_count_removes_blank_pv_details_and_projected_records(): void
     {
         $blank = ['reference' => null, 'meter_number' => null, 'service_load_kw' => null, 'installed_capacity_kw' => null, 'remarks' => null];
-        $row = $this->save(['consumers' => ['pv' => 1], 'pv_details' => [$blank]]);
+        $this->save();
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'consumers' => ['pv' => 1], 'pv_details' => [$blank]]);
         $this->assertCount(1, $row->pvRecords);
         foreach ([null, 0] as $count) {
             $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $row]),
-                $this->payload(['client_uuid' => $row->client_uuid, 'consumers' => ['pv' => $count], 'pv_details' => [$blank]]))->assertOk();
+                $this->payload(['designation' => 'E', 'waypoint_reference' => '010', 'client_uuid' => $row->client_uuid, 'consumers' => ['pv' => $count], 'pv_details' => [$blank]]))->assertOk();
             $this->assertSame([], $row->fresh()->pv_details);
             $this->assertSame(0, $row->pvRecords()->count());
         }
@@ -841,15 +941,15 @@ class MdbOperatorEntryTest extends TestCase
             'settings' => ['simple_mdb_generation' => true, 'engineering' => ['blank_consumers_zero' => true],
                 'simple_model_review' => ['reviewed_by' => $this->admin->id, 'reviewed_at' => now()->toIso8601String()]],
             'load_assumptions' => ['mode' => 'category_rates', 'single_phase_allocation' => 'recorded_or_equal', 'evidence' => 'Verified phase counts']]);
-        $this->save(['consumer_phases' => ['rs' => ['R' => 8, 'Y' => 1, 'B' => 1]],
-            'conductors' => ['R' => 'A', 'Y' => 'A', 'B' => 'A', 'N' => 'A']]);
-        $this->save(['designation' => 'E', 'waypoint_reference' => '010',
+        $conductors = array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT');
+        $this->save(['conductors' => $conductors]);
+        $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $conductors, 'consumer_phases' => ['rs' => ['R' => 8, 'Y' => 1, 'B' => 1]],
             'consumers' => array_fill_keys(array_keys(EntryLookups::CONSUMERS), 0)]);
         $snapshots = app(SnapshotService::class);
         $revision = $snapshots->capture($this->batch->fresh(), $this->admin->id)->fresh();
         $consumer = collect($revision->snapshot['transformers'][0]['sections'][0]['consumers'])->firstWhere('category', 'rs');
         $this->assertSame(10, $consumer['count']);
-        $this->assertEquals([16, 2, 2], array_column($consumer['demand']['phase_values'], 'kva'));
+        $this->assertEquals([24, 3, 3], array_column($consumer['demand']['phase_values'], 'kva'));
         $this->assertSame('recorded', $consumer['demand']['allocation_basis']);
         $this->assertSame($revision->sha256, $snapshots->hash($revision->snapshot));
     }
@@ -858,7 +958,10 @@ class MdbOperatorEntryTest extends TestCase
     {
         $phases = ['rs' => ['R' => 5, 'Y' => 2, 'B' => 7], 'sc' => ['R' => 0, 'Y' => null, 'B' => 3],
             'st' => ['R' => 1, 'Y' => null, 'B' => 0]];
-        $row = $this->save(['consumer_phases' => $phases, 'conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'A'), 'consumers' => ['rs' => 999, 'rl' => 4, 'sc' => 999, 'pv' => 2]]);
+        $conductors = array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT');
+        $this->save(['conductors' => $conductors]);
+        $end = ['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $conductors];
+        $row = $this->save($end + ['consumer_phases' => $phases, 'consumers' => ['rs' => 999, 'rl' => 4, 'sc' => 999, 'pv' => 2]]);
         $this->assertSame($phases, $row->original_entry['consumer_phases']);
         $this->assertSame(14, $row->consumers['rs']);
         $this->assertSame(3, $row->consumers['sc']);
@@ -867,11 +970,11 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(4, $row->consumers['rl']);
         $this->assertSame(2, $row->consumers['pv']);
         $this->getJson(route('mdb-workflow.entry.data', $this->batch))->assertOk()
-            ->assertJsonPath('transformers.0.rows.0.consumer_phases', $phases);
+            ->assertJsonPath('transformers.0.rows.1.consumer_phases', $phases);
 
         $phases['rs'] = ['R' => 0, 'Y' => null, 'B' => null];
         $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $row]),
-            $this->payload(['client_uuid' => $row->client_uuid, 'consumer_phases' => $phases, 'conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'A'),
+            $this->payload($end + ['client_uuid' => $row->client_uuid, 'consumer_phases' => $phases,
                 'consumers' => ['rs' => 14, 'rl' => 4, 'pv' => 2]]))->assertOk();
         $row->refresh();
         $this->assertSame(0, $row->consumers['rs']);
@@ -879,34 +982,37 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(0, $row->original_entry['consumer_phases']['rs']['R']);
         $this->assertSame(0, $row->section->consumers()->where('category', 'rs')->value('count'));
         $snapshot = app(SnapshotService::class)->snapshot($this->batch->fresh());
-        $this->assertSame($phases, $snapshot['transformers'][0]['entry_rows'][0]['consumer_phases']);
+        $this->assertSame($phases, $snapshot['transformers'][0]['entry_rows'][1]['consumer_phases']);
         $this->assertSame(9, $row->section->consumers()->count()); // PV still uses its separate path.
     }
 
     public function test_single_phase_legacy_totals_are_preserved_without_inventing_allocation(): void
     {
-        $row = $this->save(['consumers' => ['rs' => 14, 'st' => 0]]);
+        $conductors = array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT');
+        $this->save(['conductors' => $conductors]);
+        $end = ['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $conductors];
+        $row = $this->save($end + ['consumers' => ['rs' => 14, 'st' => 0]]);
         $this->assertArrayNotHasKey('consumer_phases', $row->surveyData());
         $url = route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $row]);
-        $this->putJson($url, $this->payload(['client_uuid' => $row->client_uuid, 'pole_height' => 36,
+        $this->putJson($url, $this->payload($end + ['client_uuid' => $row->client_uuid, 'pole_height' => 36,
             'consumers' => ['rs' => 14, 'st' => 0]]))->assertOk();
         $this->assertSame(14, $row->fresh()->consumers['rs']);
         $this->assertSame(0, $row->fresh()->consumers['st']);
         $this->assertArrayNotHasKey('consumer_phases', $row->fresh()->surveyData());
 
         $phases = ['rs' => ['R' => 5, 'Y' => 2, 'B' => 7]];
-        $this->putJson($url, $this->payload(['client_uuid' => $row->client_uuid,
-            'conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'A'), 'consumer_phases' => $phases, 'consumers' => ['rs' => 14, 'st' => 0]]))->assertOk();
+        $this->putJson($url, $this->payload($end + ['client_uuid' => $row->client_uuid,
+            'consumer_phases' => $phases, 'consumers' => ['rs' => 14, 'st' => 0]]))->assertOk();
         // An older client omitting phase metadata must retain the recorded allocation.
-        $this->putJson($url, $this->payload(['client_uuid' => $row->client_uuid,
-            'conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'A'), 'consumers' => ['rs' => 999, 'st' => 0]]))->assertOk();
+        $this->putJson($url, $this->payload($end + ['client_uuid' => $row->client_uuid, 'consumers' => ['rs' => 999, 'st' => 0]]))->assertOk();
         $this->assertSame(14, $row->fresh()->consumers['rs']);
         $this->assertSame($phases, $row->fresh()->surveyData()['consumer_phases']);
     }
 
     public function test_single_phase_blanks_zeros_and_validation(): void
     {
-        $row = $this->save(['consumer_phases' => ['rs' => ['R' => '', 'Y' => null, 'B' => ''],
+        $this->save();
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'consumer_phases' => ['rs' => ['R' => '', 'Y' => null, 'B' => ''],
             'st' => ['R' => '0', 'Y' => '', 'B' => null]], 'consumers' => ['rs' => 14]]);
         $this->assertSame(14, $row->consumers['rs']);
         $this->assertSame(0, $row->consumers['st']);
@@ -927,23 +1033,26 @@ class MdbOperatorEntryTest extends TestCase
     public function test_single_phase_totals_can_be_entered_without_allocation_and_replaced_after_clearing_phases(): void
     {
         $blank = ['R' => null, 'Y' => null, 'B' => null];
-        $row = $this->save(['consumers' => ['rs' => 14, 'sc' => 0, 'si' => null, 'st' => 3],
+        $conductors = array_fill_keys(['R', 'Y', 'B', 'N'], 'ANT');
+        $this->save(['conductors' => $conductors]);
+        $end = ['designation' => 'E', 'waypoint_reference' => '010', 'conductors' => $conductors];
+        $row = $this->save($end + ['consumers' => ['rs' => 14, 'sc' => 0, 'si' => null, 'st' => 3],
             'consumer_phases' => array_fill_keys(['rs', 'sc', 'st'], $blank)]);
         $this->assertSame(14, $row->consumers['rs']);
         $this->assertSame(0, $row->consumers['sc']);
         $this->assertNull($row->consumers['si']);
         $this->assertSame(3, $row->consumers['st']);
         $url = route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $row]);
-        $this->putJson($url, $this->payload(['client_uuid' => $row->client_uuid, 'consumers' => ['rs' => 99],
-            'conductors' => array_fill_keys(['R', 'Y', 'B', 'N'], 'A'), 'consumer_phases' => ['rs' => ['R' => 5, 'Y' => 2, 'B' => 7]]]))->assertOk();
+        $this->putJson($url, $this->payload($end + ['client_uuid' => $row->client_uuid, 'consumers' => ['rs' => 99],
+            'consumer_phases' => ['rs' => ['R' => 5, 'Y' => 2, 'B' => 7]]]))->assertOk();
         $this->assertSame(14, $row->fresh()->consumers['rs']);
         foreach ([25, 0, null] as $total) {
-            $this->putJson($url, $this->payload(['client_uuid' => $row->client_uuid, 'consumers' => ['rs' => $total],
+            $this->putJson($url, $this->payload($end + ['client_uuid' => $row->client_uuid, 'consumers' => ['rs' => $total],
                 'consumer_phases' => ['rs' => $blank]]))->assertOk();
             $this->assertSame($total, $row->fresh()->consumers['rs']);
             $this->assertSame($blank, $row->fresh()->surveyData()['consumer_phases']['rs']);
             $this->getJson(route('mdb-workflow.entry.data', $this->batch))->assertOk()
-                ->assertJsonPath('transformers.0.rows.0.consumers.rs', $total);
+                ->assertJsonPath('transformers.0.rows.1.consumers.rs', $total);
         }
     }
 
@@ -2290,7 +2399,7 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame('01131222002', $end->composite_identifier);
         $this->assertSame('2022-12-13', $end->row_date->format('Y-m-d'));
         $this->assertSame($start->id, $end->inheritance['group_date']);
-        $changed = $this->payload(['identity_version' => 2, 'pair_number' => 2, 'designation' => 'E', 'waypoint_reference' => '002',
+        $changed = $this->payload(['identity_version' => 2, 'client_uuid' => $end->client_uuid, 'designation' => 'E', 'waypoint_reference' => '002',
             'group_number' => '02', 'row_date' => '2022-12-14', 'inheritance' => ['group_date' => $start->id]]);
         $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $end]), $changed)->assertOk();
         $end->refresh();
@@ -2298,9 +2407,10 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame('2022-12-14', $end->row_date->format('Y-m-d'));
         $this->assertArrayNotHasKey('group_date', $end->inheritance);
 
-        $copied = $this->save(['pair_number' => 3, 'designation' => 'E', 'waypoint_reference' => '003', 'group_number' => '01',
+        $this->save(['pair_number' => 2, 'waypoint_reference' => '002']);
+        $copied = $this->save(['pair_number' => 2, 'designation' => 'E', 'waypoint_reference' => '010', 'group_number' => '01',
             'row_date' => '2026-10-08', 'inheritance' => ['equipment' => $start->id]]);
-        $changedHeight = $this->payload(['client_uuid' => $copied->client_uuid, 'pair_number' => 3, 'designation' => 'E', 'waypoint_reference' => '003',
+        $changedHeight = $this->payload(['client_uuid' => $copied->client_uuid, 'pair_number' => 2, 'designation' => 'E', 'waypoint_reference' => '010',
             'inheritance' => ['equipment' => $start->id], 'pole_height' => 45]);
         $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $copied]), $changedHeight)->assertOk();
         $copied->refresh();
@@ -2417,15 +2527,15 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_draft_missing_waypoint_and_none_states_survive_reload_and_duplicate_clicks_are_idempotent(): void
     {
-        $payload = $this->payload(['waypoint_reference' => '0001', 'conductors' => ['R' => 'A', 'Y' => null, 'B' => '__none__', 'N' => '__none__'], 'consumers' => ['rs' => 0], 'intersection' => true]);
+        $payload = $this->payload(['waypoint_reference' => '0001', 'conductors' => ['R' => 'ANT', 'Y' => null, 'B' => '__none__', 'N' => '__none__'], 'intersection' => true]);
         $url = route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]);
         $this->postJson($url, $payload)->assertOk();
         $revision = $this->batch->fresh()->revision;
         $this->postJson($url, $payload)->assertOk()->assertJsonPath('revision', $revision);
         $row = EntryRow::firstOrFail();
         $this->assertSame('0001', $row->waypoint_reference);
-        $this->assertSame(['R' => 'A', 'Y' => null, 'B' => '', 'N' => ''], $row->conductors);
-        $this->assertSame(0, $row->consumers['rs']);
+        $this->assertSame(['R' => 'ANT', 'Y' => null, 'B' => '', 'N' => ''], $row->conductors);
+        $this->assertNull($row->consumers['rs']);
         $this->assertNull($row->consumers['rl']);
         $this->assertTrue($row->intersection);
         $this->assertDatabaseCount('mdb_workflow_entry_rows', 1);
@@ -2441,8 +2551,8 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_paired_rows_preserve_individual_poles_pv_decimal_references_and_count_each_entry_once(): void
     {
-        $start = $this->save(['consumers' => ['rs' => 2, 'rl' => 0], 'pole_height' => 36, 'equipment_type' => 'TR', 'intersection' => true]);
-        $end = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'source_row' => '2', 'consumers' => ['rs' => 3, 'pv' => 1],
+        $start = $this->save(['pole_height' => 36, 'equipment_type' => 'TR', 'intersection' => true]);
+        $end = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'source_row' => '2', 'consumers' => ['rs' => 5, 'rl' => 0, 'pv' => 1],
             'pv_details' => [['reference' => '0000123', 'service_load_kw' => 2.25, 'installed_capacity_kw' => 3.5, 'remarks' => 'Source observation']]]);
         $section = $start->fresh()->section;
         $this->assertSame(['R', 'N'], $section->phases);
@@ -2475,7 +2585,8 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_meter_only_pv_is_saved_projected_reviewed_and_included_in_snapshot(): void
     {
-        $row = $this->save(['consumers' => ['pv' => 1], 'pv_details' => [
+        $this->save();
+        $row = $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'consumers' => ['pv' => 1], 'pv_details' => [
             ['reference' => null, 'service_load_kw' => 2.25, 'installed_capacity_kw' => 3.5,
                 'meter_number' => '001-AB/09', 'remarks' => 'Meter only'],
         ]]);
@@ -2489,7 +2600,8 @@ class MdbOperatorEntryTest extends TestCase
 
     public function test_legacy_pv_snapshot_shape_remains_compatible_when_meter_number_is_null(): void
     {
-        $this->save(['pv_details' => [['reference' => '00001', 'service_load_kw' => 2, 'installed_capacity_kw' => 3]]]);
+        $this->save();
+        $this->save(['designation' => 'E', 'waypoint_reference' => '010', 'pv_details' => [['reference' => '00001', 'service_load_kw' => 2, 'installed_capacity_kw' => 3]]]);
         $service = app(SnapshotService::class);
         $snapshot = $service->snapshot($this->batch->fresh());
         $this->assertArrayNotHasKey('meter_number', $snapshot['transformers'][0]['pv_records'][0]);
@@ -2568,6 +2680,7 @@ class MdbOperatorEntryTest extends TestCase
         $payload = $this->payload(['client_uuid' => $end->client_uuid, 'designation' => 'E', 'waypoint_reference' => '002']);
         $this->putJson(route('mdb-workflow.entry.rows.update', [$this->batch, $this->transformer, $end]), $payload)->assertOk();
         $this->assertSame($this->batch->waypoints()->where('name', '002')->value('id'), $this->transformer->fresh()->source_waypoint_id);
+        $this->save(['pair_number' => 2, 'waypoint_reference' => '002']);
         $this->postJson(route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]), $this->payload([
             'pair_number' => 2, 'designation' => 'E', 'waypoint_reference' => '001',
         ]))->assertOk();
@@ -2576,8 +2689,9 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertNull($this->transformer->fresh()->source_waypoint_id);
         $this->assertArrayNotHasKey('source_survey_identifier', $this->transformer->fresh()->header);
         $this->assertContains('missing_operator_root', array_column(app(EntryService::class)->issues($this->batch->fresh()), 'code'));
-        $this->save(['pair_number' => 2, 'designation' => 'S', 'waypoint_reference' => '998']);
-        $this->assertContains('entry_missing_waypoint', array_column(app(EntryService::class)->issues($this->batch->fresh()), 'code'));
+        $this->postJson(route('mdb-workflow.entry.rows.store', [$this->batch, $this->transformer]),
+            $this->payload(['pair_number' => 3, 'waypoint_reference' => '001']))
+            ->assertUnprocessable()->assertJsonValidationErrors('designation');
     }
 
     public function test_first_pair_coordinate_rule_is_isolated_from_later_pairs_in_the_export_snapshot(): void
@@ -2878,7 +2992,8 @@ class MdbOperatorEntryTest extends TestCase
         $this->actingAs($operator);
         // Synthetic, explicitly reviewed fixture only. These are never application defaults.
         foreach ([['S', '001', 1], ['E', '010', 1], ['S', '001', 2], ['E', '002', 2]] as [$designation,$reference,$pair]) {
-            $this->save(['designation' => $designation, 'waypoint_reference' => $reference, 'pair_number' => $pair, 'consumers' => array_fill_keys(array_keys(EntryLookups::CONSUMERS), 0)]);
+            $this->save(['designation' => $designation, 'waypoint_reference' => $reference, 'pair_number' => $pair,
+                'consumers' => array_fill_keys(array_keys(EntryLookups::CONSUMERS), $designation === 'E' ? 0 : null)]);
         }
         $this->transformer->refresh(); // Supply mapping connects to the automatically selected first E point.
         $projection = $this->mock(ProjectionService::class);

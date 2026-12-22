@@ -18,7 +18,10 @@ function fixture({route = false, exception = false} = {}) {
     let state = {revision:1,service_cables_can_enter:true,entry_settings:{two_digit_year_start:2000},
         sources:[{id:1,kind:'gpx',status:'ready',original_name:'Survey.gpx'},{id:2,kind:'pdf',status:'ready',original_name:'Survey.pdf'}],
         waypoints:[{id:26,name:'026',source_file_id:1,latitude:34.1,longitude:73.2}],
-        transformers:[{id:1,service_cables_enabled:true,service_cables:[],rows:[{id:2,designation:'E',pair_number:1,group_number:'02',row_date:'2026-10-08',waypoint_reference:'025',gpx_source_id:1,source_pdf_id:2,source_page:1,consumers:{rs:5}}]}]};
+        transformers:[{id:1,service_cables_enabled:true,service_cables:[],rows:[
+            {id:2,designation:'E',pair_number:1,group_number:'02',row_date:'2026-10-08',waypoint_reference:'025',gpx_source_id:1,source_pdf_id:2,source_page:1,consumers:{rs:5}},
+            {id:10,designation:'S',pair_number:1,conductors:{R:'ANT',Y:exception ? 'ANT' : '',B:'',N:'ANT'}}
+        ]}]};
     let busy = false, posted = null, reject = false, unconfirmed = false;
     let feature;
     feature = installServiceCableEntry({active:()=>state.transformers[0],data:()=>state,editable:()=>true,isBusy:()=>busy,
@@ -41,7 +44,6 @@ const settle = async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmed
 test('supply exception is opt-in, restricts phases, requires a reason and survives saved edit', async()=>{
     const f = fixture({exception:true});
     try {
-        f.state().transformers[0].rows.push({id:1,designation:'S',pair_number:1,conductors:{R:'ANT',Y:'ANT',B:'',N:'ANT'}});
         f.field('category').value = 'rl';
         f.field('category').dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
         assert.equal(f.field('phase_exception').checked,false);
@@ -72,6 +74,22 @@ test('supply exception is opt-in, restricts phases, requires a reason and surviv
         f.field('phase_exception').dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));
         assert.equal(f.field('phase_exception_reason').required,false);
         assert.equal(f.field('recorded_phase').value,'');
+    } finally {f.close();}
+});
+
+test('meter entry waits for neutral on the paired S row', async()=>{
+    const f=fixture();
+    try {
+        const start = f.state().transformers[0].rows.find(row=>row.designation==='S');
+        start.conductors.N = '';
+        f.form.dispatchEvent(new f.dom.window.Event('submit',{bubbles:true,cancelable:true}));
+        await settle();
+        assert.equal(f.posted(),null);
+        assert.match(f.dom.window.document.getElementById('service-cable-status').textContent,/neutral conductor/);
+        start.conductors.N = 'ANT';
+        f.form.dispatchEvent(new f.dom.window.Event('submit',{bubbles:true,cancelable:true}));
+        await settle();
+        assert.equal(f.posted().entry_row_id,2);
     } finally {f.close();}
 });
 
@@ -160,6 +178,7 @@ test('saving under a later E pole keeps that E selected and clears meter-specifi
     const f=fixture();
     try {
         f.state().transformers[0].rows.push({...f.state().transformers[0].rows[0],id:3,waypoint_reference:'214',pair_number:2});
+        f.state().transformers[0].rows.push({id:11,designation:'S',pair_number:2,conductors:{R:'ANT',Y:'',B:'',N:'ANT'}});
         f.state().waypoints.push({id:215,name:'215',source_file_id:1,latitude:34.2,longitude:73.3});
         f.feature.render();
         f.field('entry_row_id').value='3';

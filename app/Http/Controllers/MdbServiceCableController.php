@@ -9,6 +9,7 @@ use App\Services\AuditService;
 use App\Services\Mdb\EntryService;
 use App\Services\Mdb\ServiceCableService;
 use App\Services\Mdb\SnapshotService;
+use App\Services\Mdb\SurveyPhaseConsistency;
 use App\Services\Mdb\SurveyWaypoint;
 use App\Services\Mdb\WorkflowAccess;
 use Illuminate\Http\Request;
@@ -54,6 +55,11 @@ class MdbServiceCableController extends Controller
         return $this->mutate($request, $batch, $transformer, function () use ($batch, $transformer, $cable, $data) {
             if (! $transformer->service_cables_enabled) {
                 throw ValidationException::withMessages(['enabled' => 'Enable meter waypoint entry for this transformer first.']);
+            }
+            $end = $transformer->entryRows()->findOrFail($data['entry_row_id']);
+            $start = $transformer->entryRows()->where('pair_number', $end->pair_number)->where('designation', 'S')->first();
+            if (app(SurveyPhaseConsistency::class)->availability($start?->conductors['N'] ?? null) !== true) {
+                throw ValidationException::withMessages(['entry_row_id' => 'Record a neutral conductor on this pair’s S row before entering meter records on E.']);
             }
             $points = $batch->waypoints()->get()->toArray();
             $sources = $batch->sources()->get()->toArray();

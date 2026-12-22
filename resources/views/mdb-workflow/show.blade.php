@@ -85,6 +85,7 @@
     </details>
     @if($canEdit)<section class="card" id="entry-row-panel">
         <div class="row-card-head"><h2 id="entry-row-title">Enter S/E row</h2><span id="entry-row-page"></span><button type="button" class="btn btn-sm btn-light" id="entry-use-page">Use displayed PDF page</button></div>
+        <p id="entry-row-sequence-note" class="entry-phase-error" role="status" hidden></p>
         <p id="entry-project-settings" class="entry-setting-note"></p>
         <button type="button" id="entry-unit-convert" class="btn btn-sm btn-light" hidden>Convert draft to project unit</button>
         <div class="entry-copy-bar"><button type="button" class="btn btn-sm btn-light" id="entry-copy-both">Copy Previous Values</button><button type="button" class="btn btn-sm btn-light" id="entry-copy-conductors">Conductors only</button><button type="button" class="btn btn-sm btn-light" id="entry-copy-equipment">Equipment + height only</button><small>Copies R/Y/B/neutral, type, class and pole/tower height. All stay editable. IDs, GPS, counts, PV and intersection are kept as entered.</small></div>
@@ -111,7 +112,7 @@
             </div>
         </fieldset></div></div>
         <div class="entry-identity-foot"><small id="entry-waypoint-status"></small><small id="entry-group-date-status" class="entry-inheritance"></small><small id="entry-conductor-copy-status" class="entry-inheritance"></small><small id="entry-equipment-copy-status" class="entry-inheritance"></small></div>
-        <fieldset class="entry-compact-fieldset entry-count-fieldset"><legend>Consumer counts <span class="entry-legend-note">— blank means not entered; 0 means none</span></legend><div class="entry-consumer-scroll" tabindex="0" role="region" aria-label="Consumer count fields"><div class="entry-consumer-fields">
+        <fieldset class="entry-compact-fieldset entry-count-fieldset"><legend>Consumer counts <span class="entry-legend-note">— blank means not entered; 0 means none</span></legend><p class="entry-phase-help" data-consumer-lock-note aria-live="polite" hidden></p><div class="entry-consumer-scroll" tabindex="0" role="region" aria-label="Consumer count fields"><div class="entry-consumer-fields">
             @foreach(\App\Services\Mdb\EntryLookups::CONSUMERS as $key=>$description)
                 @if(in_array($key, \App\Services\Mdb\EntryLookups::SINGLE_PHASE_CONSUMERS, true))
                 <div class="entry-consumer-phase-group" role="group" aria-label="{{ strtoupper($key) }} — {{ $description }} phase counts">
@@ -128,7 +129,7 @@
             @endforeach
             <label class="entry-intersection-field" title="Intersection, excluded from consumer total"><strong>Int</strong><input name="intersection" type="checkbox" value="1" aria-label="Intersection (Int)"></label>
         </div></div><div class="entry-count-foot"><span id="entry-consumer-total">Entered consumer total: 0</span><details><summary>Consumer code key</summary><p>@foreach(\App\Services\Mdb\EntryLookups::CONSUMERS as $key=>$description)<span><strong>{{ strtoupper($key) }}</strong>: {{ $description }}@if(!$loop->last) · @endif</span>@endforeach</p>Intersection is excluded from the total. PV counts remain separate in export.</details></div></fieldset>
-        <details class="entry-pv"><summary>Optional PV details <span id="entry-pv-count"></span></summary><div id="entry-pv-records"></div><button type="button" class="btn btn-sm btn-light" id="entry-pv-add">Add PV record</button></details>
+        <details class="entry-pv"><summary>Optional PV details <span id="entry-pv-count"></span></summary><div id="entry-pv-records"></div><button type="button" class="btn btn-sm btn-light" id="entry-pv-add" data-pv-add>Add PV record</button></details>
         <div id="entry-gpx-ambiguity" class="entry-source-resolution" hidden><label>GPX source / confirm match<select name="gpx_source_id" id="entry-gpx" aria-label="Select GPX source to confirm waypoint match"></select></label><small id="entry-gpx-help">Choose the GPX file containing this surveyed GPS point.</small></div>
         <div id="entry-topology-warning" class="entry-source-resolution" role="status" aria-live="polite" hidden></div>
         <div id="entry-span-elevation-warning" class="entry-source-resolution" role="status" aria-live="polite" hidden></div>

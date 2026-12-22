@@ -1,4 +1,5 @@
 import {saveFeedback, savedTime} from './mdb-save-feedback.js?v=2';
+import {spanHasNeutral} from './survey-phase-consistency.js?v=2';
 export function serviceCableDistance(pole, meter) {
     const a = pole?.service_coordinates, b = meter?.service_coordinates;
     if (!a || !b || ![a.x,a.y,b.x,b.y].every(v => typeof v === 'number' && Number.isFinite(v))) return null;
@@ -369,6 +370,9 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
         if (!form.reportValidity()) return;
         advanceAfterSave = event.submitter?.value !== 'stay';
         const body = values();
+        const rows = active()?.rows || [];
+        const end = rows.find(row => row.id === Number(body.entry_row_id));
+        if (end && !spanHasNeutral(end, rows)) {message('Record a neutral conductor on this pair’s S row before entering meter records on E.', true); return;}
         if (control('route_points')) body.route_points = parseServiceCableRoute(body.route_points);
         const duplicate = (active()?.service_cables || []).some(c => c.id !== cableId &&
             (Number(c.meter_waypoint_id) === Number(body.meter_waypoint_id) ||
