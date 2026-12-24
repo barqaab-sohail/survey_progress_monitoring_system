@@ -53,6 +53,8 @@ use Illuminate\Validation\ValidationException;
 
 class MdbWorkflowController extends Controller
 {
+    private const EARLIEST_SURVEY_DATE = '1900-01-01';
+
     public function __construct(private WorkflowAccess $access, private SnapshotService $snapshots, private AuditService $audit) {}
 
     public function index(Request $request)
@@ -154,6 +156,8 @@ class MdbWorkflowController extends Controller
 
         return view('mdb-workflow.create', $this->references($request, importedKmzOnly: true) + [
             'entryOperators' => User::where('status', 'active')->whereHas('roles', fn ($q) => $q->where('name', 'survey_data_entry_operator'))->orderBy('name')->get(),
+            'earliestSurveyDate' => self::EARLIEST_SURVEY_DATE,
+            'latestSurveyDate' => today()->toDateString(),
         ]);
     }
 
@@ -184,10 +188,15 @@ class MdbWorkflowController extends Controller
         $data = $request->validate(['project_id' => 'required|exists:projects,id', 'feeder_id' => 'required|exists:feeders,id',
             'survey_team_id' => ['nullable', 'integer', 'exists:survey_teams,id'],
             'entry_assigned_to' => [$isProjectManager ? 'required' : 'prohibited', 'nullable', 'integer', Rule::exists('users', 'id')->where('status', 'active')],
-            'survey_date' => 'required|date', 'survey_pdf' => 'required_without:survey_pdf_drive_id|nullable|file|extensions:pdf',
+            'survey_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:'.self::EARLIEST_SURVEY_DATE, 'before_or_equal:'.today()->toDateString()],
+            'survey_pdf' => 'required_without:survey_pdf_drive_id|nullable|file|extensions:pdf',
             'gps_gpx' => 'required_without:gps_gpx_drive_id|nullable|file|extensions:gpx',
             'survey_pdf_drive_id' => 'nullable|string|regex:/^[A-Za-z0-9_-]{10,200}$/',
-            'gps_gpx_drive_id' => 'nullable|string|regex:/^[A-Za-z0-9_-]{10,200}$/']);
+            'gps_gpx_drive_id' => 'nullable|string|regex:/^[A-Za-z0-9_-]{10,200}$/'], [
+            'survey_date.date_format' => 'Enter a valid survey date with a four-digit year.',
+            'survey_date.after_or_equal' => 'Enter a survey date on or after :date.',
+            'survey_date.before_or_equal' => 'The survey date cannot be in the future.',
+        ]);
         foreach (['survey_pdf', 'gps_gpx'] as $field) {
             if ($request->hasFile($field) && $request->filled($field.'_drive_id')) {
                 throw ValidationException::withMessages([$field => 'Choose either a local file or a Drive file.']);

@@ -3,7 +3,7 @@ import {installPdfReadingAids} from './mdb-pdf-reading-aids.js?v=2';
 import {saveFeedback, savedTime} from './mdb-save-feedback.js?v=2';
 import {installCompactSelects} from './mdb-entry-select.js?v=5';
 import {pdfLoadErrorMessage, clearPdfFallback, showPdfFallback} from './mdb-pdf-errors.js';
-import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=2';
+import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=4';
 import {installServiceCableEntry} from './mdb-service-cables.js?v=12';
 import {entrySpanReview} from './mdb-span-elevation.js?v=3';
 
@@ -555,12 +555,10 @@ function initialize(boot) {
             sequenceNote.hidden = !message;
             sequenceNote.textContent = message ? `${message} Use New row / cancel edit to open the required row.` : '';
         }
-        const phaseState=updatePhaseFields(rowForm,payload,active()?.rows || [],active()?.code,editable() && !busy);
+        updatePhaseFields(rowForm,payload,active()?.rows || [],active()?.code,editable() && !busy);
         $('entry-phase').value=phase.display || '—';
-        const phaseLimit=phaseState.phaseLimit !== null && phaseState.phaseLimit < 3 ? `Maximum ${phaseState.phaseLimit} from previous span` : '';
-        $('entry-phase-note').textContent=[phase.complete ? '' : 'Incomplete', phaseLimit].filter(Boolean).join(' · ');
-        $('entry-phase').title=phase.complete ? 'R/Y/B phases derived; neutral stays separate.' : 'Incomplete: choose a conductor or None for each R/Y/B field.';
-        $('entry-phase-note').hidden=phase.complete && !phaseLimit;
+        $('entry-phase-note').textContent=phase.complete ? '' : 'Incomplete';
+        $('entry-phase-note').hidden=phase.complete;
         let identityError='';
         try{set(rowForm,'composite_identifier',completeWaypoint(payload.group_number,payload.row_date,payload.waypoint_reference,data.entry_settings?.two_digit_year_start ?? 2000));}catch(e){set(rowForm,'composite_identifier','');identityError=e.message;}
         const topology=topologyWarnings(payload), warning=$('entry-topology-warning');

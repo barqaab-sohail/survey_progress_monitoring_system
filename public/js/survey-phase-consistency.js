@@ -1,11 +1,6 @@
 export const phaseCategories = ['rs', 'sc', 'st'];
 const phases = ['R', 'Y', 'B'];
 
-function phaseCountBounds(conductors) {
-    const availability = phases.map(phase => conductorAvailability(conductors?.[phase]));
-    return {min: availability.filter(value => value === true).length, max: availability.filter(value => value !== false).length};
-}
-
 export function spanHasNeutral(row, rows) {
     const start = rows.find(candidate => Number(candidate.pair_number) === Number(row.pair_number) && candidate.designation === 'S');
     return conductorAvailability(start?.conductors?.N) === true;
@@ -68,38 +63,25 @@ export function phaseEntryState(payload, savedRows = [], transformer = '(unrecor
         const key = issue.row === payload ? issue.field : `conductors.${issue.phase}`;
         (errors[key] ??= []).push(issue.message);
     }
-    const consumerLock = payload.designation !== 'E' ? 'Consumer fields are read-only on S rows. Enter consumer data on the E row.'
+    const consumerLock = payload.designation !== 'E' ? 'Consumer entry is off on S rows. Enter consumers on the E row.'
         : !spanHasNeutral(payload, rows) ? 'Record a neutral conductor on this pair’s S row before entering consumer data on E.' : '';
     if (consumerLock) {
         for (const field of changedConsumerFields(payload, savedRow)) (errors[field] ??= []).push(consumerLock);
     }
 
-    let phaseLimit = null;
-    const starts = savedRows.filter(row => row.designation === 'S').sort((a, b) => a.pair_number - b.pair_number);
-    const preceding = starts.filter(row => Number(row.pair_number) < pair).at(-1);
-    const current = phaseCountBounds(payload.conductors), saved = phaseCountBounds(savedRow?.conductors);
-    if (preceding) {
-        phaseLimit = phaseCountBounds(preceding.conductors).max;
-        if ((!savedRow || current.min > saved.min) && current.min > phaseLimit) {
-            (errors['conductors.R'] ??= []).push(`Pair ${pair} cannot have more phases than previous pair ${preceding.pair_number}.`);
-        }
-    }
     if (payload.designation === 'S') {
-        const following = starts.find(row => Number(row.pair_number) > pair);
-        if (following && (!previous || current.max < saved.max) && current.max < phaseCountBounds(following.conductors).min) {
-            (errors['conductors.R'] ??= []).push(`Adjust the phase count on pair ${following.pair_number} before reducing the phase count on pair ${pair}.`);
-        }
         const end = rows.find(row => Number(row.pair_number) === pair && row.designation === 'E');
         if ((!previous || spanHasNeutral(payload, savedRows)) && !spanHasNeutral(payload, rows) && end && changedConsumerFields(end).length) {
             (errors['conductors.N'] ??= []).push('Keep a neutral conductor on this S row while its E row has recorded consumer data.');
         }
     }
-    return {errors, consumerLock, phaseLimit, availability: Object.fromEntries(phases.map(phase => [phase, conductorAvailability(start?.conductors?.[phase])]))};
+    return {errors, consumerLock, availability: Object.fromEntries(phases.map(phase => [phase, conductorAvailability(start?.conductors?.[phase])]))};
 }
 
 /** Unavailable values stay visible; clearing one requires an explicit action. */
 export function updatePhaseFields(form, payload, savedRows, transformer, editable = true) {
     const state = phaseEntryState(payload, savedRows, transformer);
+    const consumerEntryDisabled = !editable || payload.designation === 'S';
     form.querySelectorAll('[data-phase-consistency-note]').forEach(note => note.remove());
     form.querySelectorAll('[data-phase-consistency-invalid]').forEach(input => {
         input.removeAttribute('aria-invalid'); input.removeAttribute('data-phase-consistency-invalid');
@@ -108,7 +90,7 @@ export function updatePhaseFields(form, payload, savedRows, transformer, editabl
         const input = form.elements.namedItem(`consumer_phases[${category}][${phase}]`);
         if (!input) continue;
         const available = state.availability[phase], retained = input.value !== '';
-        input.disabled = !editable || (!state.consumerLock && available !== true && !retained);
+        input.disabled = consumerEntryDisabled || (!state.consumerLock && available !== true && !retained);
         input.readOnly = !!state.consumerLock || available !== true;
         const message = state.errors[`consumer_phases.${category}.${phase}`]?.join(' ');
         if ((!state.consumerLock && available !== true) || message) {
@@ -129,20 +111,17 @@ export function updatePhaseFields(form, payload, savedRows, transformer, editabl
     const counts = payload.consumer_phases ?? payload.original_entry?.consumer_phases ?? {};
     for (const input of Array.from(form.elements).filter(element => element.name?.startsWith('consumers['))) {
         const category = input.name.slice('consumers['.length, -1);
+        input.disabled = consumerEntryDisabled;
         input.readOnly = !!state.consumerLock || Object.values(counts[category] || {}).some(value => value != null && value !== '');
         input.tabIndex = input.readOnly ? -1 : 0;
     }
-    for (const input of form.querySelectorAll('[data-pv-key], [data-edit-path^="pv_details."]')) input.readOnly = !!state.consumerLock;
+    for (const input of form.querySelectorAll('[data-pv-key], [data-edit-path^="pv_details."]')) {
+        input.disabled = consumerEntryDisabled;
+        input.readOnly = !!state.consumerLock;
+    }
     for (const button of form.querySelectorAll('[data-pv-add], [data-pv-remove], #verification-add-pv, [data-remove-pv]')) button.disabled = !editable || !!state.consumerLock;
     const lockNote = form.querySelector('[data-consumer-lock-note]');
     if (lockNote) { lockNote.hidden = !state.consumerLock; lockNote.textContent = state.consumerLock; }
-    const phaseCount = phaseCountBounds(payload.conductors).min;
-    for (const phase of phases) {
-        const select = form.elements.namedItem(`conductors[${phase}]`);
-        if (!select?.options) continue;
-        const atLimit = state.phaseLimit !== null && phaseCount >= state.phaseLimit && conductorAvailability(select.value) !== true;
-        for (const option of select.options) option.disabled = atLimit && conductorAvailability(option.value) === true;
-    }
     for (const [key, messages] of Object.entries(state.errors).filter(([key]) => key.startsWith('conductors.'))) {
         const input = form.elements.namedItem(`conductors[${key.split('.')[1]}]`);
         if (!input) continue;

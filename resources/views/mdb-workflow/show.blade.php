@@ -118,18 +118,18 @@
                 <div class="entry-consumer-phase-group" role="group" aria-label="{{ strtoupper($key) }} — {{ $description }} phase counts">
                     <strong title="{{ $description }}">{{ strtoupper($key) }}</strong>
                     <div class="entry-consumer-phase-inputs">
-                        @foreach(['R','Y','B'] as $phase)<label>{{ $phase }}<input name="consumer_phases[{{ $key }}][{{ $phase }}]" type="number" min="0" max="1000000" step="1" inputmode="numeric" aria-label="{{ strtoupper($key) }} {{ $phase }} phase consumer count"></label>@endforeach
-                        <label>Total<input name="consumers[{{ $key }}]" type="number" min="0" max="1000000" step="1" inputmode="numeric" aria-label="{{ strtoupper($key) }} total consumer count" title="Enter a total directly when R, Y and B are blank; otherwise it is calculated."></label>
+                        @foreach(['R','Y','B'] as $phase)<label>{{ $phase }}<input name="consumer_phases[{{ $key }}][{{ $phase }}]" type="number" min="0" max="1000000" step="1" inputmode="numeric" aria-label="{{ strtoupper($key) }} {{ $phase }} phase consumer count" disabled></label>@endforeach
+                        <label>Total<input name="consumers[{{ $key }}]" type="number" min="0" max="1000000" step="1" inputmode="numeric" aria-label="{{ strtoupper($key) }} total consumer count" title="Enter a total directly when R, Y and B are blank; otherwise it is calculated." disabled></label>
                     </div>
                     <small data-consumer-legacy="{{ $key }}" hidden>Total only; phases not recorded.</small>
                 </div>
                 @else
-                <label title="{{ $description }}"><strong>{{ strtoupper($key) }}</strong><input name="consumers[{{ $key }}]" type="number" min="0" max="1000000" step="1" aria-label="{{ strtoupper($key) }} — {{ $description }} consumer count"></label>
+                <label title="{{ $description }}"><strong>{{ strtoupper($key) }}</strong><input name="consumers[{{ $key }}]" type="number" min="0" max="1000000" step="1" aria-label="{{ strtoupper($key) }} — {{ $description }} consumer count" disabled></label>
                 @endif
             @endforeach
             <label class="entry-intersection-field" title="Intersection, excluded from consumer total"><strong>Int</strong><input name="intersection" type="checkbox" value="1" aria-label="Intersection (Int)"></label>
         </div></div><div class="entry-count-foot"><span id="entry-consumer-total">Entered consumer total: 0</span><details><summary>Consumer code key</summary><p>@foreach(\App\Services\Mdb\EntryLookups::CONSUMERS as $key=>$description)<span><strong>{{ strtoupper($key) }}</strong>: {{ $description }}@if(!$loop->last) · @endif</span>@endforeach</p>Intersection is excluded from the total. PV counts remain separate in export.</details></div></fieldset>
-        <details class="entry-pv"><summary>Optional PV details <span id="entry-pv-count"></span></summary><div id="entry-pv-records"></div><button type="button" class="btn btn-sm btn-light" id="entry-pv-add" data-pv-add>Add PV record</button></details>
+        <details class="entry-pv"><summary>Optional PV details <span id="entry-pv-count"></span></summary><div id="entry-pv-records"></div><button type="button" class="btn btn-sm btn-light" id="entry-pv-add" data-pv-add disabled>Add PV record</button></details>
         <div id="entry-gpx-ambiguity" class="entry-source-resolution" hidden><label>GPX source / confirm match<select name="gpx_source_id" id="entry-gpx" aria-label="Select GPX source to confirm waypoint match"></select></label><small id="entry-gpx-help">Choose the GPX file containing this surveyed GPS point.</small></div>
         <div id="entry-topology-warning" class="entry-source-resolution" role="status" aria-live="polite" hidden></div>
         <div id="entry-span-elevation-warning" class="entry-source-resolution" role="status" aria-live="polite" hidden></div>

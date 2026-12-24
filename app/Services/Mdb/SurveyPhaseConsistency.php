@@ -17,18 +17,6 @@ class SurveyPhaseConsistency
         return ! in_array(strtolower(trim((string) $conductor)), ['', '__none__', '+', '-', '–', '—', 'x', '×'], true);
     }
 
-    public function phaseCountBounds(array $conductors): array
-    {
-        $min = $max = 0;
-        foreach (['R', 'Y', 'B'] as $phase) {
-            $available = $this->availability($conductors[$phase] ?? null);
-            $min += (int) ($available === true);
-            $max += (int) ($available !== false);
-        }
-
-        return ['min' => $min, 'max' => $max];
-    }
-
     public function lockedConsumerErrors(array $row, array $saved, string $message): array
     {
         $errors = [];

@@ -307,24 +307,17 @@ class MdbOperatorEntryController extends Controller
     private function assertPdfEntryRules(NetworkTransformer $transformer, ?EntryRow $existing, array $data): void
     {
         $rule = app(SurveyPhaseConsistency::class);
-        $starts = $transformer->entryRows()->where('designation', 'S')->get();
-        $start = $starts->firstWhere('pair_number', $data['pair_number']);
+        $start = $transformer->entryRows()->where('designation', 'S')->where('pair_number', $data['pair_number'])->first();
         $isStart = $data['designation'] === 'S';
         $hasNeutral = $rule->availability($start?->conductors['N'] ?? null) === true;
         if ($isStart || ! $hasNeutral) {
-            $message = $isStart ? 'Consumer fields are read-only on S rows. Enter consumer data on the E row.'
+            $message = $isStart ? 'Consumer entry is off on S rows. Enter consumers on the E row.'
                 : 'Record a neutral conductor on this pair’s S row before entering consumer data on E.';
             $saved = $existing?->surveyData() ?? [];
             $errors = $rule->lockedConsumerErrors($data, $saved, $message);
             if ($errors) {
                 throw ValidationException::withMessages($errors);
             }
-        }
-        $current = $rule->phaseCountBounds($data['conductors']);
-        $saved = $rule->phaseCountBounds($existing?->conductors ?? []);
-        $previous = $starts->last(fn ($row) => $row->pair_number < $data['pair_number']);
-        if ($previous && (! $existing || $current['min'] > $saved['min']) && $current['min'] > $rule->phaseCountBounds($previous->conductors)['max']) {
-            throw ValidationException::withMessages(['conductors.R' => 'Pair '.$data['pair_number'].' cannot have more phases than previous pair '.$previous->pair_number.'.']);
         }
         if (! $isStart) {
             return;
@@ -334,11 +327,6 @@ class MdbOperatorEntryController extends Controller
             if ($end && ($rule->lockedConsumerErrors($end->surveyData(), [], '') || $transformer->serviceCables()->where('entry_row_id', $end->id)->exists())) {
                 throw ValidationException::withMessages(['conductors.N' => 'Keep a neutral conductor on this S row while its E row has recorded consumer data.']);
             }
-        }
-
-        $next = $starts->first(fn ($row) => $row->pair_number > $data['pair_number']);
-        if ($next && (! $existing || $current['max'] < $saved['max']) && $current['max'] < $rule->phaseCountBounds($next->conductors)['min']) {
-            throw ValidationException::withMessages(['conductors.R' => 'Adjust the phase count on pair '.$next->pair_number.' before reducing the phase count on pair '.$data['pair_number'].'.']);
         }
     }
 

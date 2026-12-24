@@ -82,19 +82,20 @@ class ReviewService
                 $heightInFeet = $row->pole_height === null ? null : round((float) $row->pole_height * ($row->pole_height_unit === 'm' ? 3.280839895 : 1), 4);
                 $fields[] = $field('pole_height','Pole / tower height (ft)',$heightInFeet,'height',[],'Electrical');
                 $fields[] = $field('pole_height_unit','Height unit','ft','text',[],'Electrical',false);
+                $canEditConsumers = $row->designation === 'E';
                 foreach (EntryLookups::CONSUMERS as $key => $description) {
-                    $fields[] = $field('consumers.'.$key,strtoupper($key).' — '.$description,$row->consumers[$key] ?? null,'number',[],'Consumers');
+                    $fields[] = $field('consumers.'.$key,strtoupper($key).' — '.$description,$row->consumers[$key] ?? null,'number',[],'Consumers',$canEditConsumers);
                     if (in_array($key, EntryLookups::SINGLE_PHASE_CONSUMERS, true)) {
                         foreach (['R', 'Y', 'B'] as $phase) {
                             $fields[] = $field('consumer_phases.'.$key.'.'.$phase, strtoupper($key).' '.$phase.' phase customers',
-                                $data['consumer_phases'][$key][$phase] ?? null, 'number', [], 'Consumers');
+                                $data['consumer_phases'][$key][$phase] ?? null, 'number', [], 'Consumers', $canEditConsumers);
                         }
                     }
                 }
                 $fields[] = $field('intersection','Intersection',$row->intersection,'boolean',[],'Consumers');
                 foreach ($row->pv_details ?? [] as $index => $pv) {
                     foreach (['reference'=>'Consumer reference','service_load_kw'=>'Service load (kW)','installed_capacity_kw'=>'Solar capacity (kW)','meter_number'=>'Meter Number','remarks'=>'Remarks'] as $key=>$label) {
-                        $fields[] = $field('pv_details.'.$index.'.'.$key,'PV '.($index+1).' '.$label,$pv[$key] ?? null,str_ends_with($key,'_kw') ? 'number' : 'text',[],'PV');
+                        $fields[] = $field('pv_details.'.$index.'.'.$key,'PV '.($index+1).' '.$label,$pv[$key] ?? null,str_ends_with($key,'_kw') ? 'number' : 'text',[],'PV',$canEditConsumers);
                     }
                 }
                 if (auth()->user()?->canViewConsumerServiceCables()) {

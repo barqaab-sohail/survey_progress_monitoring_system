@@ -174,7 +174,7 @@ class MdbWorkflowTest extends TestCase
             'account_email' => 'storage@example.test', 'connected_by' => $this->admin->id]);
         $this->post(route('mdb-workflow.store'), [
             'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
-            'survey_team_id' => $this->team->id, 'survey_date' => '2026-10-08',
+            'survey_team_id' => $this->team->id, 'survey_date' => today()->subDay()->toDateString(),
             'survey_pdf' => UploadedFile::fake()->createWithContent('original.pdf', '%PDF-1.4 fixture'),
             'gps_gpx' => UploadedFile::fake()->createWithContent('original.gpx', $this->gpx()),
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -218,10 +218,28 @@ class MdbWorkflowTest extends TestCase
 
     public function test_create_defaults_to_hazeco_and_leaves_survey_date_for_pdf_entry(): void
     {
+        $this->freezeTime();
         $project = Project::create(['code' => 'HAZECO-TDL', 'name' => 'HAZECO', 'status' => 'active']);
         $html = $this->get(route('mdb-workflow.create'))->assertOk()->assertSee('data-create-pdf', false)->getContent();
         $this->assertMatchesRegularExpression('/value="'.$project->id.'"\s+selected/', $html);
-        $this->assertStringContainsString('name="survey_date" value=""', $html);
+        $this->assertStringContainsString('name="survey_date" value="" min="1900-01-01" max="'.today()->toDateString().'" required', $html);
+    }
+
+    public function test_batch_creation_rejects_invalid_survey_dates_before_storing_sources(): void
+    {
+        $this->freezeTime();
+        foreach (['0026-10-17', '26-10-17', '2026-02-30', today()->addDay()->toDateString()] as $invalidDate) {
+            $this->postJson(route('mdb-workflow.store'), [
+                'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
+                'survey_date' => $invalidDate,
+                'survey_pdf' => UploadedFile::fake()->createWithContent('survey.pdf', '%PDF-1.4 fixture'),
+                'gps_gpx' => UploadedFile::fake()->createWithContent('survey.gpx', $this->gpx()),
+            ])->assertUnprocessable()->assertJsonValidationErrors('survey_date');
+        }
+
+        $this->assertDatabaseCount('mdb_workflow_batches', 1);
+        $this->assertDatabaseCount('mdb_workflow_sources', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_drive_pdf_can_be_previewed_privately_without_creating_a_batch(): void
@@ -235,12 +253,14 @@ class MdbWorkflowTest extends TestCase
 
     public function test_batch_can_import_both_drive_sources_and_preserve_provenance(): void
     {
+        $this->freezeTime();
         $this->fakeDrive();
         $this->post(route('mdb-workflow.store'), [
             'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
-            'survey_team_id' => $this->team->id, 'survey_date' => '2026-10-08',
+            'survey_team_id' => $this->team->id, 'survey_date' => today()->toDateString(),
             'survey_pdf_drive_id' => 'pdf-file-12345', 'gps_gpx_drive_id' => 'gpx-file-12345',
         ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(today()->toDateString(), SurveyBatch::where('staged_workflow', true)->sole()->survey_date->toDateString());
         $this->assertDatabaseCount('mdb_workflow_sources', 2);
         $pdf = SourceFile::where('kind', 'pdf')->firstOrFail();
         $this->assertSame('pdf-file-12345', $pdf->metadata['drive_file_id']);
@@ -253,7 +273,7 @@ class MdbWorkflowTest extends TestCase
         $this->fakeDrive();
         $this->post(route('mdb-workflow.store'), [
             'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
-            'survey_team_id' => $this->team->id, 'survey_date' => '2026-10-08',
+            'survey_team_id' => $this->team->id, 'survey_date' => today()->toDateString(),
             'survey_pdf' => UploadedFile::fake()->createWithContent('survey.pdf', '%PDF-1.4 fixture'),
             'gps_gpx_drive_id' => 'pdf-file-12345',
         ])->assertSessionHasErrors('gps_gpx');
@@ -286,7 +306,7 @@ class MdbWorkflowTest extends TestCase
     {
         $this->post(route('mdb-workflow.store'), [
             'project_id' => $this->batch->project_id, 'feeder_id' => $this->batch->feeder_id,
-            'survey_team_id' => $this->team->id, 'survey_date' => '2026-10-10',
+            'survey_team_id' => $this->team->id, 'survey_date' => today()->toDateString(),
         ])->assertSessionHasErrors(['survey_pdf', 'gps_gpx']);
     }
 

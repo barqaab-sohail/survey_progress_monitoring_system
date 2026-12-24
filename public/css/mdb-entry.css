@@ -158,3 +158,7 @@
 #service-cable-editor .service-cable-route legend{padding:0 6px;font-size:13px;font-weight:650}
 #service-cable-editor .service-cable-route label{display:block;font-size:12px;font-weight:650;margin-bottom:6px}
 #service-cable-editor .service-cable-route textarea{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #bfcee1;border-radius:6px;background:#fff;font:12px/1.7 monospace;resize:vertical;margin-bottom:10px}
+
+.entry-count-fieldset .entry-consumer-fields input[type=number]:disabled,
+.entry-pv-row input:disabled,
+.verification-pv-editor input:disabled{background:#edf3f8;color:var(--muted);cursor:not-allowed}

@@ -47,17 +47,19 @@ test('available fields enable; unavailable existing values remain visible and cl
 
 test('PDF consumer controls lock on S and on E without the paired S neutral', async () => {
     const {JSDOM}=await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
-    const dom = new JSDOM(`<form><p data-consumer-lock-note></p><input name="consumers[rl]" value="0"><input name="consumer_phases[rs][Y]"><input data-pv-key="reference"><button data-pv-add type="button">Add PV</button></form>`);
+    const dom = new JSDOM(`<form><p data-consumer-lock-note></p><input name="consumers[rl]" value="0"><input name="consumer_phases[rs][Y]"><input data-pv-key="reference"><button data-pv-add type="button">Add PV</button><button data-pv-remove type="button">Remove PV</button><input name="intersection" type="checkbox"></form>`);
     const form = dom.window.document.querySelector('form');
     const total = form.elements.namedItem('consumers[rl]');
     const phase = form.elements.namedItem('consumer_phases[rs][Y]');
+    const consumerControls = [total, phase, ...form.querySelectorAll('[data-pv-key], [data-pv-add], [data-pv-remove]')];
     const consumers = {consumers: {rl: 0}, pv_details: [{reference: 'PV-1'}]};
     const savedStart = {...start, ...consumers};
     assert.deepEqual(updatePhaseFields(form, savedStart, [savedStart]).errors, {});
     assert.equal(total.value, '0');
     assert.equal(total.readOnly, true);
     assert.equal(phase.readOnly, true);
-    assert.equal(form.querySelector('[data-pv-add]').disabled, true);
+    assert.ok(consumerControls.every(control => control.disabled));
+    assert.equal(form.elements.namedItem('intersection').disabled, false);
     assert.ok(phaseEntryState({...savedStart, consumers: {rl: 1}}, [savedStart]).errors['consumers.rl']);
 
     const draftEnd = {...end, ...consumers, consumer_phases: {}, conductors: {N: 'A'}};
@@ -70,25 +72,24 @@ test('PDF consumer controls lock on S and on E without the paired S neutral', as
     assert.deepEqual(updatePhaseFields(form, draftEnd, [start]).errors, {});
     assert.equal(total.readOnly, false);
     assert.equal(phase.readOnly, false);
-    assert.equal(form.querySelector('[data-pv-add]').disabled, false);
+    assert.ok(consumerControls.every(control => !control.disabled));
     dom.window.close();
 });
 
-test('PDF phase selections and saves cap the next span at the previous phase count', async () => {
+test('PDF spans allow independent phase counts', async () => {
     const {JSDOM}=await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
     const dom = new JSDOM(`<form>${['R','Y','B'].map(phase => `<select name="conductors[${phase}]"><option value="">Choose</option><option value="__none__">None</option><option value="A">A</option></select>`).join('')}</form>`);
     const form = dom.window.document.querySelector('form');
     const field = phase => form.elements.namedItem(`conductors[${phase}]`);
     for (const phase of ['R','Y']) field(phase).value = 'A';
     const next = {...start, pair_number: 2, conductors: {R: 'A', Y: 'A', B: null, N: 'A'}};
-    assert.equal(updatePhaseFields(form, next, [start]).phaseLimit, 2);
-    assert.equal(field('B').options[2].disabled, true);
-    assert.deepEqual(phaseEntryState(next, [start]).errors, {});
-    assert.ok(phaseEntryState({...next, conductors: {...next.conductors, B: 'A'}}, [start]).errors['conductors.R']);
-    assert.ok(phaseEntryState({...start, conductors: {...start.conductors, Y: '__none__'}}, [next, start]).errors['conductors.R']);
-    field('Y').value = '__none__';
-    updatePhaseFields(form, {...next, conductors: {...next.conductors, Y: '__none__'}}, [start]);
+    updatePhaseFields(form, next, [start]);
     assert.equal(field('B').options[2].disabled, false);
+    field('B').value = 'A';
+    const three = {...next, conductors: {...next.conductors, B: 'A'}};
+    assert.deepEqual(phaseEntryState(three, [start]).errors, {});
+    const one = {...start, conductors: {...start.conductors, Y: '__none__'}};
+    assert.deepEqual(phaseEntryState(one, [three, start]).errors, {});
     dom.window.close();
 });
 
