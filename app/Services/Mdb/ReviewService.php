@@ -12,6 +12,7 @@ class ReviewService
     {
         $batch->loadMissing('sources', 'waypoints');
         $transformer->load('entryRows', 'serviceCables');
+        $canViewCables = auth()->user()?->canViewConsumerServiceCables() ?? false;
         $lookups = app(EntryLookups::class)->options();
         $pdfs = $batch->sources->where('kind', 'pdf')->mapWithKeys(fn ($s) => [$s->id => $s->original_name])->all();
         $gpx = $batch->sources->where('kind', 'gpx')->mapWithKeys(fn ($s) => [$s->id => $s->original_name])->all();
@@ -98,7 +99,7 @@ class ReviewService
                         $fields[] = $field('pv_details.'.$index.'.'.$key,'PV '.($index+1).' '.$label,$pv[$key] ?? null,str_ends_with($key,'_kw') ? 'number' : 'text',[],'PV',$canEditConsumers);
                     }
                 }
-                if (auth()->user()?->canViewConsumerServiceCables()) {
+                if ($canViewCables) {
                     foreach ($transformer->serviceCables->where('entry_row_id', $row->id) as $cable) {
                         foreach (['composite_identifier' => 'Meter waypoint', 'category' => 'Category', 'consumer_number' => 'Consumer number',
                             'consumer_reference' => 'Consumer reference', 'meter_number' => 'Meter number', 'phase' => 'Recorded phase',
@@ -130,6 +131,7 @@ class ReviewService
         $checked = $all->filter(fn ($field) => ($checks[$field['key']] ?? null) === $field['hash'])->pluck('key')->values()->all();
 
         return ['batch_id'=>$batch->id,'transformer_id'=>$transformer->id,'revision'=>$batch->revision,'header'=>$header,'pairs'=>$pairs,
+            'can_view_service_cables' => $canViewCables,
             'transformer_approvals' => $batch->staged_workflow ? app(TransformerApproval::class)->state($batch) : null,
             'checked'=>$checked,'total'=>$all->count(), 'issues'=>array_values(array_filter(app(EntryService::class)->issues($batch), fn ($issue) => $issue['transformer_id'] === $transformer->id)), 'entry_settings'=>app(SurveyWaypoint::class)->settings($batch->project_id)];
     }

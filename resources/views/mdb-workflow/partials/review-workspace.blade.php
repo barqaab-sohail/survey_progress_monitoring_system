@@ -29,7 +29,12 @@
     <div class="paper-page-references" id="verification-sheet-references"></div>
     <span id="verification-s-page" hidden></span><span id="verification-e-page" hidden></span>
     <p id="verification-empty" class="mdb-note" hidden>No S/E rows have been entered for this transformer.</p>
-    <div class="verification-tools"><button type="button" class="btn btn-light" id="verification-refresh">Refresh saved values</button><button type="button" class="btn btn-light" id="verification-table">Show full saved table</button><small>Review checks are saved for your account. Correcting a header or row clears its checks until you review the updated values.</small></div>
+    <div class="verification-tools">
+        <button type="button" class="btn btn-light" id="verification-refresh">Refresh saved values</button>
+        <button type="button" class="btn btn-light" id="verification-table">Show full saved table</button>
+        <button type="button" class="btn btn-primary" id="verification-cables" aria-controls="verification-cable-list">Show service cables</button>
+        <small>Review checks are saved for your account. Correcting a header or row clears its checks until you review the updated values.</small>
+    </div>
     <dialog id="verification-editor" class="verification-editor">
         <form id="verification-edit-form" novalidate>
             <h2 id="verification-editor-title"></h2><p class="mdb-note">Enter the values shown on the PDF. Changes are recorded in the action history.</p>

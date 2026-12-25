@@ -1,6 +1,28 @@
 @extends('layouts.app')
 @section('title', 'Review MDB survey')
 @section('content')
+@if(app(\App\Services\Mdb\WorkflowAccess::class)->reviewing(auth()->user(), $batch))
+    <form method="post" action="{{ route('mdb-workflow.review.leave', $batch) }}">
+        @csrf
+        <button class="btn btn-light">Release batch and return to queue</button>
+    </form>
+    <script>
+        const renewReview = setInterval(async () => {
+            try {
+                const response = await fetch(@js(route('mdb-workflow.review.renew', $batch)), {
+                    method: 'POST',
+                    headers: {'X-CSRF-TOKEN': @js(csrf_token()), Accept: 'application/json'}
+                });
+                if ([403, 409, 419, 423].includes(response.status)) {
+                    clearInterval(renewReview);
+                    location.replace(@js(route('mdb-workflow.index', ['queue' => 'survey_verification'])));
+                }
+            } catch {
+                // Retry after a network interruption.
+            }
+        }, 30000);
+    </script>
+@endif
 @include('components.json-drive-result')
 @php
     $active = $batch->transformers->firstWhere('id', (int) ($activeTransformerId ?? request('transformer_id'))) ?? $batch->transformers->first();

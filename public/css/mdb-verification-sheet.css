@@ -56,6 +56,27 @@
 .paper-source-reference>span{display:flex;align-items:center;gap:5px;min-width:170px;flex:1}
 .paper-source-reference small{font-size:10px;margin:0}
 .paper-source-reference .paper-cell{flex:1;border:1px solid #d8e0e7}
+.cable-filters{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:8px 0}
+.cable-filters label{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;font-weight:600}
+.cable-filters select{min-width:0;padding:7px;border:1px solid #91aabe;border-radius:5px;background:white;color:#173653;font-size:14px}
+.cable-review h4{margin:16px 0 6px;font-size:16px;color:#173653}
+.cable-scroll{max-width:100%;overflow-x:auto;border:1px solid #afc2d2;border-radius:6px}
+.verification-workspace .cable-table{width:100%;min-width:1220px;table-layout:fixed;border-collapse:separate;border-spacing:0;margin:0}
+.verification-workspace .cable-table :is(th,td){padding:8px;border:0;border-right:1px solid #cbd8e3;text-align:left;vertical-align:top}
+.verification-workspace .cable-table th{background:#214564;color:white;font-size:14px;font-weight:600;text-transform:none}
+.cable-table tr:nth-child(odd){--cable-bg:#fff}
+.cable-table tr:nth-child(even){--cable-bg:#eef5fa}
+.cable-table tbody tr:is(:hover,:focus-within){--cable-bg:#deefff}
+.verification-workspace .cable-table td{background:var(--cable-bg);border-top:1px solid #afc2d2}
+.cable-table tr>:first-child{position:sticky;left:0;z-index:1;width:158px;box-shadow:2px 0 4px #15385314}
+.cable-field+.cable-field{margin-top:5px}
+.cable-field>span{display:block;color:#425b70;font-size:12px;font-weight:600;line-height:1.4}
+.cable-field .paper-cell{border:1px solid #c5d4df;border-radius:4px;padding:3px 5px;gap:4px}
+.cable-field .paper-cell>.paper-value{font-size:14px;font-weight:650;padding:0;min-height:0;text-align:left;line-height:1.4;font-variant-numeric:tabular-nums}
+.cable-table td:first-child .paper-value{color:#004e87}
+.cable-field .paper-cell>input[type=checkbox]{position:static;flex:none;width:17px;height:17px}
+.cable-field .paper-cell[data-checked=true]{border-color:#27835b}
+@media(max-width:480px){.cable-table tr>:first-child{position:static}}
 .mdb-review-comparison[data-review-layout=paper] .verification-row-tools{display:flex;gap:8px;flex-wrap:wrap}
 .mdb-review-comparison[data-review-layout=paper] .verification-row-tools>div{flex:1}
 .mdb-review-comparison[data-review-layout=paper] .verification-row-tools strong{width:auto}

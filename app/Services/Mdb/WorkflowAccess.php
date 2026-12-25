@@ -68,7 +68,7 @@ class WorkflowAccess
             && (int) $batch->entry_assigned_to !== (int) $user->id) {
             return false;
         }
-        if ($batch->verification_assigned_to && $user->hasRole('survey_data_verifier') && in_array($ability, ['view', 'surveyVerify'], true)
+        if ($batch->survey_status !== 'awaiting_verification' && $batch->verification_assigned_to && $user->hasRole('survey_data_verifier') && in_array($ability, ['view', 'surveyVerify'], true)
             && (int) $batch->verification_assigned_to !== (int) $user->id) {
             return false;
         }
@@ -108,7 +108,9 @@ class WorkflowAccess
         }
         if ($user->hasRole('survey_data_verifier')) {
             return $query->where(function (Builder $scope) use ($user): void {
-                $scope->where('verification_assigned_to', $user->id)
+                $scope->where(function (Builder $pending): void {
+                    $pending->where('staged_workflow', true)->where('survey_status', 'awaiting_verification');
+                })->orWhere('verification_assigned_to', $user->id)
                     ->orWhere(function (Builder $legacy) use ($user): void {
                         $legacy->whereNull('verification_assigned_to')->where(function (Builder $teams) use ($user): void {
                             $teams->whereHas('surveyTeam.members', fn (Builder $members) => $members->where('users.id', $user->id))
@@ -151,6 +153,11 @@ class WorkflowAccess
             if ($ability === 'surveyVerify') {
                 abort_if(in_array($user->id, $batch->entry_actor_ids ?? [], true), 403, 'Entry contributors cannot verify their survey.');
             }
+            if ($this->reviewing($user, $batch)) {
+                $lock = $this->reviewLock($user, $batch);
+                abort_unless($lock->get() || $lock->refresh() || $lock->isOwnedByCurrentProcess(), 423,
+                    'Another verifier is reviewing this batch. Please try again later.');
+            }
             if (in_array($ability, ['process', 'verify', 'export', 'generate', 'prepare'], true)) {
                 $ready = $batch->survey_status === 'approved';
                 if (! $ready && in_array($ability, ['export', 'generate', 'prepare'], true)) {
@@ -161,6 +168,18 @@ class WorkflowAccess
                 abort_unless($ready, 403, 'Approve the selected transformer before MDB generation.');
             }
         }
+    }
+
+    public function reviewing(User $user, SurveyBatch $batch): bool
+    {
+        return $batch->staged_workflow && $batch->survey_status === 'awaiting_verification'
+            && $user->hasRole('survey_data_verifier') && ! $user->hasRole('super_admin')
+            && ! in_array($user->id, $batch->entry_actor_ids ?? [], true);
+    }
+
+    public function reviewLock(User $user, SurveyBatch $batch): \Illuminate\Cache\Lock
+    {
+        return \Illuminate\Support\Facades\Cache::lock("survey-review:{$batch->id}", 120, (string) $user->id);
     }
 
     public function authorizeReviewChecks(User $user, SurveyBatch $batch): void

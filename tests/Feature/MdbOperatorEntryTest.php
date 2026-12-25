@@ -1837,7 +1837,7 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(0, app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['approved']);
     }
 
-    public function test_individual_approval_keeps_verifier_assignment_and_separation_of_duties(): void
+    public function test_shared_verification_queue_enforces_exclusive_access_and_separation_of_duties(): void
     {
         [, $operator, $verifier, $creator] = $this->individualApprovalBatch();
         foreach ([$operator, $creator] as $actor) {
@@ -1849,7 +1849,21 @@ class MdbOperatorEntryTest extends TestCase
         $this->approveIndividual($this->transformer)->assertForbidden();
         $assigned = User::factory()->create(['role' => UserRole::SurveyDataVerifier]);
         $this->batch->update(['entry_actor_ids' => [$operator->id], 'verification_assigned_to' => $assigned->id]);
-        $this->approveIndividual($this->transformer)->assertForbidden();
+        $review = route('mdb-workflow.review', $this->batch);
+        $this->get($review)->assertOk()->assertSee('Release batch');
+        $this->actingAs($assigned)->get(route('mdb-workflow.index', ['queue' => 'survey_verification']))
+            ->assertOk()->assertSee('Batch #'.$this->batch->id);
+        $this->get($review)->assertStatus(423);
+        $this->approveIndividual($this->transformer)->assertStatus(423);
+        $this->travel(90)->seconds();
+        $this->actingAs($verifier)->post(route('mdb-workflow.review.renew', $this->batch))->assertNoContent();
+        $this->travel(40)->seconds();
+        $this->actingAs($assigned)->get($review)->assertStatus(423);
+        $this->travel(121)->seconds();
+        $this->get($review)->assertOk();
+        $this->actingAs($verifier)->get($review)->assertStatus(423);
+        $this->actingAs($assigned)->post(route('mdb-workflow.review.leave', $this->batch))->assertRedirect();
+        $this->actingAs($verifier)->get($review)->assertOk();
         $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
     }
 

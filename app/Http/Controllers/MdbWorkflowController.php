@@ -338,6 +338,21 @@ class MdbWorkflowController extends Controller
         return to_route('mdb-workflow.index')->with('success', 'PDF data entry Batch #'.$batch->id.' was permanently deleted.');
     }
 
+    public function renewReview(Request $request, SurveyBatch $batch)
+    {
+        abort_unless($this->access->reviewing($request->user(), $batch), 409);
+        $this->access->authorize($request->user(), $batch, 'surveyVerify');
+
+        return response()->noContent();
+    }
+
+    public function leaveReview(Request $request, SurveyBatch $batch)
+    {
+        $this->access->reviewLock($request->user(), $batch)->release();
+
+        return to_route('mdb-workflow.index', ['queue' => 'survey_verification']);
+    }
+
     public function review(Request $request, SurveyBatch $batch)
     {
         $this->access->authorize($request->user(), $batch);
@@ -862,6 +877,10 @@ class MdbWorkflowController extends Controller
 
             return ['approval' => $approval, 'transformer_code' => $approvedTransformer?->code];
         });
+
+        if ($data['action'] === 'return' || ($data['action'] === 'approve' && $decisionResult['approval']['complete'])) {
+            $this->access->reviewLock($request->user(), $batch)->release();
+        }
 
         $message = match ($data['action']) {
             'submit' => 'Submitted for verification. Survey data is locked until returned for correction.',

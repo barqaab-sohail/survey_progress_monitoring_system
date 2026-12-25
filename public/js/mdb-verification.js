@@ -42,6 +42,89 @@ export function initializeVerification(boot, root = document) {
             <input type="checkbox" data-review-key="${esc(field.key)}" aria-label="Checked ${esc(field.label)}" title="Check ${esc(field.label)}" ${done ? 'checked' : ''} ${!boot.can_correct || busy ? 'disabled' : ''}>
         </div>`;
     }
+    let cableView = 'pole';
+    let cablePairIndex = null;
+
+    function cableTable({row, pair}) {
+        const cables = new Map();
+        for (const field of row.fields) {
+            if (field.group !== 'Service cables') continue;
+            const [, id, path] = field.path.split('.');
+            if (!cables.has(id)) cables.set(id, new Map());
+            cables.get(id).set(path, field);
+        }
+        if (cableView === 'page') {
+            for (const [id, fields] of cables) {
+                if (!sourceId || String(fields.get('source_pdf_id')?.value) !== String(sourceId)
+                    || Number(fields.get('source_page')?.value) !== Number(sourcePage)) {
+                    cables.delete(id);
+                }
+            }
+        }
+        if (!cables.size) return '';
+        const columns = [
+            ['Meter waypoint', 'composite_identifier'],
+            ['Consumer', 'consumer_number', 'category'],
+            ['Connection', 'phase', 'conductor_code'],
+            ['Identifiers', 'consumer_reference', 'meter_number'],
+            ['Length', 'measured_length_m', 'length_evidence'],
+            ['PDF', 'source_pdf_id', 'source_page', 'source_row'],
+            ['Location', 'latitude', 'longitude'],
+            ['Remarks', 'remarks']
+        ];
+        if ([...cables.values()].some(fields => fields.has('phase_exception'))) {
+            columns.push(['Supply exception', 'phase_exception', 'phase_exception_reason']);
+        }
+        const rows = [...cables.values()].map(fields => {
+            const cells = columns.map(([, ...paths]) => {
+                const values = paths.map(path => fields.get(path)).filter(Boolean).map(field => {
+                    const label = field.label.replace(/^Meter \S+ /, '');
+                    return `<div class="cable-field"><span>${esc(label)}</span>${paperCell(field)}</div>`;
+                });
+                return `<td>${values.join('')}</td>`;
+            });
+            return `<tr>${cells.join('')}</tr>`;
+        });
+        const pole = `Pair ${pair.number}, E pole ${esc(row.data.waypoint_reference)}`;
+        return `<h4>${pole}</h4>
+            <div class="cable-scroll" tabindex="0" role="region" aria-label="Service cables for ${pole}">
+                <table class="cable-table" aria-label="${pole}">
+                    <thead><tr>${columns.map(([label]) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+                    <tbody>${rows.join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    function renderCables() {
+        const poles = state.pairs.map((pair, index) => ({pair, index, row: pair.rows.E}))
+            .filter(({row}) => row?.fields.some(field => field.group === 'Service cables'));
+        if (!poles.length) {
+            const message = state.can_view_service_cables === false
+                ? 'Your account does not have access to service cable records.'
+                : 'No service cable entries are saved against the E poles of this transformer. Check the selected transformer or return the survey for correction if cables are missing.';
+            return `<section class="cable-review" id="verification-cable-list" tabindex="-1">
+                <h3>Consumer service cables</h3><p>${message}</p></section>`;
+        }
+
+        const selected = poles.find(pole => pole.index === (cablePairIndex ?? pairIndex)) ?? poles[0];
+        const byPage = cableView === 'page';
+        const tables = byPage ? poles.map(cableTable).join('') : cableTable(selected);
+        return `<section class="cable-review" id="verification-cable-list" tabindex="-1">
+            <h3>Consumer service cables</h3>
+            <div class="cable-filters">
+                <label>Show <select data-cable-view>
+                    <option value="pole" ${byPage ? '' : 'selected'}>All cables for this pole</option>
+                    <option value="page" ${byPage ? 'selected' : ''}>Current PDF page</option>
+                </select></label>
+                ${byPage ? `<strong>PDF page ${esc(sourcePage)}</strong>` : `<label>Pole <select data-cable-pole>
+                    ${poles.map(pole => `<option value="${pole.index}" ${pole === selected ? 'selected' : ''}>Pair ${pole.pair.number}, E pole ${esc(pole.row.data.waypoint_reference)}</option>`).join('')}
+                </select></label>`}
+            </div>
+            <p>Check each cable against the PDF and GPX. Return the survey for correction if a meter record needs changing.</p>
+            ${tables || '<p>No cables recorded on this PDF page. Select “All cables for this pole” to review the full list.</p>'}
+        </section>`;
+    }
+
     function render() {
         checked = new Set(state.checked);
         if(pairIndex >= state.pairs.length) pairIndex = Math.max(0,state.pairs.length - 1);
@@ -68,10 +151,9 @@ export function initializeVerification(boot, root = document) {
         $('empty').hidden=sheet.rows.length>0;
         $('empty').textContent='No S/E rows for this transformer have been entered on the displayed PDF page.';
         $('sheet-references').innerHTML=`<details><summary>Source references for the displayed rows</summary>${sheet.rows.map(({row,pair})=>`<div class="paper-source-reference"><strong>Pair ${pair.number} ${row.designation}</strong>${row.fields.filter(field=>['source_pdf_id','source_page','gpx_source_id'].includes(field.path)).map(field=>`<span><small>${esc(field.label)}</small>${paperCell(field)}</span>`).join('')}</div>`).join('')}</details>`;
-        const meterRows = sheet.rows.filter(({row}) => row.fields.some(field => field.group === 'Service cables'));
         const registryFields = state.header.fields.filter(field => field.group === 'Reference verification');
         if(registryFields.length) $('sheet-references').innerHTML += `<section><h3>Transformer reference verification</h3><div class="entry-fields">${registryFields.map(field => `<div><small>${esc(field.label)}</small>${paperCell(field)}</div>`).join('')}</div></section>`;
-        if (meterRows.length) $('sheet-references').innerHTML += `<section><h3>Consumer service cables</h3><p>Check these meter connections against their source PDF and GPX. Return the survey for entry correction if a meter record needs changing.</p>${meterRows.map(({row,pair}) => `<h4>Pair ${pair.number}, E pole ${esc(row.data.waypoint_reference)}</h4><div class="entry-fields">${row.fields.filter(field => field.group === 'Service cables').map(field => `<div><small>${esc(field.label)}</small>${paperCell(field)}</div>`).join('')}</div>`).join('')}</section>`;
+        $('sheet-references').insertAdjacentHTML('beforeend', renderCables());
         for(const designation of ['S','E']) {
             const row = pair()?.rows[designation];
             $(designation.toLowerCase()+'-page').textContent = row ? `PDF page ${row.data.source_page || 'not recorded'}` : 'Row not entered';
@@ -206,12 +288,18 @@ export function initializeVerification(boot, root = document) {
         } catch(error) {errorBox($('editor-errors'),error);} finally {busy=false;$('save-correction').disabled=false;$('cancel-correction').disabled=false;render();}
     });
     $('workspace').addEventListener('change',event=>{
+        if (event.target.matches('[data-cable-view], [data-cable-pole]')) {
+            if (event.target.matches('[data-cable-view]')) cableView = event.target.value;
+            else cablePairIndex = Number(event.target.value);
+            event.target.closest('.cable-review').outerHTML = renderCables();
+            return;
+        }
         const key=event.target.dataset.reviewKey;
         if(key){const field=allFields().find(field=>field.key===key);if(field)mark([field],event.target.checked);}
     });
     $('workspace').addEventListener('click',event=>{
         const selected=event.target.closest('[data-select-pair]');
-        if(selected && !busy){pairIndex=Number(selected.dataset.selectPair);render();return;}
+        if(selected && !busy){pairIndex=Number(selected.dataset.selectPair);cablePairIndex=null;render();return;}
         const correction = event.target.closest('[data-correct-key]');
         if (correction) {
             const key = correction.dataset.correctKey;
@@ -236,6 +324,7 @@ export function initializeVerification(boot, root = document) {
     function changePair(index){
         if(busy)return;
         pairIndex=index;
+        cablePairIndex=null;
         const row=pair()?.rows.S || pair()?.rows.E;
         if(row){sourceId=row.data.source_pdf_id;sourcePage=row.data.source_page;}
         render();showPage(row);
@@ -259,6 +348,12 @@ export function initializeVerification(boot, root = document) {
     $('refresh').addEventListener('click',async()=>{
         if(busy)return;busy=true;
         try {state=await api(boot.state_url);$('errors').hidden=true;$('message').textContent='Saved values and checks refreshed.';} catch(error){errorBox($('errors'),error);} finally {busy=false;render();}
+    });
+    $('cables')?.addEventListener('click', () => {
+        cableView = 'pole';
+        $('cable-list').outerHTML = renderCables();
+        $('cable-list').focus({preventScroll: true});
+        $('cable-list').scrollIntoView({block: 'start'});
     });
     render();
     if(complete(state.header.fields))$('header').open=false;

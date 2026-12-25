@@ -34,6 +34,58 @@ test('transformer approval progress updates after a correction without changing 
     dom.window.close(); delete globalThis.window; delete globalThis.document;
 });
 
+test('cables remain visible across PDF pages and filter by their own PDF and page', async () => {
+    const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const html = await fs.readFile('tmp/mdb-entry-qa/operator-review.html', 'utf8');
+    const dom = new JSDOM(html, {url: 'http://localhost/mdb-workflow/1/review', runScripts: 'outside-only'});
+    const d = dom.window.document;
+    dom.window.eval([...d.scripts].find(script => script.textContent.includes('window.mdbVerificationBoot')).textContent);
+    const boot = dom.window.mdbVerificationBoot;
+    boot.source_urls = {10: 'first.pdf', 11: 'second.pdf'};
+    d.getElementById('verification-table').insertAdjacentHTML('afterend', '<button type="button" id="verification-cables">Show service cables</button>');
+    dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+    const pole = boot.pairs[0].rows.E;
+    pole.data.source_pdf_id = 10;
+    pole.data.source_page = 1;
+    for (const [id, pdf, page] of [[1,10,1], [2,10,2], [3,10,3], [4,11,2]]) {
+        for (const [name, value] of Object.entries({source_pdf_id:pdf, source_page:page, composite_identifier:'WP'+id})) {
+            const path = 'service_cables.'+id+'.'+name;
+            pole.fields.push({path, label:name, value, key:path, group:'Service cables', editable:false});
+        }
+    }
+    Object.assign(globalThis, {window: dom.window, document: d});
+    initializeVerification(boot);
+    const turn = (page, url = 'first.pdf') => d.dispatchEvent(new dom.window.CustomEvent('verification:pdf-current', {detail:{page,url}}));
+    const rows = () => [...d.querySelectorAll('.cable-table tbody tr')].map(row => row.cells[0].querySelector('.paper-value').textContent);
+    const setView = value => {
+        const select = d.querySelector('[data-cable-view]');
+        select.value = value;
+        select.dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+    };
+    turn(2);
+    assert.equal(rows().length, 4);
+    turn(3);
+    assert.equal(rows().length, 4);
+    setView('page');
+    assert.deepEqual(rows(), ['WP3']);
+    turn(2);
+    assert.deepEqual(rows(), ['WP2']);
+    turn(2, 'second.pdf');
+    assert.deepEqual(rows(), ['WP4']);
+    turn(4);
+    assert.match(d.querySelector('.cable-review').textContent, /No cables recorded/);
+    d.getElementById('verification-cables').click();
+    assert.equal(d.activeElement.id, 'verification-cable-list');
+    assert.equal(rows().length, 4);
+    pole.fields = pole.fields.filter(field => field.group !== 'Service cables');
+    turn(5);
+    assert.match(d.querySelector('.cable-review').textContent, /No service cable entries/);
+    boot.can_view_service_cables = false;
+    turn(6);
+    assert.match(d.querySelector('.cable-review').textContent, /does not have access/);
+    dom.window.close();
+});
+
 test('entry operator can check a draft and the save-review form remains visible', async () => {
     const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
     const html = await fs.readFile('tmp/mdb-entry-qa/operator-review.html', 'utf8');
@@ -43,6 +95,10 @@ test('entry operator can check a draft and the save-review form remains visible'
     const boot = dom.window.mdbVerificationBoot;
     boot.pairs[0].rows.E.fields.push({path:'service_cables.1.composite_identifier',label:'Meter waypoint',value:'02081026026',
         key:'row.meter.composite_identifier',hash:'meter-check',group:'Service cables',editable:false});
+    for (const [id, phase] of [[1, 'R'], [2, 'Y']]) {
+        boot.pairs[0].rows.E.fields.push({path:`service_cables.${id}.phase`, label:`Meter ${id} Recorded phase`,
+            value:phase, key:`row.meter.${id}.phase`, hash:'meter-check', group:'Service cables', editable:false});
+    }
     assert.equal(boot.can_correct, true);
     assert.match(boot.header_url, /\/entry-headers\//);
     assert.match(boot.row_url, /\/transformers\/\d+\/rows\/$/);
@@ -54,6 +110,10 @@ test('entry operator can check a draft and the save-review form remains visible'
     };
     initializeVerification(boot);
     assert.match(d.getElementById('verification-sheet-references').textContent,/02081026026/);
+    const cables = d.querySelectorAll('.cable-table tbody tr');
+    assert.equal(cables.length, 2);
+    assert.equal(cables[0].querySelectorAll('[data-review-key]').length, 2);
+    assert.equal(cables[1].querySelector('[data-review-key]').dataset.reviewKey, 'row.meter.2.phase');
     const confirmation = d.getElementById('operator-review-confirmation');
     assert.ok(confirmation.querySelector('[name="confirmed"]'));
     assert.equal(confirmation.closest('[hidden]'), null);
