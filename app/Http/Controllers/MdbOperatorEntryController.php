@@ -40,6 +40,13 @@ class MdbOperatorEntryController extends Controller
 
     public function save(Request $request, SurveyBatch $batch, NetworkTransformer $transformer, ?EntryRow $row = null)
     {
+        $this->persistRow($request, $batch, $transformer, $row);
+
+        return response()->json($this->entries->editorData($batch->fresh()));
+    }
+
+    public function persistRow(Request $request, SurveyBatch $batch, NetworkTransformer $transformer, ?EntryRow $row = null, bool $withinPair = false): void
+    {
         $this->authorizeEntry($request, $batch);
         abort_unless($transformer->batch_id === $batch->id && (! $row || $row->transformer_id === $transformer->id), 404);
         $rules = ['revision' => 'required|integer', 'client_uuid' => 'required|uuid', 'save_uuid' => 'required|uuid',
@@ -172,7 +179,7 @@ class MdbOperatorEntryController extends Controller
             throw ValidationException::withMessages(['pv_details' => 'This row exceeds the 256 KB entry limit.']);
         }
         $hash = $this->snapshots->hash($data + (! empty($validated['pdf_progress_row_id']) ? ['pdf_progress_row_id' => $validated['pdf_progress_row_id']] : []));
-        DB::transaction(function () use ($request, $batch, $transformer, $row, $validated, $data, $hash) {
+        DB::transaction(function () use ($request, $batch, $transformer, $row, $validated, $data, $hash, $withinPair) {
             $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
             $existing = $row ? $transformer->entryRows()->findOrFail($row->id) : $transformer->entryRows()->where('client_uuid', $validated['client_uuid'])->first();
             $this->assertCustomerPhases($transformer, $existing, $data);
@@ -233,7 +240,9 @@ class MdbOperatorEntryController extends Controller
                 }
             }
             $old = $existing?->surveyData() ?? [];
-            $this->invalidateEntry($request, $locked);
+            if (! $withinPair) {
+                $this->invalidateEntry($request, $locked);
+            }
             $values = $data + ['client_uuid' => $validated['client_uuid'], 'save_uuid' => $validated['save_uuid'], 'save_hash' => $hash];
             if (($data['identity_version'] ?? null) == 2) {
                 $values['entry_sequence'] = $existing?->entry_sequence ?? ((int) $locked->transformers()->withMax('entryRows', 'entry_sequence')->get()->max('entry_rows_max_entry_sequence') + 1);
@@ -261,11 +270,11 @@ class MdbOperatorEntryController extends Controller
                     'service_cables' => $transformer->serviceCables()->get()->map->surveyData()->all(),
                 ], $locked->waypoints()->get()->toArray(), $locked->sources()->get()->toArray());
             }
-            $locked->increment('revision');
+            if (! $withinPair) {
+                $locked->increment('revision');
+            }
             $this->audit->record($request->user(), $request->attributes->get('mdb_verifier_correction') ? 'mdb.verifier_row_corrected' : 'mdb.entry_row_saved', $record, $old, $record->fresh()->surveyData(), $request->input('correction_reason'));
         });
-
-        return response()->json($this->entries->editorData($batch->fresh()));
     }
 
     private function assertNextRow(NetworkTransformer $transformer, array $data): void

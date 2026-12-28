@@ -66,6 +66,7 @@ Route::middleware(['auth', 'active'])->prefix('mdb-workflow')->name('mdb-workflo
     Route::get('/{batch}/verification/{transformer}', [MdbSurveyReviewController::class, 'state'])->name('verification.state');
     Route::post('/{batch}/verification/{transformer}/checks', [MdbSurveyReviewController::class, 'check'])->name('verification.check');
     Route::put('/{batch}/verification/{transformer}/header', [MdbSurveyReviewController::class, 'header'])->name('verification.header');
+    Route::post('/{batch}/verification/{transformer}/connections', [MdbSurveyReviewController::class, 'connections'])->name('verification.connections');
     Route::put('/{batch}/verification/{transformer}/rows/{row}', [MdbSurveyReviewController::class, 'row'])->name('verification.row');
     Route::get('/{batch}/entry-data', [MdbOperatorEntryController::class, 'data'])->name('entry.data');
     Route::get('/{batch}/entry-corrections', [\App\Http\Controllers\MdbEntryCorrectionController::class, 'index'])->name('entry-corrections.index');

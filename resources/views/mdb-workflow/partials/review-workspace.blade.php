@@ -35,6 +35,38 @@
         <button type="button" class="btn btn-primary" id="verification-cables" aria-controls="verification-cable-list">Show service cables</button>
         <small>Review checks are saved for your account. Correcting a header or row clears its checks until you review the updated values.</small>
     </div>
+    @if($canCorrect)
+    <dialog id="verification-addition" class="verification-editor" aria-labelledby="verification-addition-title">
+        <form id="verification-addition-form">
+            <h2 id="verification-addition-title"></h2>
+            <p id="verification-addition-origin"></p>
+            <div id="verification-addition-fields" class="verification-editor-fields"></div>
+            <label class="verification-reason">Reason for correction
+                <textarea required minlength="5" maxlength="4000" rows="2" id="verification-addition-reason"></textarea>
+            </label>
+            <p id="verification-addition-errors" role="alert" class="text-danger" hidden></p>
+            <div class="verification-tools">
+                <button type="button" class="btn btn-light" id="verification-addition-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="verification-addition-save">Save</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="verification-connection" class="verification-editor" aria-labelledby="verification-connection-title">
+        <form id="verification-connection-form">
+            <h2 id="verification-connection-title"></h2>
+            <p id="verification-connection-detail"></p>
+            <label class="verification-reason">Destination E pole
+                <select required class="form-select" id="verification-connection-target"></select>
+            </label>
+            <label class="verification-reason">Reason for correction
+                <textarea rows="3" required minlength="5" maxlength="4000" class="form-control" id="verification-connection-reason"></textarea>
+            </label>
+            <p id="verification-connection-errors" role="alert" class="text-danger" hidden></p>
+            <div class="verification-tools"><button type="button" class="btn btn-light" id="verification-connection-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="verification-connection-save">Save</button></div>
+        </form>
+    </dialog>
+    @endif
     <dialog id="verification-editor" class="verification-editor">
         <form id="verification-edit-form" novalidate>
             <h2 id="verification-editor-title"></h2><p class="mdb-note">Enter the values shown on the PDF. Changes are recorded in the action history.</p>
@@ -47,6 +79,6 @@
 </section>
 @push('styles')<link rel="stylesheet" href="{{ asset('css/mdb-verification.css').'?v='.filemtime(public_path('css/mdb-verification.css')) }}"><link rel="stylesheet" href="{{ asset('css/mdb-verification-sheet.css').'?v='.filemtime(public_path('css/mdb-verification-sheet.css')) }}">@endpush
 @push('scripts')
-<script>window.mdbVerificationBoot = {{ \Illuminate\Support\Js::from($reviewState + ['can_correct'=>$canReview,'state_url'=>route('mdb-workflow.verification.state',[$batch,$active]),'check_url'=>route('mdb-workflow.verification.check',[$batch,$active]),'header_url'=>$canEdit ? route('mdb-workflow.entry.headers.update',[$batch,$active]) : route('mdb-workflow.verification.header',[$batch,$active]),'row_url'=>$canEdit ? route('mdb-workflow.show',$batch).'/transformers/'.$active->id.'/rows/' : route('mdb-workflow.verification.state',[$batch,$active]).'/rows/','source_urls'=>$batch->sources->where('kind','pdf')->mapWithKeys(fn($source)=>[$source->id=>route('mdb-workflow.source',[$batch,$source])])]) }};</script>
+<script>window.mdbVerificationBoot = {{ \Illuminate\Support\Js::from($reviewState + ['can_correct'=>$canReview,'connections_url'=>$canCorrect ? route('mdb-workflow.verification.connections',[$batch,$active]) : null,'state_url'=>route('mdb-workflow.verification.state',[$batch,$active]),'check_url'=>route('mdb-workflow.verification.check',[$batch,$active]),'header_url'=>$canEdit ? route('mdb-workflow.entry.headers.update',[$batch,$active]) : route('mdb-workflow.verification.header',[$batch,$active]),'row_url'=>$canEdit ? route('mdb-workflow.show',$batch).'/transformers/'.$active->id.'/rows/' : route('mdb-workflow.verification.state',[$batch,$active]).'/rows/','source_urls'=>$batch->sources->where('kind','pdf')->mapWithKeys(fn($source)=>[$source->id=>route('mdb-workflow.source',[$batch,$source])])]) }};</script>
 <script type="module" src="{{ asset('js/mdb-verification.js').'?v='.filemtime(public_path('js/mdb-verification.js')) }}"></script>
 @endpush

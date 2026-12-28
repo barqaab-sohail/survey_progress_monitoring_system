@@ -45,6 +45,195 @@ export function initializeVerification(boot, root = document) {
     let cableView = 'pole';
     let cablePairIndex = null;
 
+    const poleLabel = item => `Pair ${item.number}, E pole ${item.rows.E.data.waypoint_reference}`;
+    function correctConnection(source, cableId, meter) {
+        const deleting = !cableId;
+        const start = source.rows.S?.data;
+        const choices = state.pairs.filter(item => {
+            if (item === source || !item.rows.E || !item.rows.S) return false;
+            const end = item.rows.E.data;
+            return !deleting || (start && (start.composite_identifier
+                ? start.composite_identifier === end.composite_identifier
+                : start.waypoint_reference === end.waypoint_reference && start.gpx_source_id === end.gpx_source_id));
+        });
+        const dialog = $('connection');
+        $('connection-title').textContent = deleting ? 'Delete extra pole' : 'Move service cable';
+        $('connection-detail').textContent = deleting
+            ? `Remove ${poleLabel(source)} and its incoming S/E pair. All attached meters, customer counts and outgoing branches will move to the upstream pole. Check the PDF and GPX before confirming.`
+            : `Move meter ${meter} from ${poleLabel(source)} with its customer. Consumer numbers will adjust to avoid duplicates.`;
+        $('connection-target').innerHTML = '<option value="">Choose the correct E pole</option>' +
+            choices.map(item => `<option value="${item.rows.E.id}">${esc(poleLabel(item))}</option>`).join('');
+        $('connection-reason').value = '';
+        $('connection-errors').hidden = choices.length > 0;
+        $('connection-errors').textContent = deleting ? 'No upstream E pole matches this S point. Check the connection before deletion.' : 'No other complete E pole is available.';
+        $('connection-save').disabled = !choices.length;
+        $('connection-save').textContent = deleting ? 'Delete pole and reconnect' : 'Move cable';
+        $('connection-form').onsubmit = async event => {
+            event.preventDefault();
+            if (busy) return;
+            const target = Number($('connection-target').value);
+            busy = true;
+            $('connection-save').disabled = true;
+            $('connection-cancel').disabled = true;
+            try {
+                state = await api(boot.connections_url, 'POST', {
+                    revision: state.revision, source_id: source.rows.E.id, target_id: target,
+                    correction_reason: $('connection-reason').value,
+                    action: deleting ? 'delete' : 'move', ...(cableId ? {cable_id: cableId} : {})
+                });
+                pairIndex = state.pairs.findIndex(item => item.rows.E?.id === target);
+                cablePairIndex = pairIndex;
+                cableView = 'pole';
+                dialog.close();
+                $('message').textContent = 'Connections saved. Review the transformer again before approval.';
+            } catch (error) {
+                errorBox($('connection-errors'), error);
+            } finally {
+                busy = false;
+                $('connection-save').disabled = false;
+                $('connection-cancel').disabled = false;
+                render();
+            }
+        };
+        dialog.oncancel = event => { if (busy) event.preventDefault(); };
+        $('connection-cancel').onclick = () => dialog.close();
+        dialog.showModal();
+    }
+
+    function addConnection(source, action) {
+        const pole = action === 'add_pole';
+        const end = source.rows.E;
+        const options = state.connection_options;
+        const dialog = $('addition');
+        const form = $('addition-form');
+        const field = path => end.fields.find(item => item.path === path);
+        const select = (name, label, items, value = '', required = true) =>
+            `<label>${esc(label)}<select name="${name}" ${required ? 'required' : ''}>
+            <option value="">${required ? 'Choose' : 'Not recorded'}</option>
+            ${Object.entries(items).map(([key, text]) => `<option value="${esc(key)}" ${String(key) === String(value) ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+        const input = (name, label, value = '', attrs = '') =>
+            `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+        const gpx = field('gpx_source_id')?.options ?? {};
+        const points = options.points.filter(point => {
+            const sameFile = String(point.source_file_id) === String(end.data.gpx_source_id);
+            if (!pole && !sameFile) return false;
+            return !sameFile || String(point.name) !== String(end.data.waypoint_reference);
+        });
+        const pointName = pole ? 'pole_waypoint_id' : 'meter_waypoint_id';
+        const codes = options.conductors;
+        const pdf = field('source_pdf_id').options;
+        const samePdf = String(sourceId) === String(end.data.source_pdf_id);
+        const page = pole || samePdf ? sourcePage : end.data.source_page;
+        const pointLabel = point => `${point.name} | ${gpx[point.source_file_id] ?? point.source_file_id} | ${point.latitude}, ${point.longitude}`;
+        $('addition-title').textContent = pole ? 'Add pole' : 'Add service cable';
+        $('addition-origin').textContent = `${pole ? 'Starting pole' : 'Connected to'}: ${poleLabel(source)}`;
+        $('addition-errors').hidden = true;
+        if (!pole) {
+            $('addition-origin').textContent += ' | PDF: ' + (pdf[end.data.source_pdf_id] || 'Missing on E row');
+        }
+        $('addition-reason').value = '';
+        $('addition-save').textContent = pole ? 'Save connected pole' : 'Save service cable';
+        $('addition-fields').innerHTML = `
+            <label>Find GPS number<input type="search" inputmode="numeric" maxlength="3" placeholder="3 digits" data-filter-point></label>
+            <label style="grid-column:span 2">${pole ? 'New E pole' : 'Meter'} GPX waypoint<select name="${pointName}" required></select></label>
+            ${pole ? `
+                ${input('group_number','Survey group',end.data.group_number,'required pattern="[0-9]{2}" maxlength="2"')}
+                ${input('row_date','Survey date',end.data.row_date,'required type="date"')}
+                ${select('source_pdf_id','Survey PDF',pdf,sourceId || end.data.source_pdf_id)}` : ''}
+            ${input('source_page','PDF page',page || end.data.source_page,'type="number" min="1" required')}
+            ${pole ? `
+                <h3 class="verification-editor-group">New pole and connecting span</h3>
+                ${select('equipment_type','Type',field('equipment_type').options,end.data.equipment_type)}
+                ${select('pole_class','Pole class',field('pole_class').options,end.data.pole_class)}
+                ${input('pole_height','Pole height (ft)',field('pole_height').value,'required type="number" min="30" step="any"')}
+                ${['R','Y','B','N'].map(key => {
+                    const path = 'conductors.' + key;
+                    const item = source.rows.S.fields.find(f => f.path === path);
+                    return select('conductors.' + key, key === 'N' ? 'Neutral' : key + ' conductor', item.options, item.value);
+                }).join('')}
+                <label><input name="intersection" type="checkbox"> Intersection</label>
+                <div style="display:contents" data-pdf-rows></div>
+            ` : `
+                ${select('category','Customer category',options.consumers)}
+                ${input('consumer_number','Consumer number at this pole',1,'type="number" min="1" required')}
+                ${select('phase','Recorded phase',Object.fromEntries(['R','Y','B','RY','RB','YB','RYB'].map(key=>[key,key])))}
+                ${select('conductor_code','Cable library code',Object.fromEntries(codes.map(code=>[code,code])),'',false)}
+                ${input('meter_number','Meter number')}
+                ${input('consumer_reference','Consumer reference')}
+                ${input('source_row','PDF row')}
+                ${input('measured_length_m','Measured length (m)','','type="number" min="0.001" step="any"')}
+                ${input('length_evidence','Length evidence')}
+                ${input('remarks','Remarks')}
+                <label><input name="phase_exception" type="checkbox"> Three-phase supply exception</label>
+                ${input('phase_exception_reason','Supply exception reason')}
+                <p class="verification-editor-group">Use a customer number within the saved count. If another customer is missing, update the count in Correct E first. Blank counts follow the saved cables.</p>
+            `}`;
+        const control = name => form.elements.namedItem(name);
+        const filter = form.querySelector('[data-filter-point]');
+        function refreshPoints() {
+            const matches = points.filter(point => String(point.name).includes(filter.value.trim()));
+            const list = control(pointName);
+            list.innerHTML = (matches.length ? '<option value="">Choose a GPX waypoint</option>' : '<option value="">No matching GPX waypoint</option>') +
+                matches.map(point => `<option value="${point.id}">${esc(pointLabel(point))}</option>`).join('');
+            if (matches.length === 1 && filter.value.length === 3) list.value = matches[0].id;
+            list.setCustomValidity(matches.length ? '' : 'Check the three-digit GPS number and uploaded GPX source.');
+        }
+        filter.oninput = refreshPoints;
+        refreshPoints();
+        if (pole) {
+            const progress = () => {
+                const rows = options.pdf_rows.filter(row => row.source_file_id == control('source_pdf_id').value && row.page == control('source_page').value);
+                const available = Object.fromEntries(rows.map(row => [row.id, 'PDF row ' + row.row_number]));
+                form.querySelector('[data-pdf-rows]').innerHTML = rows.length
+                    ? select('start_pdf_row','S row',available) + select('end_pdf_row','E row',available) : '';
+            };
+            control('source_pdf_id').onchange = control('source_page').oninput = progress;
+            progress();
+        } else {
+            control('category').onchange = () => {
+                const used = new Set();
+                for (const item of end.fields.filter(f => f.group === 'Service cables' && f.path.endsWith('.category') && f.value === control('category').value)) {
+                    const number = end.fields.find(f => f.path === item.path.replace(/category$/, 'consumer_number'));
+                    used.add(Number(number?.value));
+                }
+                let next = 1;
+                while (used.has(next)) next++;
+                control('consumer_number').value = next;
+            };
+        }
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (busy) return;
+            const body = {action, entry_row_id:end.id, revision:state.revision, correction_reason:$('addition-reason').value};
+            for (const element of form.elements) {
+                if (element.name) setPath(body, element.name, element.type === 'checkbox' ? element.checked : (element.value || null));
+            }
+            busy = true;
+            $('addition-save').disabled = $('addition-cancel').disabled = true;
+            try {
+                const updated = await api(boot.connections_url, 'POST', body);
+                pairIndex = pole ? updated.pairs.findIndex(item => item.rows.E && !state.pairs.some(old => old.rows.E?.id === item.rows.E.id))
+                    : updated.pairs.findIndex(item => item.rows.E?.id === end.id);
+                state = updated;
+                if (pairIndex < 0) pairIndex = 0;
+                cablePairIndex = pairIndex;
+                cableView = 'pole';
+                dialog.close();
+                if (pole) showPage(pair()?.rows.E);
+                $('message').textContent = (pole ? 'Connected pole saved.' : 'Service cable saved.') + ' Recheck the transformer before approval.';
+            } catch (error) {
+                errorBox($('addition-errors'),error);
+            } finally {
+                busy = false;
+                $('addition-save').disabled = $('addition-cancel').disabled = false;
+                render();
+            }
+        };
+        dialog.oncancel = event => { if (busy) event.preventDefault(); };
+        $('addition-cancel').onclick = () => dialog.close();
+        dialog.showModal();
+    }
+
     function cableTable({row, pair}) {
         const cables = new Map();
         for (const field of row.fields) {
@@ -75,7 +264,7 @@ export function initializeVerification(boot, root = document) {
         if ([...cables.values()].some(fields => fields.has('phase_exception'))) {
             columns.push(['Supply exception', 'phase_exception', 'phase_exception_reason']);
         }
-        const rows = [...cables.values()].map(fields => {
+        const rows = [...cables.entries()].map(([id, fields]) => {
             const cells = columns.map(([, ...paths]) => {
                 const values = paths.map(path => fields.get(path)).filter(Boolean).map(field => {
                     const label = field.label.replace(/^Meter \S+ /, '');
@@ -83,6 +272,9 @@ export function initializeVerification(boot, root = document) {
                 });
                 return `<td>${values.join('')}</td>`;
             });
+            if (boot.connections_url) {
+                cells[0] += `<button type="button" class="btn btn-sm btn-primary" data-move-meter="${esc(id)}" data-source-end="${row.id}" data-meter-label="${esc(fields.get('composite_identifier')?.value)}" ${busy ? 'disabled' : ''}>Move cable</button>`;
+            }
             return `<tr>${cells.join('')}</tr>`;
         });
         const pole = `Pair ${pair.number}, E pole ${esc(row.data.waypoint_reference)}`;
@@ -101,7 +293,9 @@ export function initializeVerification(boot, root = document) {
         if (!poles.length) {
             const message = state.can_view_service_cables === false
                 ? 'Your account does not have access to service cable records.'
-                : 'No service cable entries are saved against the E poles of this transformer. Check the selected transformer or return the survey for correction if cables are missing.';
+                : boot.connections_url
+                    ? 'Select a pair above and choose Add service cable to connect the first meter.'
+                    : 'No service cable entries are saved against the E poles of this transformer. Check the selected transformer or return the survey for correction if cables are missing.';
             return `<section class="cable-review" id="verification-cable-list" tabindex="-1">
                 <h3>Consumer service cables</h3><p>${message}</p></section>`;
         }
@@ -120,7 +314,7 @@ export function initializeVerification(boot, root = document) {
                     ${poles.map(pole => `<option value="${pole.index}" ${pole === selected ? 'selected' : ''}>Pair ${pole.pair.number}, E pole ${esc(pole.row.data.waypoint_reference)}</option>`).join('')}
                 </select></label>`}
             </div>
-            <p>Check each cable against the PDF and GPX. Return the survey for correction if a meter record needs changing.</p>
+            <p>Check each cable against the PDF and GPX. ${boot.connections_url ? 'Select a pair above to add a cable, or use Move cable to change its starting pole.' : 'Return the survey for correction if a meter record needs changing.'}</p>
             ${tables || '<p>No cables recorded on this PDF page. Select “All cables for this pole” to review the full list.</p>'}
         </section>`;
     }
@@ -144,6 +338,15 @@ export function initializeVerification(boot, root = document) {
             if(!row)return `<div><strong>${designation}</strong><span>Row not entered</span></div>`;
             return `<div><strong>${designation} values</strong><button type="button" class="btn btn-sm btn-light" data-review-page="${designation}">Show PDF page ${esc(row.data.source_page || '')}</button><button type="button" class="btn btn-sm btn-light" data-check-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Check ${designation} values</button><button type="button" class="btn btn-sm btn-light" data-edit-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Correct ${designation}</button></div>`;
         }).join('');
+        if (boot.connections_url && state.connection_options && pair()?.rows.E && pair().rows.S) {
+            $('row-tools').innerHTML += `<div class="verification-tools">
+                <button type="button" class="btn btn-sm btn-primary" data-add-connection="add_pole" ${busy ? 'disabled' : ''}>Add pole</button>
+                ${state.can_view_service_cables ? `<button type="button" class="btn btn-sm btn-primary" data-add-connection="add_cable" ${busy ? 'disabled' : ''}>Add service cable</button>` : ''}
+            </div>`;
+        }
+        if (boot.connections_url && pair()?.rows.E && pair().rows.S && pair().number > Math.min(...state.pairs.map(item => item.number))) {
+            $('row-tools').innerHTML += `<button type="button" class="btn btn-sm btn-danger" data-delete-pole="${pair().rows.E.id}" ${busy ? 'disabled' : ''}>Delete extra pole ${esc(pair().rows.E.data.waypoint_reference)}</button>`;
+        }
         const sheet=paperRows(state.pairs, sourceId, sourcePage, paperCell, pairIndex);
         $('values').innerHTML=sheet.html;
         const sourceName=state.header.fields.find(field=>field.path==='source_pdf_id')?.options?.[sourceId] || 'Survey PDF';
@@ -298,6 +501,18 @@ export function initializeVerification(boot, root = document) {
         if(key){const field=allFields().find(field=>field.key===key);if(field)mark([field],event.target.checked);}
     });
     $('workspace').addEventListener('click',event=>{
+        const add = event.target.closest('[data-add-connection]');
+        if (add && boot.connections_url && !busy) {
+            addConnection(pair(), add.dataset.addConnection);
+            return;
+        }
+        const connection = event.target.closest('[data-delete-pole], [data-move-meter]');
+        if (connection && boot.connections_url && !busy) {
+            const {deletePole, sourceEnd, moveMeter, meterLabel} = connection.dataset;
+            const source = state.pairs.find(item => item.rows.E?.id === Number(deletePole || sourceEnd));
+            if (source) correctConnection(source, moveMeter, meterLabel);
+            return;
+        }
         const selected=event.target.closest('[data-select-pair]');
         if(selected && !busy){pairIndex=Number(selected.dataset.selectPair);cablePairIndex=null;render();return;}
         const correction = event.target.closest('[data-correct-key]');

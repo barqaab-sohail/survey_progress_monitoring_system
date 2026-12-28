@@ -68,6 +68,61 @@ class MdbSurveyReviewController extends Controller
         return app(MdbOperatorEntryController::class)->save($request, $batch, $transformer, $row);
     }
 
+    public function connections(Request $request, SurveyBatch $batch, NetworkTransformer $transformer)
+    {
+        $this->prepare($request, $batch);
+        $data = $request->validate([
+            'revision' => 'required|integer',
+            'action' => 'required|in:move,delete,add_pole,add_cable',
+        ]);
+        if (in_array($data['action'], ['move', 'delete'], true)) {
+            $data += $request->validate([
+                'source_id' => 'required|integer',
+                'target_id' => 'required|integer|different:source_id',
+                'cable_id' => 'required_if:action,move|integer',
+            ]);
+        }
+        if ($data['action'] !== 'add_pole') {
+            abort_unless($request->user()->canViewConsumerServiceCables(), 403);
+        }
+
+        return DB::transaction(function () use ($request, $batch, $transformer, $data) {
+            $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
+            $this->prepare($request, $locked);
+            if ($locked->revision !== (int) $data['revision']) {
+                throw ValidationException::withMessages(['revision' => 'Survey changed. Refresh before correcting connections.']);
+            }
+            $network = $locked->transformers()->lockForUpdate()->findOrFail($transformer->id);
+            $correction = app(\App\Services\Mdb\PoleCorrection::class);
+            $before = $correction->snapshot($network);
+            $additions = app(\App\Services\Mdb\VerificationAdditions::class);
+            $action = match ($data['action']) {
+                'add_pole' => 'mdb.verifier_pole_added',
+                'add_cable' => 'mdb.verifier_cable_added',
+                'delete' => 'mdb.verifier_pole_deleted',
+                'move' => 'mdb.verifier_cable_moved',
+            };
+            match ($data['action']) {
+                'add_pole' => $additions->pole($request, $locked, $network),
+                'add_cable' => $additions->cable($request, $locked, $network),
+                default => $correction->apply($locked, $network, $data),
+            };
+            DB::table('mdb_review_checks')->where('transformer_id', $network->id)->delete();
+
+            $status = $locked->status;
+            app(\App\Services\Mdb\SnapshotService::class)->invalidate($locked);
+            if ($locked->staged_workflow) {
+                app(\App\Services\Mdb\TransformerApproval::class)->revoke($locked, $network->id);
+            }
+            $locked->update(['status' => $status]);
+            $locked->increment('revision');
+            app(AuditService::class)->record($request->user(), $action, $network,
+                $before, $correction->snapshot($network), $request->input('correction_reason'));
+
+            return response()->json(app(ReviewService::class)->state($locked->fresh(), $network->fresh(), $request->user()->id));
+        });
+    }
+
     private function prepare(Request $request, SurveyBatch $batch): void
     {
         app(WorkflowAccess::class)->authorizeCorrection($request->user(), $batch);

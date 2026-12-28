@@ -415,6 +415,126 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(2, $this->transformer->entryRows()->where('designation', 'E')->firstOrFail()->consumers['rs']);
     }
 
+    public static function poleCorrections(): array
+    {
+        return ['move one cable first' => [true], 'merge both cables on deletion' => [false]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('poleCorrections')]
+    public function test_verifier_can_move_a_meter_then_contract_an_extra_pole_without_losing_connections(bool $moveFirst): void
+    {
+        [$operator, $verifier] = $this->workflowActors();
+        $operator->update(['allow_consumer_service_cables' => true]);
+        $this->actingAs($operator);
+        $data = $this->serviceCableFixture();
+        $target = EntryRow::findOrFail($data['entry_row_id']);
+        $target->update(['consumers' => ['rs' => 1], 'original_entry' => ['consumer_phases' => ['rs' => ['R' => 1]]]]);
+        $this->save(['identity_version' => 2, 'pair_number' => 2, 'group_number' => '02', 'waypoint_reference' => '010']);
+        $source = $this->save(['identity_version' => 2, 'designation' => 'E', 'pair_number' => 2, 'group_number' => '02',
+            'waypoint_reference' => '002', 'consumers' => array_replace(array_fill_keys(array_keys(EntryLookups::CONSUMERS), null), ['rs' => 2])]);
+        $source->update(['original_entry' => ['consumer_phases' => ['rs' => ['R' => 2]]]]);
+        $this->gpx->waypoints()->create(['batch_id' => $this->batch->id, 'name' => '003', 'latitude' => 30.004, 'longitude' => 71.002]);
+        $branch = $this->save(['identity_version' => 2, 'pair_number' => 3, 'group_number' => '02', 'waypoint_reference' => '002']);
+        $this->save(['identity_version' => 2, 'pair_number' => 3, 'group_number' => '02', 'designation' => 'E', 'waypoint_reference' => '003']);
+        $this->transformer->update(['service_cables_enabled' => true]);
+        unset($data['revision']);
+        foreach (['026', '027', '028'] as $index => $wp) {
+            if ($index) {
+                $point = $this->gpx->waypoints()->create(['batch_id' => $this->batch->id, 'name' => $wp, 'latitude' => 30.003, 'longitude' => 71.002]);
+                $data['meter_waypoint_id'] = $point->id;
+            }
+            $this->transformer->serviceCables()->create(array_replace($data, ['entry_row_id' => $index ? $source->id : $target->id,
+                'consumer_number' => max(1, $index), 'waypoint_reference' => $wp, 'composite_identifier' => '02081026'.$wp, 'meter_number' => 'M-'.$wp]));
+        }
+        $this->batch->update(['survey_status' => 'awaiting_verification', 'status' => 'awaiting_verification']);
+        $url = route('mdb-workflow.verification.connections', [$this->batch, $this->transformer]);
+        $body = ['revision' => $this->batch->fresh()->revision, 'correction_reason' => 'Checked PDF connections',
+            'action' => 'delete', 'source_id' => $source->id, 'target_id' => $target->id];
+        $this->postJson($url, $body)->assertForbidden();
+        $this->actingAs($verifier);
+        $this->get(route('mdb-workflow.review', $this->batch))->assertOk()->assertSee('verification-connection-form', false);
+        $last = $this->transformer->serviceCables()->where('meter_number', 'M-028')->firstOrFail();
+        $last->update(['phase' => 'Y']);
+        $this->postJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('service_cables');
+        $this->assertSame($source->id, $last->fresh()->entry_row_id);
+        $this->assertSame('002', $branch->fresh()->waypoint_reference);
+        $this->assertSame(3, $this->transformer->sections()->count());
+        $last->update(['phase' => 'R']);
+        $this->postJson($url, array_replace($body, ['source_id' => $target->id, 'target_id' => $source->id]))->assertUnprocessable();
+        if ($moveFirst) {
+            $this->postJson($url, array_replace($body, ['action' => 'move', 'cable_id' => $this->transformer->serviceCables()->where('meter_number', 'M-027')->value('id')]))->assertOk();
+            $this->assertEquals(2, $target->fresh()->consumers['rs']);
+            $this->postJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('revision');
+            $body['revision'] = $this->batch->fresh()->revision;
+        }
+        $this->postJson($url, $body)->assertOk()->assertJsonCount(2, 'pairs');
+        $this->assertEquals(3, $target->fresh()->consumers['rs']);
+        $this->assertEquals(3, $target->fresh()->original_entry['consumer_phases']['rs']['R']);
+        $this->assertSame([1, 2, 3], $this->transformer->serviceCables()->where('entry_row_id', $target->id)->orderBy('consumer_number')->pluck('consumer_number')->all());
+        $this->assertSame(2, $this->transformer->sections()->count());
+        $this->assertSame('010', $branch->fresh()->waypoint_reference);
+        $this->assertSame('010', $branch->fresh()->section->start_reference);
+        $this->assertSame('003', $branch->fresh()->section->end_reference);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'mdb.verifier_pole_deleted', 'user_id' => $verifier->id]);
+    }
+
+    public function test_verifier_adds_a_connected_pair_and_first_service_cable_while_survey_is_pending(): void
+    {
+        [$operator, $verifier] = $this->workflowActors();
+        $this->actingAs($operator);
+        $meter = $this->serviceCableFixture();
+        $origin = EntryRow::findOrFail($meter['entry_row_id']);
+        $this->batch->update(['survey_status' => 'awaiting_verification', 'status' => 'awaiting_verification']);
+        $url = route('mdb-workflow.verification.connections', [$this->batch, $this->transformer]);
+        $pole = [
+            'revision' => $meter['revision'], 'action' => 'add_pole', 'entry_row_id' => $origin->id,
+            'pole_waypoint_id' => $this->gpx->waypoints()->where('name', '002')->firstOrFail()->id,
+            'group_number' => $origin->group_number, 'row_date' => $meter['row_date'],
+            'equipment_type' => 'SP', 'pole_class' => 'S', 'pole_height' => 31,
+            'conductors' => ['R' => 'ANT', 'Y' => '__none__', 'B' => '__none__', 'N' => 'ANT'],
+            'intersection' => false, 'source_pdf_id' => $this->pdf->id, 'source_page' => 1,
+            'correction_reason' => 'Missing pole on the PDF',
+        ];
+        $this->postJson($url, $pole)->assertForbidden();
+        $this->postJson($url, $meter + ['action' => 'add_cable', 'correction_reason' => 'Missing meter from PDF'])->assertForbidden();
+        $this->actingAs($verifier);
+        $state = $this->getJson(route('mdb-workflow.verification.state', [$this->batch, $this->transformer]))->assertOk();
+        $this->assertContains($pole['pole_waypoint_id'], array_column($state->json('connection_options.points'), 'id'));
+        $this->assertContains($meter['meter_waypoint_id'], array_column($state->json('connection_options.points'), 'id'));
+        $this->get(route('mdb-workflow.review', $this->batch))->assertOk()->assertSee('verification-addition-form', false);
+        $this->postJson($url, array_replace($pole, ['pole_height' => 1]))->assertUnprocessable();
+        $this->assertSame(2, $this->transformer->entryRows()->count());
+        $this->assertSame($pole['revision'], $this->batch->fresh()->revision);
+        $this->postJson($url, $pole)->assertOk()->assertJsonCount(2, 'pairs')->assertJsonPath('revision', $pole['revision'] + 1);
+        $pair = $this->transformer->entryRows()->where('pair_number', 2)->get();
+        $end = $pair->firstWhere('designation', 'E');
+        $this->assertSame($origin->composite_identifier, $pair->firstWhere('designation', 'S')->composite_identifier);
+        $this->assertSame('002', $end->waypoint_reference);
+        $this->assertSame('010', $end->section->start_reference);
+        $this->assertSame('002', $end->section->end_reference);
+        $pole['revision']++;
+        $this->postJson($url, $pole)->assertUnprocessable();
+        $body = array_replace($meter, ['action' => 'add_cable', 'entry_row_id' => $end->id,
+            'correction_reason' => 'Missing service connection from PDF']);
+        $this->postJson($url, $body)->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $body['revision'] = $pole['revision'];
+        $this->postJson($url, array_replace($body, ['phase' => 'Y']))->assertUnprocessable();
+        $this->assertFalse($this->transformer->fresh()->service_cables_enabled);
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('revision', $pole['revision'] + 1);
+        $this->assertTrue($this->transformer->fresh()->service_cables_enabled);
+        $this->assertSame($end->id, $this->transformer->serviceCables()->sole()->entry_row_id);
+        $this->assertEquals(1, $end->section->consumers()->where('category', 'rs')->value('count'));
+        $body['revision']++;
+        $this->postJson($url, $body)->assertUnprocessable();
+        $this->assertSame(1, $this->transformer->serviceCables()->count());
+        $this->assertSame($body['revision'], $this->batch->fresh()->revision);
+        $this->assertSame('awaiting_verification', $this->batch->fresh()->survey_status);
+        $this->assertNotContains($verifier->id, $this->batch->fresh()->entry_actor_ids);
+        foreach (['mdb.verifier_pole_added', 'mdb.verifier_cable_added'] as $action) {
+            $this->assertDatabaseHas('audit_logs', ['action' => $action, 'user_id' => $verifier->id]);
+        }
+    }
+
     private function serviceCableFixture(): array
     {
         $this->save(['identity_version' => 2]);

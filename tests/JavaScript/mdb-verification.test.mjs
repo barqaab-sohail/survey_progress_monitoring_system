@@ -216,3 +216,118 @@ test('verifier checks values, collapses the checked header, opens row PDF pages 
     assert.equal($('header-values').querySelectorAll('[data-correct-key]').length,0);
     dom.window.close();delete globalThis.window;delete globalThis.document;
 });
+
+test('verifier can choose an empty E pole for a cable and only the upstream pole for deletion', async () => {
+    const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const html = await fs.readFile('tmp/mdb-entry-qa/verifier-workspace.html', 'utf8');
+    const dom = new JSDOM(html, {url:'http://localhost/review', runScripts:'outside-only'});
+    const d = dom.window.document;
+    dom.window.eval([...d.scripts].find(script => script.textContent.includes('window.mdbVerificationBoot')).textContent);
+    const boot = dom.window.mdbVerificationBoot;
+    const template = await fs.readFile('resources/views/mdb-workflow/partials/review-workspace.blade.php', 'utf8');
+    if (!d.querySelector('#verification-connection')) {
+        d.body.insertAdjacentHTML('beforeend', template.match(/<dialog id="verification-connection"[\s\S]*?<\/dialog>/)[0]);
+    }
+    const dialog = d.querySelector('#verification-connection');
+    dialog.showModal = () => dialog.open = true;
+    dialog.close = () => dialog.open = false;
+    boot.connections_url = '/connections';
+    boot.pairs = [boot.pairs[0], structuredClone(boot.pairs[0])];
+    const [first, extra] = boot.pairs;
+    extra.number = 2;
+    extra.rows.S.id = 200;
+    extra.rows.E.id = 201;
+    extra.rows.S.data = structuredClone(first.rows.E.data);
+    extra.rows.E.data.waypoint_reference = '013';
+    extra.rows.E.fields.push({path:'service_cables.44.composite_identifier', label:'Meter waypoint', value:'08141126014',
+        key:'row.meter.44', hash:'meter', group:'Service cables', editable:false});
+    Object.assign(globalThis, {window:dom.window,document:d});
+    let posted;
+    globalThis.fetch = async (url, options) => {
+        assert.equal(url, '/connections');
+        posted = JSON.parse(options.body);
+        return {ok:true,json:async () => ({...boot, pairs:[first], revision:boot.revision+1})};
+    };
+    initializeVerification(boot);
+    assert.equal(d.querySelector('[data-delete-pole]'), null);
+    d.querySelector('[data-move-meter]').click();
+    assert.match(dialog.textContent, /08141126014/);
+    assert.equal(d.querySelector('#verification-connection-target').options[1].value, String(first.rows.E.id));
+    d.querySelector('#verification-connection-cancel').click();
+    d.querySelector('#verification-next').click();
+    d.querySelector('[data-delete-pole]').click();
+    d.querySelector('#verification-connection-target').value = String(first.rows.E.id);
+    d.querySelector('#verification-connection-reason').value = 'PDF shows one pole';
+    d.querySelector('#verification-connection-save').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(posted.action, 'delete');
+    assert.equal(posted.source_id, 201);
+    assert.equal(posted.target_id, first.rows.E.id);
+    assert.equal(dialog.open, false);
+    assert.equal(d.querySelector('[data-delete-pole]'), null);
+});
+
+test('pending verifier records a pole and its first cable from the selected pair', async () => {
+    const {JSDOM} = await import('../../tmp/mdb-entry-qa/node_modules/jsdom/lib/api.js');
+    const html = await fs.readFile('tmp/mdb-entry-qa/verifier-workspace.html', 'utf8');
+    const dom = new JSDOM(html, {url:'http://localhost/review', runScripts:'outside-only'});
+    const d = dom.window.document;
+    dom.window.eval([...d.scripts].find(script => script.textContent.includes('window.mdbVerificationBoot')).textContent);
+    const boot = dom.window.mdbVerificationBoot;
+    const template = await fs.readFile('resources/views/mdb-workflow/partials/review-workspace.blade.php', 'utf8');
+    if (!d.querySelector('#verification-addition')) {
+        d.body.insertAdjacentHTML('beforeend', template.match(/<dialog id="verification-addition"[\s\S]*?<\/dialog>/)[0]);
+    }
+    const dialog = d.querySelector('#verification-addition');
+    dialog.showModal = () => dialog.open = true;
+    dialog.close = () => dialog.open = false;
+    boot.connections_url = '/connections';
+    boot.can_view_service_cables = true;
+    boot.pairs = [boot.pairs[0]];
+    const first = boot.pairs[0];
+    const end = first.rows.E;
+    boot.connection_options = {consumers:{rs:'Residential'},conductors:['ANT'],pdf_rows:[],
+        points:['012','014'].map((name,index)=>({id:50+index,name,source_file_id:end.data.gpx_source_id,latitude:30,longitude:71}))};
+    Object.assign(globalThis, {window:dom.window,document:d});
+    let posted;
+    globalThis.fetch = async (url, options) => {
+        posted = JSON.parse(options.body);
+        const second = structuredClone(first);
+        second.number = 2;
+        second.rows.E.id = 321;
+        second.rows.E.data.waypoint_reference = '012';
+        return {ok:true,json:async () => ({...boot, pairs:[first,second], revision:posted.revision+1})};
+    };
+    initializeVerification(boot);
+    const form = d.querySelector('#verification-addition-form');
+    const control = name => form.elements.namedItem(name);
+    const submit = async () => {
+        d.querySelector('#verification-addition-reason').value = 'Missing PDF record';
+        form.dispatchEvent(new dom.window.Event('submit', {cancelable:true}));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    d.querySelector('[data-add-connection="add_pole"]').click();
+    assert.equal(dialog.open,true);
+    control('pole_waypoint_id').value = '50';
+    await submit();
+    assert.equal(posted.entry_row_id,end.id);
+    assert.equal(posted.action,'add_pole');
+    assert.equal(posted.pole_waypoint_id,'50');
+    assert.ok(Object.hasOwn(posted.conductors,'N'));
+    assert.equal(dialog.open,false);
+    d.querySelector('[data-add-connection="add_cable"]').click();
+    assert.match(dialog.textContent,/012/);
+    control('meter_waypoint_id').value = '51';
+    control('phase').value = 'R';
+    control('category').value = 'rs';
+    await submit();
+    assert.equal(posted.action,'add_cable');
+    assert.equal(posted.entry_row_id,321);
+    assert.equal(posted.meter_waypoint_id,'51');
+    assert.equal(posted.consumer_number,'1');
+    assert.equal(posted.phase,'R');
+    assert.equal(dialog.open,false);
+    dom.window.close();
+    delete globalThis.window;
+    delete globalThis.document;
+});

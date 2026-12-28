@@ -2,6 +2,7 @@
 
 namespace App\Services\Mdb;
 
+use App\Models\Mdb\PdfRow;
 use App\Models\Mdb\NetworkTransformer;
 use App\Models\Mdb\SurveyBatch;
 use Illuminate\Support\Facades\DB;
@@ -130,10 +131,31 @@ class ReviewService
         $all = collect($header['fields'])->concat(collect($pairs)->flatMap(fn ($pair) => collect($pair['rows'])->flatMap(fn ($row) => $row['fields'])));
         $checked = $all->filter(fn ($field) => ($checks[$field['key']] ?? null) === $field['hash'])->pluck('key')->values()->all();
 
+        $canConnect = auth()->user() && app(WorkflowAccess::class)->allowsForBatch(auth()->user(), $batch, 'surveyVerify');
+
         return ['batch_id'=>$batch->id,'transformer_id'=>$transformer->id,'revision'=>$batch->revision,'header'=>$header,'pairs'=>$pairs,
+            'connection_options' => $canConnect ? $this->connectionOptions($batch, $pdfs, $gpx, $canViewCables) : null,
             'can_view_service_cables' => $canViewCables,
             'transformer_approvals' => $batch->staged_workflow ? app(TransformerApproval::class)->state($batch) : null,
             'checked'=>$checked,'total'=>$all->count(), 'issues'=>array_values(array_filter(app(EntryService::class)->issues($batch), fn ($issue) => $issue['transformer_id'] === $transformer->id)), 'entry_settings'=>app(SurveyWaypoint::class)->settings($batch->project_id)];
+    }
+
+    private function connectionOptions(SurveyBatch $batch, array $pdfs, array $gpx, bool $canViewCables): array
+    {
+        $ready = array_intersect_key($gpx, $batch->sources->where('status', 'ready')->keyBy('id')->all());
+        $identity = app(SurveyWaypoint::class);
+
+        return [
+            'consumers' => EntryLookups::CONSUMERS,
+            'conductors' => $canViewCables ? ApprovedWarehouse::conductors() : [],
+            'points' => $batch->waypoints->filter(fn ($point) => isset($ready[$point->source_file_id])
+                && ! $point->generation_input_id && ! $point->gpx_waypoint_id
+                && preg_match('/^\d{3}$/D', (string) $point->name)
+                && $identity->validCoordinates($point->toArray()))
+                ->map->only(['id', 'name', 'source_file_id', 'latitude', 'longitude'])->values()->all(),
+            'pdf_rows' => PdfRow::whereIn('source_file_id', array_keys($pdfs))->whereNull('entry_row_id')
+                ->orderBy('page')->orderBy('row_number')->get(['id', 'source_file_id', 'page', 'row_number'])->toArray(),
+        ];
     }
 
     private function identify(string $prefix, array $fields): array
