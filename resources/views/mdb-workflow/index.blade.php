@@ -3,7 +3,7 @@
 @section('content')
 @if(auth()->user()->hasAnyRole(['super_admin','project_manager']))<p><a class="btn btn-primary" href="{{ route('feeder-kmz.index', ['feeder_id' => request('feeder_id')]) }}">Feeder HT + approved LT</a></p>@endif
 <div class="mdb-workflow">
-    @if(auth()->user()->hasAnyRole(['super_admin','project_manager','management_viewer','survey_data_entry_operator']))<p><a class="btn btn-light" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a></p>@endif
+    @if(auth()->user()->hasAnyRole(['super_admin','project_manager','management_viewer','survey_data_entry_operator','survey_data_verifier']))<p><a class="btn btn-light" href="{{ route('mdb-workflow.operator-progress') }}">Operator Daily Progress</a></p>@endif
     <p><a class="btn btn-light" href="{{ route('mdb-workflow.missing-transformers.index') }}">Missing transformer register</a></p>
     <p><a class="btn btn-primary" href="{{ route('mdb-workflow.data-entry-progress') }}">Transformer data entry progress</a></p>
     <nav class="mdb-tabs">

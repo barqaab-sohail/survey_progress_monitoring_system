@@ -14,7 +14,7 @@ class MdbOperatorProgressController extends Controller
     {
         Gate::authorize('mdb-workflow.view');
         $management = $request->user()->hasAnyRole(['super_admin', 'project_manager', 'management_viewer']);
-        abort_unless($management || $request->user()->hasRole('survey_data_entry_operator'), 403);
+        abort_unless($management || $request->user()->hasAnyRole(['survey_data_entry_operator', 'survey_data_verifier']), 403);
         $data = $request->validate(['date_from' => 'nullable|date_format:Y-m-d', 'date_to' => 'nullable|date_format:Y-m-d', 'operator_id' => 'nullable|integer|min:1', 'period' => 'nullable|in:overall']);
         $today = CarbonImmutable::now('Asia/Karachi');
         $selected = $management ? (isset($data['operator_id']) ? (int) $data['operator_id'] : null) : $request->user()->id;

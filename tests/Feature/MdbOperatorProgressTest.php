@@ -42,6 +42,26 @@ class MdbOperatorProgressTest extends TestCase
         $event->forceFill(['created_at' => $storedTime, 'updated_at' => $storedTime])->save();
     }
 
+    public function test_entry_and_verification_are_counted_on_their_own_dates(): void
+    {
+        $this->event('mdb.operator_review_saved', NetworkTransformer::class, 11, '2026-11-29 06:00:00');
+        $this->event('mdb.transformer_approved', NetworkTransformer::class, 11, '2026-11-30 06:00:00');
+        $this->event('mdb.transformer_approved', NetworkTransformer::class, 11, '2026-11-30 07:00:00');
+        $this->operator->update(['role' => 'survey_data_verifier']);
+
+        $response = $this->get(route('mdb-workflow.operator-progress', ['date_from' => '2026-11-29', 'date_to' => '2026-11-30', 'operator_id' => $this->operator->id]));
+        $response->assertOk();
+        $days = $response->viewData('feederDays')->keyBy('date');
+        $this->assertSame(1, $days['2026-11-29']['entered']);
+        $this->assertSame(0, $days['2026-11-29']['verified']);
+        $this->assertSame(0, $days['2026-11-30']['entered']);
+        $this->assertSame(1, $days['2026-11-30']['verified']);
+        $person = $response->viewData('people')->first();
+        $this->assertSame(1, $person['completed']);
+        $this->assertSame(1, $person['verified']);
+        $this->actingAs($this->operator)->get(route('mdb-workflow.operator-progress', ['date_from' => '2026-11-29', 'date_to' => '2026-11-30']))->assertOk();
+    }
+
     public function test_daily_totals_use_only_first_transformer_completions_and_pakistan_dates(): void
     {
         $this->event('mdb.operator_review_saved', NetworkTransformer::class, 11, '2026-11-29 19:00:00'); // Midnight Karachi.
@@ -61,10 +81,23 @@ class MdbOperatorProgressTest extends TestCase
         $response->assertOk()->assertSee('Operator daily progress')->assertSee('Entry Operator Two')->assertSee('No transformers completed')
             ->assertDontSee('S/E rows saved')->assertDontSee('Missing transformers')->assertDontSee('headers saved')->assertDontSee('batches submitted');
         $totals = $response->viewData('totals');
-        $this->assertSame(['completed' => 1, 'with_completions' => 1, 'operators' => 2], $totals);
+        $this->assertSame(['completed' => 1, 'with_completions' => 1, 'operators' => 2, 'verified' => 0], $totals);
         $person = $response->viewData('people')->first();
         $this->assertSame(1, $person['days']['2026-11-30']['completed']);
         $this->assertSame('2026-11-30 00:00', $person['last_completed_at']->timezone('Asia/Karachi')->format('Y-m-d H:i'));
+    }
+
+    public function test_verification_is_credited_to_the_verifier_and_filtered_by_actor(): void
+    {
+        $verifier = User::factory()->create(['role' => 'survey_data_verifier']);
+        $this->event('mdb.operator_review_saved', NetworkTransformer::class, 11, '2026-11-30 03:00:00');
+        $this->event('mdb.transformer_approved', NetworkTransformer::class, 11, '2026-11-30 04:00:00', $verifier);
+        $response = $this->get(route('mdb-workflow.operator-progress', ['date_from' => '2026-11-30']));
+        $response->assertOk();
+        $this->assertSame(1, $response->viewData('people')->firstWhere('operator.id', $this->operator->id)['completed']);
+        $this->assertSame(1, $response->viewData('people')->firstWhere('operator.id', $verifier->id)['verified']);
+        $selected = $this->get(route('mdb-workflow.operator-progress', ['date_from' => '2026-11-30', 'operator_id' => $this->operator->id]));
+        $this->assertSame(0, $selected->viewData('feederDays')->sum('verified'));
     }
 
     public function test_date_range_sums_daily_counts_and_operator_filter_scopes_results(): void
@@ -160,7 +193,7 @@ class MdbOperatorProgressTest extends TestCase
         }
     }
 
-    public function test_other_users_are_excluded_even_when_they_complete_transformers(): void
+    public function test_historical_activity_is_retained_for_users_with_other_current_roles(): void
     {
         $admin = User::factory()->create(['name' => 'Other Admin', 'role' => 'super_admin']);
         $verifier = User::factory()->create(['name' => 'Other Verifier', 'role' => 'survey_data_verifier']);
@@ -168,10 +201,9 @@ class MdbOperatorProgressTest extends TestCase
         $this->event('mdb.operator_review_saved', NetworkTransformer::class, 502, '2026-11-30 03:00:00', $verifier);
         $this->event('mdb.operator_review_saved', NetworkTransformer::class, 503, '2026-11-30 03:00:00');
         $response = $this->get(route('mdb-workflow.operator-progress', ['date_from' => '2026-11-30']));
-        $response->assertOk()->assertDontSee('Other Admin')->assertDontSee('Other Verifier');
-        $this->assertSame([$this->operator->id, $this->idle->id], $response->viewData('operators')->modelKeys());
-        $this->assertSame(1, $response->viewData('totals')['completed']);
-        $this->get(route('mdb-workflow.operator-progress', ['operator_id' => $admin->id]))->assertNotFound();
+        $response->assertOk()->assertSee('Other Admin')->assertSee('Other Verifier');
+        $this->assertSame(3, $response->viewData('totals')['completed']);
+        $this->get(route('mdb-workflow.operator-progress', ['operator_id' => $admin->id]))->assertOk();
     }
 
     public function test_pakistan_day_boundaries_also_work_with_utc_database_timestamps(): void
