@@ -50,6 +50,7 @@ Route::middleware(['auth', 'active'])->prefix('mdb-workflow')->name('mdb-workflo
     Route::get('/{batch}', 'show')->name('show');
     Route::get('/{batch}/advanced', 'advanced')->name('advanced');
     Route::get('/{batch}/review', 'review')->name('review');
+    Route::post('/{batch}/review/access', 'manageReview')->name('review.access');
     Route::post('/{batch}/review/renew', 'renewReview')->name('review.renew');
     Route::post('/{batch}/review/leave', 'leaveReview')->name('review.leave');
     Route::get('/{batch}/data-entry-mdb', [DataEntryMdbExportController::class, 'show'])->name('data-entry-export.show');

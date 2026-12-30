@@ -144,9 +144,23 @@ class MdbWorkflowController extends Controller
         // which could exhaust PHP memory before the operator reached the list.
         // Current validation results remain available on each batch's review page.
 
-        return view('mdb-workflow.index', ['batches' => $query->with(['project', 'feeder', 'entryAssignee', 'entryOperator', 'creator', 'transformers', 'sources',
+        $batches = $query->with(['project', 'feeder', 'entryAssignee', 'entryOperator', 'creator', 'transformers', 'sources',
             'entryCorrections' => fn ($q) => $q->where('status', 'open')->latest('id')])->withCount(['transformers', 'sources', 'exports',
-                'entryCorrections as open_pdf_corrections_count' => fn ($q) => $q->where('status', 'open')])->latest()->paginate(20)->withQueryString(),
+                'entryCorrections as open_pdf_corrections_count' => fn ($q) => $q->where('status', 'open')])->latest()->paginate(20)->withQueryString();
+        $reviewers = collect();
+        $holders = [];
+        $canManageReviews = $request->user()->hasRole('super_admin');
+        if ($canManageReviews || $request->user()->hasRole('survey_data_verifier')) {
+            $pending = $batches->getCollection()->filter(fn ($batch) => $batch->staged_workflow && $batch->survey_status === 'awaiting_verification');
+            if ($canManageReviews && $pending->isNotEmpty()) {
+                $reviewers = User::role('survey_data_verifier')->where('status', 'active')->with(['roles', 'organization'])->orderBy('name')->get();
+            }
+            foreach ($pending as $pendingBatch) {
+                $holders[$pendingBatch->id] = $this->access->reviewHolder($pendingBatch);
+            }
+        }
+
+        return view('mdb-workflow.index', compact('batches', 'reviewers', 'holders', 'canManageReviews') + [
             'metrics' => $metrics, 'filters' => $filters, 'stageCounts' => $stageCounts, 'batchUsers' => $batchUsers] + $this->references($request));
     }
 
@@ -338,17 +352,58 @@ class MdbWorkflowController extends Controller
         return to_route('mdb-workflow.index')->with('success', 'PDF data entry Batch #'.$batch->id.' was permanently deleted.');
     }
 
+    public function manageReview(Request $request, SurveyBatch $batch)
+    {
+        $admin = $request->user();
+        abort_unless($admin->hasRole('super_admin') && $this->access->allows($admin, 'surveyVerify'), 403);
+        $data = $request->validate([
+            'action' => 'required|in:release,transfer',
+            'verifier_id' => 'required_if:action,transfer|nullable|integer',
+            'holder_id' => 'required|integer',
+        ]);
+
+        $recipient = DB::transaction(function () use ($batch, $admin, $data) {
+            $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
+            abort_unless($locked->staged_workflow && $locked->survey_status === 'awaiting_verification', 409,
+                'This batch is no longer pending verification.');
+            $holder = $this->access->reviewHolder($locked);
+            if ((int) $data['holder_id'] !== ($holder['id'] ?? 0)) {
+                throw ValidationException::withMessages(['holder_id' => 'The reviewer changed. Refresh the batch list and try again.']);
+            }
+            $recipient = null;
+            $before = ['holder' => $holder, 'verification_assigned_to' => $locked->verification_assigned_to];
+            if ($data['action'] === 'transfer') {
+                $recipient = User::findOrFail($data['verifier_id']);
+                if (! $this->access->eligibleVerifier($recipient, $locked) || $recipient->id === ($holder['id'] ?? null)
+                    || ! $this->access->visible($recipient)->whereKey($locked->id)->exists()) {
+                    throw ValidationException::withMessages(['verifier_id' => 'Select another active verifier who did not enter this batch.']);
+                }
+                $locked->update(['verification_assigned_to' => $recipient->id]);
+            }
+            $this->audit->record($admin, $recipient ? 'mdb.review_transferred' : 'mdb.review_released', $locked,
+                $before, ['verifier_id' => $recipient?->id, 'verification_assigned_to' => $locked->verification_assigned_to]);
+            $this->access->changeReview($locked, $recipient);
+
+            return $recipient;
+        });
+
+        return $recipient
+            ? back()->with('success', "Batch #{$batch->id} transferred to {$recipient->name}.")
+            : to_route('mdb-workflow.review', $batch)->with('success', 'Review released.');
+    }
+
     public function renewReview(Request $request, SurveyBatch $batch)
     {
         abort_unless($this->access->reviewing($request->user(), $batch), 409);
-        $this->access->authorize($request->user(), $batch, 'surveyVerify');
+
+        $this->access->authorize($request->user(), $batch, 'surveyVerify', renewOnly: true);
 
         return response()->noContent();
     }
 
     public function leaveReview(Request $request, SurveyBatch $batch)
     {
-        $this->access->reviewLock($request->user(), $batch)->release();
+        $this->access->leaveReview($request->user(), $batch);
 
         return to_route('mdb-workflow.index', ['queue' => 'survey_verification']);
     }
@@ -875,12 +930,12 @@ class MdbWorkflowController extends Controller
                 $this->audit->record($request->user(), 'mdb.survey_'.$data['action'], $locked, $before, $locked->toArray(), $data['remarks'] ?? null);
             }
 
+            if ($data['action'] === 'return' || ($data['action'] === 'approve' && $approval['complete'])) {
+                $this->access->changeReview($locked, null);
+            }
+
             return ['approval' => $approval, 'transformer_code' => $approvedTransformer?->code];
         });
-
-        if ($data['action'] === 'return' || ($data['action'] === 'approve' && $decisionResult['approval']['complete'])) {
-            $this->access->reviewLock($request->user(), $batch)->release();
-        }
 
         $message = match ($data['action']) {
             'submit' => 'Submitted for verification. Survey data is locked until returned for correction.',

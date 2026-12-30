@@ -5,9 +5,13 @@ namespace App\Services\Mdb;
 use App\Models\Mdb\SurveyBatch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class WorkflowAccess
 {
+    private const REVIEW_SECONDS = 120;
+
     public const ABILITIES = ['view', 'upload', 'edit', 'submit', 'verify', 'configure', 'analyze', 'export', 'surveyVerify', 'process', 'generate', 'prepare'];
 
     public const SURVEY_ROLE_ABILITIES = [
@@ -140,7 +144,7 @@ class WorkflowAccess
         });
     }
 
-    public function authorize(User $user, SurveyBatch $batch, string $ability = 'view', ?int $transformerId = null): void
+    public function authorize(User $user, SurveyBatch $batch, string $ability = 'view', ?int $transformerId = null, bool $renewOnly = false): void
     {
         abort_unless($this->allowsForBatch($user, $batch, $ability) && $this->visible($user)->whereKey($batch->id)->exists(), 403);
         if ($batch->staged_workflow) {
@@ -154,9 +158,7 @@ class WorkflowAccess
                 abort_if(in_array($user->id, $batch->entry_actor_ids ?? [], true), 403, 'Entry contributors cannot verify their survey.');
             }
             if ($this->reviewing($user, $batch)) {
-                $lock = $this->reviewLock($user, $batch);
-                abort_unless($lock->get() || $lock->refresh() || $lock->isOwnedByCurrentProcess(), 423,
-                    'Another verifier is reviewing this batch. Please try again later.');
+                $this->claimReview($user, $batch, $renewOnly);
             }
             if (in_array($ability, ['process', 'verify', 'export', 'generate', 'prepare'], true)) {
                 $ready = $batch->survey_status === 'approved';
@@ -177,9 +179,68 @@ class WorkflowAccess
             && ! in_array($user->id, $batch->entry_actor_ids ?? [], true);
     }
 
-    public function reviewLock(User $user, SurveyBatch $batch): \Illuminate\Cache\Lock
+    public function eligibleVerifier(User $user, SurveyBatch $batch): bool
     {
-        return \Illuminate\Support\Facades\Cache::lock("survey-review:{$batch->id}", 120, (string) $user->id);
+        return $this->reviewing($user, $batch) && $this->allowsForBatch($user, $batch, 'surveyVerify')
+            && ! in_array($user->id, [(int) $batch->entry_operator_id, (int) $batch->entry_assigned_to], true);
+    }
+
+    private function reviewKey(SurveyBatch $batch): string
+    {
+        return "survey-review-holder:{$batch->id}:{$batch->entry_completed_at?->timestamp}";
+    }
+
+    /** @return array{id:int, name:string, pending:bool}|null */
+    public function reviewHolder(SurveyBatch $batch): ?array
+    {
+        $holder = Cache::get($this->reviewKey($batch));
+        if (! $holder || $holder['pending']) {
+            return $holder;
+        }
+
+        return Cache::lock("survey-review:{$batch->id}")->isOwnedBy((string) $holder['id']) ? $holder : null;
+    }
+
+    private function claimReview(User $user, SurveyBatch $batch, bool $renewOnly): void
+    {
+        // Serialize claims and handovers with corrections that already lock this batch.
+        DB::transaction(function () use ($user, $batch, $renewOnly) {
+            $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
+            abort_unless($this->reviewing($user, $locked), 409, 'This batch is no longer available for review.');
+            $holder = Cache::get($this->reviewKey($locked));
+            abort_if(($holder['pending'] ?? false) && $holder['id'] !== $user->id, 423, 'Another verifier has this batch.');
+            $lock = $this->reviewLock($user, $locked);
+            abort_unless((! $renewOnly && $lock->get()) || $lock->refresh() || $lock->isOwnedByCurrentProcess(), 423,
+                'Another verifier is reviewing this batch. Please try again later.');
+            Cache::put($this->reviewKey($locked), ['id' => $user->id, 'name' => $user->name, 'pending' => false], self::REVIEW_SECONDS);
+        });
+    }
+
+    public function changeReview(SurveyBatch $locked, ?User $recipient): void
+    {
+        $key = $this->reviewKey($locked);
+        if ($recipient) {
+            // Reserve the next opening even if the recipient is away for longer than the heartbeat timeout.
+            Cache::forever($key, ['id' => $recipient->id, 'name' => $recipient->name, 'pending' => true]);
+        } else {
+            Cache::forget($key);
+        }
+        Cache::lock("survey-review:{$locked->id}")->forceRelease();
+    }
+
+    public function leaveReview(User $user, SurveyBatch $batch): void
+    {
+        DB::transaction(function () use ($user, $batch) {
+            $locked = SurveyBatch::lockForUpdate()->findOrFail($batch->id);
+            if ($this->reviewLock($user, $locked)->release()) {
+                Cache::forget($this->reviewKey($locked));
+            }
+        });
+    }
+
+    private function reviewLock(User $user, SurveyBatch $batch): \Illuminate\Cache\Lock
+    {
+        return Cache::lock("survey-review:{$batch->id}", self::REVIEW_SECONDS, (string) $user->id);
     }
 
     public function authorizeReviewChecks(User $user, SurveyBatch $batch): void

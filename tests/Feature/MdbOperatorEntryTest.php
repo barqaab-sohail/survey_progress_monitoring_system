@@ -1979,6 +1979,41 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(0, app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['approved']);
     }
 
+    public function test_super_admin_can_release_and_transfer_a_pending_review(): void
+    {
+        [, $operator, $first] = $this->individualApprovalBatch();
+        $next = User::factory()->create(['role' => UserRole::SurveyDataVerifier]);
+        $review = route('mdb-workflow.review', $this->batch);
+        $access = route('mdb-workflow.review.access', $this->batch);
+        $renew = route('mdb-workflow.review.renew', $this->batch);
+        $queue = route('mdb-workflow.index', ['queue' => 'survey_verification']);
+        $transfer = ['action' => 'transfer', 'verifier_id' => $next->id, 'holder_id' => $first->id];
+        $this->get($review)->assertOk();
+        $this->postJson($access, $transfer)->assertForbidden();
+        $this->actingAs($this->admin)->get($queue)->assertOk()->assertSee('Transfer review')->assertSee($first->name);
+        $this->postJson($access, array_replace($transfer, ['verifier_id' => $operator->id]))->assertJsonValidationErrors('verifier_id');
+        $this->post($access, $transfer)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($next->id, $this->batch->fresh()->verification_assigned_to);
+        $this->postJson($access, ['action' => 'release', 'holder_id' => $first->id])->assertJsonValidationErrors('holder_id');
+        $this->actingAs($first)->post($renew)->assertStatus(423);
+        $this->post(route('mdb-workflow.review.leave', $this->batch))->assertRedirect();
+        $this->travel(125)->seconds();
+        $this->get($review)->assertStatus(423);
+        $this->approveIndividual($this->transformer)->assertStatus(423);
+        $this->actingAs($next)->get($queue)->assertOk()->assertSee('Reserved for you')->assertDontSee('Transfer review');
+        $this->get($review)->assertOk();
+        $this->post($renew)->assertNoContent();
+        $this->actingAs($first)->get($review)->assertStatus(423);
+        $this->actingAs($this->admin)->post($access, ['action' => 'release', 'holder_id' => $next->id])->assertRedirect($review);
+        $this->get($review)->assertOk();
+        $this->actingAs($next)->post($renew)->assertStatus(423);
+        $this->actingAs($first)->get($review)->assertOk();
+        $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 0);
+        foreach (['mdb.review_released', 'mdb.review_transferred'] as $action) {
+            $this->assertDatabaseHas('audit_logs', ['action' => $action, 'user_id' => $this->admin->id]);
+        }
+    }
+
     public function test_shared_verification_queue_enforces_exclusive_access_and_separation_of_duties(): void
     {
         [, $operator, $verifier, $creator] = $this->individualApprovalBatch();
