@@ -87,8 +87,31 @@ class VerificationAdditions
         }
     }
 
+    public function deleteCable(NetworkTransformer $network, int $cableId): void
+    {
+        $cable = $network->serviceCables()->lockForUpdate()->findOrFail($cableId);
+        $pole = $network->entryRows()->where('designation', 'E')->findOrFail($cable->entry_row_id);
+        $cable->delete();
+        $this->entries->synchronizePair($network, $pole->pair_number);
+    }
+
     public function cable(Request $request, SurveyBatch $batch, NetworkTransformer $network): void
     {
+        $cable = null;
+        if ($request->input('action') === 'edit_cable') {
+            $input = $request->validate(['cable_id' => 'required|integer']);
+            $cable = $network->serviceCables()->lockForUpdate()->findOrFail($input['cable_id']);
+            $changes = $request->only([
+                'revision', 'meter_waypoint_id', 'category', 'consumer_number', 'consumer_reference',
+                'meter_number', 'phase', 'phase_exception', 'phase_exception_reason', 'conductor_code',
+                'measured_length_m', 'length_evidence', 'source_page', 'source_row', 'remarks', 'route_points',
+            ]);
+            if (isset($changes['meter_waypoint_id']) && (int) $changes['meter_waypoint_id'] !== $cable->meter_waypoint_id
+                && $cable->route_points && ! array_key_exists('route_points', $changes)) {
+                throw ValidationException::withMessages(['route_points' => 'Review the route when changing the meter waypoint.']);
+            }
+            $request = Request::create('/', 'POST', array_replace($cable->surveyData(), $changes));
+        }
         $ids = $request->validate(['meter_waypoint_id' => 'required|integer', 'entry_row_id' => 'required|integer']);
         $point = $this->point($batch, $ids['meter_waypoint_id']);
         $request->merge(['waypoint_reference' => $point->name]);
@@ -101,7 +124,7 @@ class VerificationAdditions
         if (! $network->service_cables_enabled) {
             $network->update(['service_cables_enabled' => true]);
         }
-        $entry->store($batch, $network, $data);
+        $entry->store($batch, $network, $data, $cable);
         $this->entries->synchronizePair($network, $pole->pair_number);
     }
 

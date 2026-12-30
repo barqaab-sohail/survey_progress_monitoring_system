@@ -1,3 +1,4 @@
+import {parseServiceCableRoute, routeText} from './mdb-service-cables.js?v=13';
 import {displayDate, isoDate} from './mdb-entry.js';
 import {paperHeader, paperRows} from './mdb-verification-sheet.js?v=3';
 import {phaseEntryState, updatePhaseFields} from './survey-phase-consistency.js?v=4';
@@ -46,8 +47,11 @@ export function initializeVerification(boot, root = document) {
     let cablePairIndex = null;
 
     const poleLabel = item => `Pair ${item.number}, E pole ${item.rows.E.data.waypoint_reference}`;
-    function correctConnection(source, cableId, meter) {
+    function correctConnection(source, cableId, meter, removeCable = false) {
         const deleting = !cableId;
+        const targetSelect = $('connection-target');
+        targetSelect.disabled = removeCable;
+        targetSelect.closest('label').hidden = removeCable;
         const start = source.rows.S?.data;
         const choices = state.pairs.filter(item => {
             if (item === source || !item.rows.E || !item.rows.S) return false;
@@ -68,24 +72,33 @@ export function initializeVerification(boot, root = document) {
         $('connection-errors').textContent = deleting ? 'No upstream E pole matches this S point. Check the connection before deletion.' : 'No other complete E pole is available.';
         $('connection-save').disabled = !choices.length;
         $('connection-save').textContent = deleting ? 'Delete pole and reconnect' : 'Move cable';
+        if (removeCable) {
+            $('connection-title').textContent = 'Delete service cable ' + meter.slice(-3);
+            $('connection-detail').textContent = `Delete meter ${meter} and its service cable from ${poleLabel(source)}? Check the consumer totals after deletion.`;
+            $('connection-errors').hidden = true;
+            $('connection-save').disabled = false;
+            $('connection-save').textContent = 'Delete cable ' + meter.slice(-3);
+        }
         $('connection-form').onsubmit = async event => {
             event.preventDefault();
             if (busy) return;
-            const target = Number($('connection-target').value);
+            const target = removeCable ? source.rows.E.id : Number(targetSelect.value);
+            const change = removeCable ? {action:'delete_cable', cable_id:cableId} : {
+                action: deleting ? 'delete' : 'move', source_id:source.rows.E.id, target_id:target,
+                ...(cableId ? {cable_id:cableId} : {})
+            };
             busy = true;
             $('connection-save').disabled = true;
             $('connection-cancel').disabled = true;
             try {
                 state = await api(boot.connections_url, 'POST', {
-                    revision: state.revision, source_id: source.rows.E.id, target_id: target,
-                    correction_reason: $('connection-reason').value,
-                    action: deleting ? 'delete' : 'move', ...(cableId ? {cable_id: cableId} : {})
+                    ...change, revision: state.revision, correction_reason: $('connection-reason').value
                 });
                 pairIndex = state.pairs.findIndex(item => item.rows.E?.id === target);
                 cablePairIndex = pairIndex;
                 cableView = 'pole';
                 dialog.close();
-                $('message').textContent = 'Connections saved. Review the transformer again before approval.';
+                $('message').textContent = removeCable ? 'Service cable deleted. Recheck the pole counts and transformer.' : 'Connections saved. Review the transformer again before approval.';
             } catch (error) {
                 errorBox($('connection-errors'), error);
             } finally {
@@ -265,16 +278,24 @@ export function initializeVerification(boot, root = document) {
             columns.push(['Supply exception', 'phase_exception', 'phase_exception_reason']);
         }
         const rows = [...cables.entries()].map(([id, fields]) => {
-            const cells = columns.map(([, ...paths]) => {
+            const cells = columns.map(([, ...paths], index) => {
                 const values = paths.map(path => fields.get(path)).filter(Boolean).map(field => {
                     const label = field.label.replace(/^Meter \S+ /, '');
                     return `<div class="cable-field"><span>${esc(label)}</span>${paperCell(field)}</div>`;
                 });
+                if (index === 0 && boot.connections_url) {
+                    const meter = fields.get('composite_identifier')?.value;
+                    const waypoint = String(meter ?? '').slice(-3);
+                    if (fields.get('composite_identifier')?.editable && boot.can_correct) {
+                        values.push(`<button type="button" class="btn btn-sm btn-light" data-edit-meter="${esc(id)}" ${busy ? 'disabled' : ''}>Edit cable ${esc(waypoint)}</button>`);
+                    }
+                    values.push(`<button type="button" class="btn btn-sm btn-primary" data-move-meter="${esc(id)}" data-source-end="${row.id}" data-meter-label="${esc(meter)}" ${busy ? 'disabled' : ''}>Move cable ${esc(waypoint)}</button>`);
+                    if (boot.can_correct && fields.get('composite_identifier')?.editable) {
+                        values.push(`<button type="button" class="btn btn-sm btn-danger" data-delete-meter="${esc(id)}" data-source-end="${row.id}" data-meter-label="${esc(meter)}" ${busy ? 'disabled' : ''}>Delete cable ${esc(waypoint)}</button>`);
+                    }
+                }
                 return `<td>${values.join('')}</td>`;
             });
-            if (boot.connections_url) {
-                cells[0] += `<button type="button" class="btn btn-sm btn-primary" data-move-meter="${esc(id)}" data-source-end="${row.id}" data-meter-label="${esc(fields.get('composite_identifier')?.value)}" ${busy ? 'disabled' : ''}>Move cable</button>`;
-            }
             return `<tr>${cells.join('')}</tr>`;
         });
         const pole = `Pair ${pair.number}, E pole ${esc(row.data.waypoint_reference)}`;
@@ -314,7 +335,7 @@ export function initializeVerification(boot, root = document) {
                     ${poles.map(pole => `<option value="${pole.index}" ${pole === selected ? 'selected' : ''}>Pair ${pole.pair.number}, E pole ${esc(pole.row.data.waypoint_reference)}</option>`).join('')}
                 </select></label>`}
             </div>
-            <p>Check each cable against the PDF and GPX. ${boot.connections_url ? 'Select a pair above to add a cable, or use Move cable to change its starting pole.' : 'Return the survey for correction if a meter record needs changing.'}</p>
+            <p>Check each cable against the PDF and GPX. ${boot.connections_url ? 'Choose Edit cable or click a value to correct the meter record. Use Move cable to change the starting pole.' : 'Return the survey for correction if a meter record needs changing.'}</p>
             ${tables || '<p>No cables recorded on this PDF page. Select “All cables for this pole” to review the full list.</p>'}
         </section>`;
     }
@@ -336,7 +357,7 @@ export function initializeVerification(boot, root = document) {
         $('row-tools').innerHTML = ['S','E'].map(designation => {
             const row = pair()?.rows[designation];
             if(!row)return `<div><strong>${designation}</strong><span>Row not entered</span></div>`;
-            return `<div><strong>${designation} values</strong><button type="button" class="btn btn-sm btn-light" data-review-page="${designation}">Show PDF page ${esc(row.data.source_page || '')}</button><button type="button" class="btn btn-sm btn-light" data-check-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Check ${designation} values</button><button type="button" class="btn btn-sm btn-light" data-edit-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Correct ${designation}</button></div>`;
+            return `<div><strong>${designation} values</strong><button type="button" class="btn btn-sm btn-light" data-review-page="${designation}">Show PDF page ${esc(row.data.source_page || '')}</button><button type="button" class="btn btn-sm btn-light" data-check-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Check ${designation} values</button><button type="button" class="btn btn-sm btn-light" data-edit-row="${designation}" ${!boot.can_correct || busy ? 'disabled' : ''}>Edit ${designation} pole ${esc(row.data.waypoint_reference)}</button></div>`;
         }).join('');
         if (boot.connections_url && state.connection_options && pair()?.rows.E && pair().rows.S) {
             $('row-tools').innerHTML += `<div class="verification-tools">
@@ -353,7 +374,7 @@ export function initializeVerification(boot, root = document) {
         $('sheet-page').textContent=`${sourceName} | PDF page ${sourcePage} | ${sheet.rows.length} saved S/E rows. Rows follow the paper form order.`;
         $('empty').hidden=sheet.rows.length>0;
         $('empty').textContent='No S/E rows for this transformer have been entered on the displayed PDF page.';
-        $('sheet-references').innerHTML=`<details><summary>Source references for the displayed rows</summary>${sheet.rows.map(({row,pair})=>`<div class="paper-source-reference"><strong>Pair ${pair.number} ${row.designation}</strong>${row.fields.filter(field=>['source_pdf_id','source_page','gpx_source_id'].includes(field.path)).map(field=>`<span><small>${esc(field.label)}</small>${paperCell(field)}</span>`).join('')}</div>`).join('')}</details>`;
+        $('sheet-references').innerHTML=`<details><summary>Source references for the displayed rows</summary>${sheet.rows.map(({row,pair})=>`<div class="paper-source-reference"><strong>Pair ${pair.number} ${row.designation}</strong>${row.fields.filter(field=>['source_pdf_id','source_page','source_row','gpx_source_id'].includes(field.path)).map(field=>`<span><small>${esc(field.label)}</small>${paperCell(field)}</span>`).join('')}</div>`).join('')}</details>`;
         const registryFields = state.header.fields.filter(field => field.group === 'Reference verification');
         if(registryFields.length) $('sheet-references').innerHTML += `<section><h3>Transformer reference verification</h3><div class="entry-fields">${registryFields.map(field => `<div><small>${esc(field.label)}</small>${paperCell(field)}</div>`).join('')}</div></section>`;
         $('sheet-references').insertAdjacentHTML('beforeend', renderCables());
@@ -405,6 +426,7 @@ export function initializeVerification(boot, root = document) {
             if(value!=='' && !Object.hasOwn(options,value))options[value]=String(value);
             return `<select ${attributes}><option value="">Not entered</option>${Object.entries(options).map(([key,label])=>`<option value="${esc(key)}" ${String(key)===String(value) ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`;
         }
+        if (field.type === 'textarea') return `<textarea ${attributes} maxlength="4000" rows="3">${esc(value)}</textarea>`;
         if(field.type==='boolean')return `<input ${attributes} type="checkbox" ${value ? 'checked' : ''}>`;
         const limits = field.type==='number' ? `min="${field.path==='capacity_kva' ? '.001' : 0}" max="${field.path==='pole_height' ? 200 : 1000000}" step="${field.path.startsWith('consumers.') || field.path==='source_page' ? 1 : 'any'}"` : 'maxlength="500"';
         return `<input ${attributes} type="${field.type==='number' ? 'number' : field.type==='date' ? 'date' : 'text'}" value="${esc(value)}" ${limits} ${field.type==='survey-date' ? 'inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="131222"' : ''}>`;
@@ -412,9 +434,65 @@ export function initializeVerification(boot, root = document) {
     function pvFields(records) {
         return records.map((pv,index)=>`<div class="verification-pv-editor"><h3>PV record ${index+1}</h3>${[['reference','Consumer reference'],['service_load_kw','Service load (kW)'],['installed_capacity_kw','Solar capacity (kW)'],['meter_number','Meter Number'],['remarks','Remarks']].map(([key,label])=>`<label>${label}${inputFor({path:`pv_details.${index}.${key}`,label,value:pv[key],type:key.endsWith('_kw') ? 'number' : 'text'})}</label>`).join('')}<button type="button" class="btn btn-sm btn-light" data-remove-pv="${index}">Remove PV record</button></div>`).join('');
     }
+    function editCable(row, field) {
+        if (!boot.connections_url || !boot.can_correct || busy) return;
+        const [, id, key] = field.path.split('.');
+        const {points, consumers, conductors} = state.connection_options;
+        const choices = values => Object.fromEntries(values.map(value => [value, value]));
+        const options = {
+            category: consumers,
+            phase: choices(['R','Y','B','RY','RB','YB','RYB']),
+            conductor_code: choices(conductors),
+            composite_identifier: Object.fromEntries(points
+                .filter(point => String(point.source_file_id) === String(row.data.gpx_source_id)
+                    && String(point.name) !== String(row.data.waypoint_reference))
+                .map(point => [point.id, `${point.name} (${point.latitude}, ${point.longitude})`]))
+        };
+        const fields = row.fields.filter(item => item.path.startsWith(`service_cables.${id}.`));
+        const meter = fields.find(item => item.path.endsWith('.composite_identifier'));
+        if (!meter?.editable) return;
+        const inputs = fields.filter(item => item.editable && !item.path.endsWith('.phase_exception_reason')).map(item => {
+            const name = item.path.split('.').pop();
+            const waypoint = name === 'composite_identifier';
+            const path = waypoint ? 'meter_waypoint_id' : name;
+            const value = waypoint ? meter.meter_waypoint_id : item.value;
+            const label = item.label.replace(/^Meter \S+ /, '');
+            let type = 'text';
+            if (options[name]) type = 'select';
+            if (['consumer_number', 'source_page', 'measured_length_m'].includes(name)) type = 'number';
+            if (['remarks', 'length_evidence'].includes(name)) type = 'textarea';
+            return `<label>${esc(label)}${inputFor({path, value, label, type, options:options[name]})}</label>`;
+        });
+        editing = {cableId: id};
+        $('editor-title').textContent = 'Edit service cable ' + meter.value + ' - E pole ' + row.data.waypoint_reference;
+        $('correction-reason').value = '';
+        $('editor-errors').hidden = true;
+        $('editor-fields').innerHTML = inputs.join('') + `
+            <label><input type="checkbox" data-edit-path="phase_exception" ${meter.phase_exception ? 'checked' : ''}> Allow three-phase consumer on one or two phases (equal load allocation)</label>
+            <label>Supply exception reason<textarea maxlength="4000" data-edit-path="phase_exception_reason">${esc(meter.phase_exception_reason)}</textarea></label>
+            <label style="grid-column:1/-1">Route points in order (latitude, longitude, optional waypoint per line)
+                <textarea rows="5" data-edit-path="route_points">${esc(routeText(meter.route_points))}</textarea>
+            </label>`;
+        const control = path => $('editor-fields').querySelector(`[data-edit-path="${path}"]`);
+        for (const path of ['meter_waypoint_id','category','consumer_number','phase','source_page']) {
+            if (control(path)) control(path).required = true;
+        }
+        if (control('consumer_number')) control('consumer_number').min = '1';
+        if (control('source_page')) control('source_page').min = '1';
+        const exception = control('phase_exception');
+        const reason = control('phase_exception_reason');
+        const updateException = () => {
+            reason.closest('label').hidden = !exception.checked;
+            reason.required = exception.checked;
+        };
+        exception.addEventListener('change', updateException);
+        updateException();
+        $('editor').showModal();
+        control(key === 'composite_identifier' ? 'meter_waypoint_id' : key)?.focus();
+    }
     function edit(row = null, focusPath = null) {
         if(!boot.can_correct || busy)return;
-        editing = row ? {row,fields:row.fields.filter(field=>field.group!=='PV'),pv:structuredClone(row.data.pv_details || [])} : {fields:state.header.fields};
+        editing = row ? {row,fields:row.fields.filter(field=>field.group!=='PV' && field.group!=='Service cables'),pv:structuredClone(row.data.pv_details || [])} : {fields:state.header.fields};
         $('editor-title').textContent = row ? `Correct pair ${state.pairs.find(pair=>Object.values(pair.rows).some(saved=>saved.id===row.id))?.number} ${row.designation}` : 'Correct transformer header';
         $('correction-reason').value='';$('editor-errors').hidden=true;
         let group = '';
@@ -472,7 +550,8 @@ export function initializeVerification(boot, root = document) {
         event.preventDefault();if(busy || !editing)return;
         $('editor-errors').hidden=true;
         if(!$('edit-form').checkValidity()){$('edit-form').reportValidity();return;}
-        const initial=editing.row ? structuredClone(editing.row.data) : {header:{}};
+        const initial = editing.row ? structuredClone(editing.row.data) : {};
+        if (!editing.row && !editing.cableId) initial.header = {};
         if(editing.row)initial.pv_details=[];
         const body=readInputs(initial);
         if(editing.row) {
@@ -483,6 +562,18 @@ export function initializeVerification(boot, root = document) {
         if(editing.row){body.inheritance={};body.manually_verified=false;body.pole_height_unit='ft';body.save_uuid=crypto.randomUUID();delete body.composite_identifier;}
         busy=true;$('save-correction').disabled=true;$('cancel-correction').disabled=true;
         try {
+            if (editing.cableId) {
+                body.route_points = parseServiceCableRoute(body.route_points);
+                if (!body.phase_exception) body.phase_exception_reason = null;
+                state = await api(boot.connections_url, 'POST', {
+                    ...body, action: 'edit_cable', cable_id: editing.cableId
+                });
+                checked = new Set(state.checked);
+                $('editor').close();
+                editing = null;
+                $('message').textContent = 'Service cable corrected. Check the updated values again.';
+                return;
+            }
             await api(editing.row ? boot.row_url+editing.row.id : boot.header_url,'PUT',body);
             state=await api(boot.state_url);checked=new Set(state.checked);
             $('editor').close();editing=null;$('message').textContent='Correction saved. Check the updated values again.';
@@ -506,11 +597,18 @@ export function initializeVerification(boot, root = document) {
             addConnection(pair(), add.dataset.addConnection);
             return;
         }
-        const connection = event.target.closest('[data-delete-pole], [data-move-meter]');
+        const editMeter = event.target.closest('[data-edit-meter]');
+        if (editMeter) {
+            const path = 'service_cables.' + editMeter.dataset.editMeter + '.composite_identifier';
+            const row = state.pairs.map(pair => pair.rows.E).find(end => end?.fields.some(field => field.path === path));
+            if (row) editCable(row, row.fields.find(field => field.path === path));
+            return;
+        }
+        const connection = event.target.closest('[data-delete-pole], [data-move-meter], [data-delete-meter]');
         if (connection && boot.connections_url && !busy) {
-            const {deletePole, sourceEnd, moveMeter, meterLabel} = connection.dataset;
+            const {deletePole, sourceEnd, moveMeter, deleteMeter, meterLabel} = connection.dataset;
             const source = state.pairs.find(item => item.rows.E?.id === Number(deletePole || sourceEnd));
-            if (source) correctConnection(source, moveMeter, meterLabel);
+            if (source) correctConnection(source, moveMeter || deleteMeter, meterLabel, Boolean(deleteMeter));
             return;
         }
         const selected=event.target.closest('[data-select-pair]');
@@ -521,7 +619,8 @@ export function initializeVerification(boot, root = document) {
             const field = allFields().find(field => field.key === key);
             if (field?.editable) {
                 const row = state.pairs.flatMap(pair => Object.values(pair.rows)).find(row => row.fields.some(field => field.key === key));
-                edit(row || null, field.path);
+                if (field.group === 'Service cables') editCable(row, field);
+                else edit(row || null, field.path);
             }
             return;
         }

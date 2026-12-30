@@ -14,6 +14,7 @@ class ReviewService
         $batch->loadMissing('sources', 'waypoints');
         $transformer->load('entryRows', 'serviceCables');
         $canViewCables = auth()->user()?->canViewConsumerServiceCables() ?? false;
+        $canConnect = auth()->user() && app(WorkflowAccess::class)->allowsForBatch(auth()->user(), $batch, 'surveyVerify');
         $lookups = app(EntryLookups::class)->options();
         $pdfs = $batch->sources->where('kind', 'pdf')->mapWithKeys(fn ($s) => [$s->id => $s->original_name])->all();
         $gpx = $batch->sources->where('kind', 'gpx')->mapWithKeys(fn ($s) => [$s->id => $s->original_name])->all();
@@ -74,6 +75,7 @@ class ReviewService
                         $fields[5]['value'] = 'Latitude '.$registeredStart['latitude'].', longitude '.$registeredStart['longitude'];
                     }
                 }
+                $fields[] = $field('source_row', 'PDF row / reference', $row->source_row);
                 foreach (['R','Y','B','N'] as $phase) {
                     $value = $row->conductors[$phase] ?? null;
                     $fields[] = $field('conductors.'.$phase, $phase === 'N' ? 'Neutral' : $phase, $value === '' ? '__none__' : $value,
@@ -107,14 +109,17 @@ class ReviewService
                             'conductor_code' => 'Cable library code', 'measured_length_m' => 'Measured length (m)', 'length_evidence' => 'Length evidence',
                             'source_pdf_id' => 'PDF source', 'source_page' => 'PDF page', 'source_row' => 'PDF row', 'remarks' => 'Remarks'] as $key => $label) {
                             $fields[] = $field('service_cables.'.$cable->id.'.'.$key, 'Meter '.$cable->consumer_number.' '.$label, $cable->$key,
-                                'text', [], 'Service cables', false);
+                                'text', [], 'Service cables', $canConnect && $key !== 'source_pdf_id');
+                            if ($key === 'composite_identifier' && $canConnect) {
+                                $fields[array_key_last($fields)] += $cable->only(['meter_waypoint_id', 'phase_exception', 'phase_exception_reason', 'route_points']);
+                            }
                         }
                         $point = $batch->waypoints->firstWhere('id', $cable->meter_waypoint_id);
                         if ($cable->phase_exception) {
                             $fields[] = $field('service_cables.'.$cable->id.'.phase_exception', 'Meter '.$cable->consumer_number.' Supply exception',
                                 'Confirmed: equal load allocation across '.$cable->phase, 'text', [], 'Service cables', false);
                             $fields[] = $field('service_cables.'.$cable->id.'.phase_exception_reason', 'Meter '.$cable->consumer_number.' Supply exception reason',
-                                $cable->phase_exception_reason, 'text', [], 'Service cables', false);
+                                $cable->phase_exception_reason, 'text', [], 'Service cables', $canConnect);
                         }
                         foreach (['latitude', 'longitude'] as $axis) {
                             $fields[] = $field('service_cables.'.$cable->id.'.'.$axis, 'Meter '.$cable->consumer_number.' '.$axis, $point?->$axis,
@@ -130,8 +135,6 @@ class ReviewService
         $checks = DB::table('mdb_review_checks')->where('transformer_id',$transformer->id)->where('reviewer_id',$reviewerId)->pluck('value_hash','field_key');
         $all = collect($header['fields'])->concat(collect($pairs)->flatMap(fn ($pair) => collect($pair['rows'])->flatMap(fn ($row) => $row['fields'])));
         $checked = $all->filter(fn ($field) => ($checks[$field['key']] ?? null) === $field['hash'])->pluck('key')->values()->all();
-
-        $canConnect = auth()->user() && app(WorkflowAccess::class)->allowsForBatch(auth()->user(), $batch, 'surveyVerify');
 
         return ['batch_id'=>$batch->id,'transformer_id'=>$transformer->id,'revision'=>$batch->revision,'header'=>$header,'pairs'=>$pairs,
             'connection_options' => $canConnect ? $this->connectionOptions($batch, $pdfs, $gpx, $canViewCables) : null,

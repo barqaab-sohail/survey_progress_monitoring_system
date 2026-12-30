@@ -73,7 +73,7 @@ class MdbSurveyReviewController extends Controller
         $this->prepare($request, $batch);
         $data = $request->validate([
             'revision' => 'required|integer',
-            'action' => 'required|in:move,delete,add_pole,add_cable',
+            'action' => 'required|in:move,delete,add_pole,add_cable,edit_cable,delete_cable',
         ]);
         if (in_array($data['action'], ['move', 'delete'], true)) {
             $data += $request->validate([
@@ -81,6 +81,9 @@ class MdbSurveyReviewController extends Controller
                 'target_id' => 'required|integer|different:source_id',
                 'cable_id' => 'required_if:action,move|integer',
             ]);
+        }
+        if ($data['action'] === 'delete_cable') {
+            $data += $request->validate(['cable_id' => 'required|integer']);
         }
         if ($data['action'] !== 'add_pole') {
             abort_unless($request->user()->canViewConsumerServiceCables(), 403);
@@ -99,12 +102,15 @@ class MdbSurveyReviewController extends Controller
             $action = match ($data['action']) {
                 'add_pole' => 'mdb.verifier_pole_added',
                 'add_cable' => 'mdb.verifier_cable_added',
+                'edit_cable' => 'mdb.verifier_cable_corrected',
+                'delete_cable' => 'mdb.verifier_cable_deleted',
                 'delete' => 'mdb.verifier_pole_deleted',
                 'move' => 'mdb.verifier_cable_moved',
             };
             match ($data['action']) {
                 'add_pole' => $additions->pole($request, $locked, $network),
-                'add_cable' => $additions->cable($request, $locked, $network),
+                'add_cable', 'edit_cable' => $additions->cable($request, $locked, $network),
+                'delete_cable' => $additions->deleteCable($network, $data['cable_id']),
                 default => $correction->apply($locked, $network, $data),
             };
             DB::table('mdb_review_checks')->where('transformer_id', $network->id)->delete();

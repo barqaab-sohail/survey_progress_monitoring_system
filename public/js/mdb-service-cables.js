@@ -6,6 +6,11 @@ export function serviceCableDistance(pole, meter) {
     return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+export function routeText(points) {
+    if (!Array.isArray(points)) return '';
+    return points.map(point => `${point.latitude}, ${point.longitude}${point.waypoint ? ', '+point.waypoint : ''}`).join('\n');
+}
+
 export function parseServiceCableRoute(text) {
     const lines = String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     if (!lines.length) return [];
@@ -92,7 +97,6 @@ export function installServiceCableEntry({active, data, editable, api, accept, i
                 : name === 'conductor_code' ? String(value || '').replace(/^PVC(?=\d)/, 'PVC ') : value ?? '';
         }
     }
-    const routeText = points => (Array.isArray(points) ? points : []).map(point => `${point.latitude}, ${point.longitude}${point.waypoint ? ', '+point.waypoint : ''}`).join('\n');
     function routePreview() {
         const input = control('route_points');
         const output = $('service-cable-route-preview');

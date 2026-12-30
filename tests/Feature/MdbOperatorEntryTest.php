@@ -530,7 +530,25 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame($body['revision'], $this->batch->fresh()->revision);
         $this->assertSame('awaiting_verification', $this->batch->fresh()->survey_status);
         $this->assertNotContains($verifier->id, $this->batch->fresh()->entry_actor_ids);
-        foreach (['mdb.verifier_pole_added', 'mdb.verifier_cable_added'] as $action) {
+        $cable = $this->transformer->serviceCables()->sole();
+        $point = $this->gpx->waypoints()->create(['batch_id' => $this->batch->id, 'name' => '027', 'latitude' => 30.003, 'longitude' => 71.003]);
+        $edit = ['action' => 'edit_cable', 'revision' => $body['revision'], 'cable_id' => $cable->id,
+            'meter_waypoint_id' => $point->id, 'correction_reason' => 'Meter waypoint checked against GPX'];
+        $this->postJson($url, $edit + ['phase' => 'Y'])->assertUnprocessable();
+        $this->postJson($url, $edit + ['meter_number' => 'M-002', 'remarks' => 'Checked against PDF', 'entry_row_id' => $origin->id])->assertOk();
+        $this->assertSame('027', $cable->refresh()->waypoint_reference);
+        $this->assertSame('M-002', $cable->meter_number);
+        $this->assertSame('Checked against PDF', $cable->remarks);
+        $this->assertSame($end->id, $cable->entry_row_id);
+        $this->postJson($url, $edit)->assertJsonValidationErrors('revision');
+        $delete = ['action' => 'delete_cable', 'revision' => $this->batch->fresh()->revision, 'cable_id' => $cable->id];
+        $this->postJson($url, $delete)->assertJsonValidationErrors('correction_reason');
+        $delete['correction_reason'] = 'Duplicate meter on the PDF';
+        $this->postJson($url, $delete)->assertOk();
+        $this->assertFalse($this->transformer->serviceCables()->exists());
+        $this->assertSame(4, $this->transformer->entryRows()->count());
+        $this->postJson($url, $delete)->assertJsonValidationErrors('revision');
+        foreach (['mdb.verifier_pole_added', 'mdb.verifier_cable_added', 'mdb.verifier_cable_corrected', 'mdb.verifier_cable_deleted'] as $action) {
             $this->assertDatabaseHas('audit_logs', ['action' => $action, 'user_id' => $verifier->id]);
         }
     }
@@ -685,7 +703,11 @@ class MdbOperatorEntryTest extends TestCase
         $review = app(\App\Services\Mdb\ReviewService::class)->state($this->batch->fresh(), $this->transformer->fresh(), $this->admin->id);
         $fields = collect($review['pairs'][0]['rows']['E']['fields']);
         $this->assertTrue($fields->contains('value', '02081026026'));
-        $this->assertTrue($fields->where('group', 'Service cables')->every(fn ($field) => ! $field['editable']));
+        $editable = $fields->where('group', 'Service cables')->where('editable', true)
+            ->map(fn ($field) => \Illuminate\Support\Str::afterLast($field['path'], '.'))->all();
+        $this->assertEqualsCanonicalizing(['composite_identifier', 'category', 'consumer_number',
+            'consumer_reference', 'meter_number', 'phase', 'conductor_code', 'measured_length_m',
+            'length_evidence', 'source_page', 'source_row', 'remarks'], $editable);
     }
 
     public function test_service_cables_reject_duplicate_consumer_slots_counts_sources_and_unsafe_parent_changes(): void

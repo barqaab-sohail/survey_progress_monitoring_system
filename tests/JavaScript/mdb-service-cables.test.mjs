@@ -198,7 +198,12 @@ test('saving under a later E pole keeps that E selected and clears meter-specifi
 test('finishing all consumers at an E pole collapses the meter form',async()=>{
     const f=fixture();
     try {
-        f.state().transformers[0].rows[0].consumers = {rs:1,rl:0,pv:3};
+        const transformer = f.state().transformers[0];
+        transformer.rows[0].consumers = {rs:1,rl:0,pv:3};
+        transformer.service_cables = [1, 2, 3].map(number => ({
+            id: number + 1, entry_row_id: 2, category: 'pv', consumer_number: number,
+            meter_waypoint_id: 30 + number, composite_identifier: '0208102603' + number,
+        }));
         const editor = f.dom.window.document.getElementById('service-cable-editor');
         editor.open=true;
         f.form.dispatchEvent(new f.dom.window.Event('submit',{bubbles:true,cancelable:true}));

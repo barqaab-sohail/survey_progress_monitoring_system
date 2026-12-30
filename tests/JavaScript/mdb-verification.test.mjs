@@ -180,7 +180,7 @@ test('verifier checks values, collapses the checked header, opens row PDF pages 
     assert.equal(d.activeElement.dataset.editPath,'capacity_kva');
     assert.equal(checkedPosts,0);
     $('cancel-correction').click();
-    assert.match(d.querySelector('.paper-values').textContent,/Pole/);assert.match($('row-tools').textContent,/Correct S/);
+    assert.match(d.querySelector('.paper-values').textContent,/Pole/);assert.match($('row-tools').textContent,/Edit S pole/);
     const first=$('header-values').querySelector('input');first.checked=true;first.dispatchEvent(new dom.window.Event('change',{bubbles:true}));await settle();
     assert.equal(checkedPosts,1);assert.match($('progress').textContent,/1 \//);
     $('check-header').click();await settle();assert.equal($('header').open,false);
@@ -193,12 +193,16 @@ test('verifier checks values, collapses the checked header, opens row PDF pages 
     $('values').querySelector(`[data-correct-key="row.${server.pairs[0].rows.S.id}.pole_height"]`).click();assert.equal($('editor').open,true);
     assert.equal(d.activeElement.dataset.editPath,'pole_height');
     assert.equal($('editor-fields').querySelectorAll('.verification-edit-target').length,1);
-    $('editor-fields').querySelector('[data-edit-path="pole_height"]').value='37';
+    const height = $('editor-fields').querySelector('[data-edit-path="pole_height"]');
+    height.value = '__custom__';
+    height.dispatchEvent(new dom.window.Event('change', {bubbles:true}));
+    const customHeight = height.closest('label').querySelector('[data-measurement-custom]');
+    customHeight.value = '37';
     $('correction-reason').value='Correct height from PDF';
     rejectCorrection=true;
     $('edit-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await settle();
     assert.equal($('editor').open,true);assert.match($('editor-errors').textContent,/valid height/);
-    assert.equal($('editor-fields').querySelector('[data-edit-path="pole_height"]').value,'37');
+    assert.equal(customHeight.value,'37');
     rejectCorrection=false;
     $('edit-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await settle();
     assert.equal($('editor').open,false);assert.equal(lastCorrection.pole_height,37);
@@ -240,21 +244,41 @@ test('verifier can choose an empty E pole for a cable and only the upstream pole
     extra.rows.S.data = structuredClone(first.rows.E.data);
     extra.rows.E.data.waypoint_reference = '013';
     extra.rows.E.fields.push({path:'service_cables.44.composite_identifier', label:'Meter waypoint', value:'08141126014',
-        key:'row.meter.44', hash:'meter', group:'Service cables', editable:false});
+        key:'row.meter.44', hash:'meter', group:'Service cables', editable:true});
     Object.assign(globalThis, {window:dom.window,document:d});
     let posted;
     globalThis.fetch = async (url, options) => {
         assert.equal(url, '/connections');
         posted = JSON.parse(options.body);
+        if (posted.action === 'delete_cable') {
+            extra.rows.E.fields = extra.rows.E.fields.filter(field => field.key !== 'row.meter.44');
+            return {ok:true,json:async () => ({...boot, revision:boot.revision+1})};
+        }
         return {ok:true,json:async () => ({...boot, pairs:[first], revision:boot.revision+1})};
     };
     initializeVerification(boot);
     assert.equal(d.querySelector('[data-delete-pole]'), null);
-    d.querySelector('[data-move-meter]').click();
+    const move = d.querySelector('.cable-table tbody tr td:first-child [data-move-meter]');
+    const remove = d.querySelector('[data-delete-meter="44"]');
+    assert.equal(remove.textContent, 'Delete cable 014');
+    remove.click();
+    assert.match(dialog.textContent, /08141126014/);
+    assert.equal(d.querySelector('#verification-connection-target').disabled, true);
+    d.querySelector('#verification-connection-cancel').click();
+    assert.equal(posted, undefined);
+    assert.equal(move.textContent, 'Move cable 014');
+    move.click();
     assert.match(dialog.textContent, /08141126014/);
     assert.equal(d.querySelector('#verification-connection-target').options[1].value, String(first.rows.E.id));
+    assert.equal(d.querySelector('#verification-connection-target').disabled, false);
     d.querySelector('#verification-connection-cancel').click();
-    d.querySelector('#verification-next').click();
+    remove.click();
+    d.querySelector('#verification-connection-reason').value = 'Meter entered twice';
+    d.querySelector('#verification-connection-save').click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(posted.action, 'delete_cable');
+    assert.equal(posted.cable_id, '44');
+    assert.equal(d.querySelector('[data-delete-meter="44"]'), null);
     d.querySelector('[data-delete-pole]').click();
     d.querySelector('#verification-connection-target').value = String(first.rows.E.id);
     d.querySelector('#verification-connection-reason').value = 'PDF shows one pole';
@@ -295,6 +319,15 @@ test('pending verifier records a pole and its first cable from the selected pair
         const second = structuredClone(first);
         second.number = 2;
         second.rows.E.id = 321;
+        if (posted.action === 'add_cable') {
+            second.rows.E.fields.push({path:'service_cables.44.composite_identifier', label:'Meter waypoint', value:'08141126014',
+                key:'meter.44.waypoint', meter_waypoint_id:51, group:'Service cables', editable:true,
+                route_points:[{latitude:30, longitude:71, waypoint:'Pole'}, {latitude:30.002, longitude:71.002}]},
+                {path:'service_cables.44.meter_number', label:'Meter number', value:'M-001',
+                    key:'meter.44.number', group:'Service cables', editable:true},
+                {path:'service_cables.44.phase', label:'Recorded phase', value:'R',
+                key:'meter.44.phase', group:'Service cables', editable:true});
+        }
         second.rows.E.data.waypoint_reference = '012';
         return {ok:true,json:async () => ({...boot, pairs:[first,second], revision:posted.revision+1})};
     };
@@ -327,6 +360,28 @@ test('pending verifier records a pole and its first cable from the selected pair
     assert.equal(posted.consumer_number,'1');
     assert.equal(posted.phase,'R');
     assert.equal(dialog.open,false);
+
+    const editor = d.querySelector('#verification-editor');
+    editor.showModal = () => editor.open = true;
+    editor.close = () => editor.open = false;
+
+    const edit = d.querySelector('[data-edit-meter="44"]');
+    assert.equal(edit.textContent, 'Edit cable 014');
+    edit.click();
+    assert.equal(editor.querySelector('[data-edit-path="meter_number"]').value, 'M-001');
+    editor.querySelector('[data-edit-path="meter_number"]').value = 'M-002';
+    assert.equal(editor.open,true);
+    editor.querySelector('[data-edit-path="phase"]').value = 'B';
+    d.querySelector('#verification-correction-reason').value = 'Meter phase checked against PDF';
+    d.querySelector('#verification-edit-form').dispatchEvent(new dom.window.Event('submit', {cancelable:true}));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(posted.action,'edit_cable');
+    assert.equal(posted.cable_id,'44');
+    assert.equal(posted.phase,'B');
+    assert.equal(posted.meter_number, 'M-002');
+    assert.deepEqual(posted.route_points, [{latitude:30, longitude:71, waypoint:'Pole'}, {latitude:30.002, longitude:71.002}]);
+    assert.equal(posted.meter_waypoint_id, '51');
+    assert.equal(editor.open,false);
     dom.window.close();
     delete globalThis.window;
     delete globalThis.document;
