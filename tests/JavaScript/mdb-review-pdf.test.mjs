@@ -25,13 +25,15 @@ test('verification PDF controls navigate, zoom, rotate, resize and handle failed
     const pdf = await import(stubUrl);
     const dom = new JSDOM(html, {url:'http://localhost/mdb-workflow/1/review'});
     const d = dom.window.document, $ = name => d.getElementById('review-pdf-' + name);
+    $('scroll').insertAdjacentHTML('beforebegin', '<button id="review-pdf-pin"></button><button id="review-pdf-unpin" hidden></button><span id="review-pdf-pin-status"></span><div id="review-pdf-pinned" hidden><canvas id="review-pdf-pinned-canvas"></canvas></div>');
     const savedRows = d.querySelector('.entry-review-table').outerHTML;
     if (!$('stage')) {
         const stage=d.createElement('div');stage.id='review-pdf-stage';$('canvas').before(stage);stage.append($('canvas'));
         stage.insertAdjacentHTML('beforeend','<svg id="review-pdf-lines"></svg>');
         stage.insertAdjacentHTML('beforebegin','<button id="review-pdf-draw"></button><button id="review-pdf-undo"></button><button id="review-pdf-clear"></button><span id="review-pdf-line-status"></span>');
     }
-    dom.window.HTMLCanvasElement.prototype.getContext = () => ({});
+    const crops = [];
+    dom.window.HTMLCanvasElement.prototype.getContext = () => ({drawImage(...args) { crops.push(args); }});
     Object.defineProperty($('scroll'), 'clientWidth', {value:1000});
     Object.assign(globalThis, {window:dom.window, document:d, ResizeObserver:class {observe(){}}});
     const settle = async () => {for(let i=0;i<15;i++)await new Promise(resolve=>setImmediate(resolve));};
@@ -42,13 +44,20 @@ test('verification PDF controls navigate, zoom, rotate, resize and handle failed
     assert.equal(pdf.loads[0].options.withCredentials,true);
     assert.equal($('open').href,$('source').value+'#page=1');
     $('canvas').getBoundingClientRect=()=>({left:0,top:0,width:1000,height:750});
-    $('draw').click();
     const pointer=(type,x,y)=>$('stage').dispatchEvent(new dom.window.MouseEvent(type,{clientX:x,clientY:y,button:0,bubbles:true}));
+    $('pin').click(); pointer('pointerdown',100,150); pointer('pointerup',900,225);
+    assert.equal($('pinned').hidden,false); assert.equal(crops.length,1);
+    assert.equal(crops[0][2], Math.floor($('canvas').height * .2));
+    $('scroll').scrollLeft=120; $('scroll').dispatchEvent(new dom.window.Event('scroll'));
+    assert.equal($('pinned').scrollLeft,120);
+    $('zoom-in').click(); await settle(); assert.equal(crops.length,2);
+    $('fit').click(); await settle();
+    $('draw').click();
     pointer('pointerdown',100,300);pointer('pointerup',900,350);
     assert.equal($('lines').querySelectorAll('line').length,1);
     assert.equal($('lines').firstElementChild.getAttribute('y1'), '0.4');
     assert.equal($('lines').firstElementChild.getAttribute('y2'), '0.4');
-    $('next').click();await settle();assert.equal($('lines').querySelectorAll('line').length,0);
+    $('next').click();await settle();assert.equal($('lines').querySelectorAll('line').length,0);assert.equal($('pinned').hidden,true);
     $('previous').click();await settle();assert.equal($('lines').querySelectorAll('line').length,1);
     $('undo').click();assert.equal($('lines').querySelectorAll('line').length,0);
     $('next').click();await settle();assert.equal($('page').value,'2');assert.equal(pdf.renders.at(-1).number,2);

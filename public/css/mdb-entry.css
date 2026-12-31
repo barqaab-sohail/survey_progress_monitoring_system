@@ -74,6 +74,7 @@
 .entry-line-toolbar details[open]>.entry-progress-controls{position:absolute;top:100%;left:0;z-index:30;width:360px;max-width:80vw;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 18px #18334d25;padding:8px}
 .entry-pdf-stage[data-drawing=true]{cursor:crosshair;touch-action:none}
 .entry-pdf-stage[data-drawing=true] .entry-pdf-row{pointer-events:none}
+.review-pdf-pinned{overflow:hidden;border:1px solid var(--line);border-bottom:3px solid #1768b3;background:#e5e9ed;margin-top:8px}.review-pdf-pinned[hidden]{display:none}.review-pdf-pinned canvas{display:block;max-width:none}
 .entry-pdf-row[data-entered=true]{background:transparent;border-color:transparent}
 
 .mdb-entry .entry-required { color: #dc2626; font-weight: 700; }

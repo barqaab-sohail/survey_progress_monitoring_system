@@ -8,6 +8,36 @@ export function initializeReviewPdf(boot, root = document) {
     let generation = 0, task = null, renderChain = Promise.resolve();
     let drawing = false, start = null, preview = null, ready = false;
     const guides = new Map(), stage = $('stage'), overlay = $('lines');
+    const pinButton = $('pin'), unpinButton = $('unpin'), pinned = $('pinned'), pinnedCanvas = $('pinned-canvas'), pinStatus = $('pin-status');
+    let selectingHeader = false, headerStart = null, header = null;
+    function clearHeader() {
+        header = null; selectingHeader = false; headerStart = null;
+        if (!pinButton) return;
+        pinned.hidden = true; unpinButton.hidden = true;
+        pinButton.setAttribute('aria-pressed', 'false');
+        pinStatus.textContent = 'To keep headings visible, click Pin column headings, then drag over the heading rows in the PDF.';
+    }
+    function paintHeader() {
+        if (!header || !ready || !pinnedCanvas) return;
+        const y = Math.floor(header.top * canvas.height), height = Math.max(1, Math.ceil(header.bottom * canvas.height) - y);
+        pinnedCanvas.width = canvas.width; pinnedCanvas.height = height;
+        pinnedCanvas.getContext('2d').drawImage(canvas, 0, y, canvas.width, height, 0, 0, canvas.width, height);
+        pinnedCanvas.style.width = canvas.style.width;
+        pinnedCanvas.style.height = `${height / canvas.height * parseFloat(canvas.style.height)}px`;
+        pinnedCanvas.style.marginLeft = `${stage.offsetLeft}px`;
+        pinned.style.width = `${scroll.clientWidth + 2}px`;
+        pinned.hidden = false; unpinButton.hidden = false; pinned.scrollLeft = scroll.scrollLeft;
+    }
+    if (pinButton) {
+        pinButton.addEventListener('click', () => {
+            selectingHeader = !selectingHeader; headerStart = null; drawing = false;
+            pinButton.setAttribute('aria-pressed', String(selectingHeader));
+            pinStatus.textContent = selectingHeader ? 'Drag from the top to the bottom of the column headings on the PDF. Press Esc to cancel.' : 'Click Pin column headings to select headings again.';
+            drawGuides();
+        });
+        unpinButton.addEventListener('click', clearHeader);
+        scroll.addEventListener('scroll', () => { pinned.scrollLeft = scroll.scrollLeft; });
+    }
     const key = () => `verification-pdf-guides:${source.value}:${pageNumber}`;
     const points = () => {
         if (!guides.has(key())) {
@@ -32,7 +62,7 @@ export function initializeReviewPdf(boot, root = document) {
         $('draw').disabled = !ready; $('draw').setAttribute('aria-pressed',String(drawing));
         $('undo').disabled = $('clear').disabled = !ready || !points().length;
         stage.style.touchAction = drawing ? 'none' : '';
-        stage.style.cursor = drawing ? 'crosshair' : '';
+        stage.style.cursor = drawing || selectingHeader ? 'crosshair' : '';
         $('line-status').textContent = drawing ? 'Click a row or drag across it to draw a horizontal line. Esc to stop.' : `${points().length} red lines on this page. Saved in this browser.`;
     }
     function saveGuides() {
@@ -42,23 +72,31 @@ export function initializeReviewPdf(boot, root = document) {
     function resetDrawing() { start = preview = null; ready = false; drawGuides(); }
     if (stage && overlay) {
         const point = event => { const rect = canvas.getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))}; };
-        $('draw').addEventListener('click',() => { drawing = !drawing; start = preview = null; drawGuides(); });
+        $('draw').addEventListener('click',() => { if (selectingHeader) { selectingHeader = false; headerStart = null; pinButton.setAttribute('aria-pressed', 'false'); pinStatus.textContent = 'Heading selection cancelled.'; } drawing = !drawing; start = preview = null; drawGuides(); });
         $('undo').addEventListener('click',() => { points().pop(); saveGuides(); });
         $('clear').addEventListener('click',() => { points().splice(0); saveGuides(); });
-        stage.addEventListener('pointerdown',event => { if (!drawing || !ready || event.button !== 0) return; event.preventDefault(); start = point(event); stage.setPointerCapture?.(event.pointerId); });
+        stage.addEventListener('pointerdown',event => { if (!ready || event.button !== 0) return; if (selectingHeader) { event.preventDefault(); headerStart = point(event).y; stage.setPointerCapture?.(event.pointerId); return; } if (!drawing) return; event.preventDefault(); start = point(event); stage.setPointerCapture?.(event.pointerId); });
         stage.addEventListener('pointermove',event => { if (!start) return; preview = {start,end:{x:point(event).x,y:start.y}}; drawGuides(); });
         stage.addEventListener('pointerup',event => {
+            if (selectingHeader && headerStart !== null) {
+                const end = point(event).y, top = Math.min(headerStart, end), bottom = Math.max(headerStart, end);
+                headerStart = null;
+                if (bottom - top < .01) { pinStatus.textContent = 'Drag over the full height of the heading rows to pin them.'; return; }
+                header = {top, bottom}; selectingHeader = false; pinButton.setAttribute('aria-pressed', 'false');
+                pinStatus.textContent = 'Headings pinned for this PDF page. Select them again if needed.';
+                paintHeader(); drawGuides(); return;
+            }
             if (!start) return;
             const end = point(event);
             const line = Math.abs(end.x-start.x) < .01 ? {start:{x:0,y:start.y},end:{x:1,y:start.y}} : {start,end:{x:end.x,y:start.y}};
             points().push({start:rotatePoint(line.start,-rotation),end:rotatePoint(line.end,-rotation)});
             start = preview = null; saveGuides();
         });
-        stage.addEventListener('pointercancel',() => { start = preview = null; drawGuides(); });
-        root.addEventListener('keydown',event => { if(event.key === 'Escape') { drawing = false; start = preview = null; drawGuides(); } });
+        stage.addEventListener('pointercancel',() => { start = preview = null; headerStart = null; drawGuides(); });
+        root.addEventListener('keydown',event => { if(event.key === 'Escape') { drawing = false; start = preview = null; if (selectingHeader) { selectingHeader = false; headerStart = null; pinButton.setAttribute('aria-pressed', 'false'); pinStatus.textContent = 'Heading selection cancelled.'; } drawGuides(); } });
     }
 
-    function showMessage(text) { resetDrawing(); message.textContent = text; message.hidden = false; canvas.hidden = true; }
+    function showMessage(text) { clearHeader(); resetDrawing(); message.textContent = text; message.hidden = false; canvas.hidden = true; }
     function controls() {
         $('open').href = source.value + '#page=' + pageNumber;
         $('page').disabled = !pdf;
@@ -68,6 +106,7 @@ export function initializeReviewPdf(boot, root = document) {
         $('previous').disabled = !pdf || pageNumber <= 1;
         $('next').disabled = !pdf || pageNumber >= pdf.numPages;
         for (const name of ['zoom-out', 'fit', 'zoom-in', 'rotate']) $(name).disabled = !pdf;
+        if (pinButton) pinButton.disabled = !pdf;
         if(pdf) root.dispatchEvent(new window.CustomEvent('verification:pdf-current',{detail:{url:source.value,page:pageNumber}}));
     }
     function render() {
@@ -91,7 +130,7 @@ export function initializeReviewPdf(boot, root = document) {
                 message.hidden = true; canvas.hidden = false;
                 task = page.render({canvasContext:canvas.getContext('2d'), viewport});
                 await task.promise; task = null;
-                if (current()) { ready = true; drawGuides(); }
+                if (current()) { ready = true; drawGuides(); paintHeader(); }
             } catch (error) {
                 if (current() && error.name !== 'RenderingCancelledException') showMessage('PDF rendering failed. Use Open PDF to view the source.');
             }
@@ -99,10 +138,13 @@ export function initializeReviewPdf(boot, root = document) {
         return renderChain;
     }
     function setPage(value) {
+        const oldPage = pageNumber;
         pageNumber = Math.max(1, Math.min(pdf?.numPages || 1, Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : 1));
+        if (pageNumber !== oldPage) clearHeader();
         controls(); scroll.scrollTop = 0; render();
     }
     async function load(startPage = 1) {
+        clearHeader();
         let phase = 'library';
         clearPdfFallback(scroll);
         const token = ++generation, previous = loading;
@@ -144,7 +186,7 @@ export function initializeReviewPdf(boot, root = document) {
     $('zoom-out').addEventListener('click', () => { zoom = Math.max(.25, zoom / 1.2); render(); });
     $('zoom-in').addEventListener('click', () => { zoom = Math.min(4, zoom * 1.2); render(); });
     $('fit').addEventListener('click', () => { zoom = 1; scroll.scrollLeft = 0; render(); });
-    $('rotate').addEventListener('click', () => { rotation = (rotation + 90) % 360; render(); });
+    $('rotate').addEventListener('click', () => { clearHeader(); rotation = (rotation + 90) % 360; render(); });
     $('height').addEventListener('input', () => {
         scroll.style.height = $('height').value + 'px'; $('height-value').textContent = $('height').value + ' px';
     });
