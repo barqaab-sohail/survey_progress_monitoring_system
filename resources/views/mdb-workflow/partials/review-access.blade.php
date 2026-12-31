@@ -4,7 +4,7 @@
         @if($holder)
             {{ $holder['pending'] ? 'Reserved for' : 'Reviewing' }} <strong>{{ $holder['name'] }}</strong>
         @else
-            Available to verifiers
+            No active review or reservation
         @endif
     </p>
     <form method="POST" action="{{ route('mdb-workflow.review.access', $batch) }}"

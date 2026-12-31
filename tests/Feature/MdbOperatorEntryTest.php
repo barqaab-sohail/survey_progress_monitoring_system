@@ -1979,6 +1979,23 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame(0, app(\App\Services\Mdb\TransformerApproval::class)->state($this->batch->fresh())['approved']);
     }
 
+    public function test_super_admin_batch_list_shows_only_explicit_assignments(): void
+    {
+        $entry = User::factory()->create(['name' => 'Entry Assignment User']);
+        $verifier = User::factory()->create(['name' => 'Verification Assignment User']);
+        $mdb = User::factory()->create(['name' => 'MDB Assignment User']);
+        $url = route('mdb-workflow.index', ['batch_id' => $this->batch->id]);
+
+        $this->batch->update(['entry_assigned_to' => $entry->id, 'verification_assigned_to' => $verifier->id, 'mdb_assigned_to' => $mdb->id]);
+        $this->get($url)->assertOk()->assertSee('Data entry: Entry Assignment User')
+            ->assertSee('Verification: Verification Assignment User')->assertSee('MDB creation: MDB Assignment User');
+
+        $this->batch->update(['entry_assigned_to' => null, 'verification_assigned_to' => null, 'mdb_assigned_to' => null]);
+        $this->get($url)->assertOk()->assertDontSee('Data entry: Entry Assignment User')
+            ->assertDontSee('Verification: Verification Assignment User')->assertDontSee('MDB creation: MDB Assignment User')
+            ->assertDontSee('<div>Data entry:', false)->assertDontSee('<div>Verification:', false)->assertDontSee('<div>MDB creation:', false);
+    }
+
     public function test_super_admin_can_release_and_transfer_a_pending_review(): void
     {
         [, $operator, $first] = $this->individualApprovalBatch();
@@ -1994,6 +2011,7 @@ class MdbOperatorEntryTest extends TestCase
         $this->postJson($access, array_replace($transfer, ['verifier_id' => $operator->id]))->assertJsonValidationErrors('verifier_id');
         $this->post($access, $transfer)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($next->id, $this->batch->fresh()->verification_assigned_to);
+        $this->get($queue)->assertOk()->assertSee('Verification: '.$next->name);
         $this->postJson($access, ['action' => 'release', 'holder_id' => $first->id])->assertJsonValidationErrors('holder_id');
         $this->actingAs($first)->post($renew)->assertStatus(423);
         $this->post(route('mdb-workflow.review.leave', $this->batch))->assertRedirect();

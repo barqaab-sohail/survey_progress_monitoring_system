@@ -144,7 +144,7 @@ class MdbWorkflowController extends Controller
         // which could exhaust PHP memory before the operator reached the list.
         // Current validation results remain available on each batch's review page.
 
-        $batches = $query->with(['project', 'feeder', 'entryAssignee', 'entryOperator', 'creator', 'transformers', 'sources',
+        $batches = $query->with(['project', 'feeder', 'entryAssignee', 'verificationAssignee', 'mdbAssignee', 'entryOperator', 'creator', 'transformers', 'sources',
             'entryCorrections' => fn ($q) => $q->where('status', 'open')->latest('id')])->withCount(['transformers', 'sources', 'exports',
                 'entryCorrections as open_pdf_corrections_count' => fn ($q) => $q->where('status', 'open')])->latest()->paginate(20)->withQueryString();
         $reviewers = collect();
