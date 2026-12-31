@@ -1782,6 +1782,33 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertSame($other->id, $batch->decisions()->latest('id')->first()->validation['transformer_id']);
     }
 
+    public function test_final_approval_redirects_verifier_to_queue_when_review_access_ends(): void
+    {
+        [$other, , $verifier] = $this->individualApprovalBatch();
+        $assigned = User::factory()->create(['role' => UserRole::SurveyDataVerifier]);
+        $this->batch->update(['verification_assigned_to' => $assigned->id]);
+        $review = route('mdb-workflow.review', $this->batch);
+        $queue = route('mdb-workflow.index', ['queue' => 'survey_verification']);
+        $this->actingAs($verifier)->get($review)->assertOk();
+        $this->from($review)->approveIndividual($this->transformer)
+            ->assertRedirect(route('mdb-workflow.review', [$this->batch, 'transformer_id' => $other->id]));
+        $this->from($review)->approveIndividual($other)->assertRedirect($queue)->assertSessionHasNoErrors()
+            ->assertSessionHas('success', fn ($message) => str_contains($message, 'Batch #'.$this->batch->id.' is fully approved.'));
+        $this->assertSame('approved', $this->batch->fresh()->survey_status);
+        $this->get($queue)->assertOk()->assertSee('Batch #'.$this->batch->id.' is fully approved.');
+        $this->get($review)->assertForbidden();
+    }
+
+    public function test_final_json_approval_returns_the_verification_queue(): void
+    {
+        [$other] = $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $this->postJson(route('mdb-workflow.survey.decision', $this->batch), [
+            'revision' => $this->batch->fresh()->revision, 'action' => 'approve', 'transformer_id' => $other->id,
+        ])->assertOk()->assertJsonPath('redirect_url', route('mdb-workflow.index', ['queue' => 'survey_verification']));
+        $this->assertSame('approved', $this->batch->fresh()->survey_status);
+    }
+
     public function test_individual_transformer_json_and_creation_queue_are_available_before_other_approvals(): void
     {
         [$other, , , $creator] = $this->individualApprovalBatch(true);

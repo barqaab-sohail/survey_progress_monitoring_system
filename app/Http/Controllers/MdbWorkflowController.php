@@ -940,20 +940,23 @@ class MdbWorkflowController extends Controller
         $message = match ($data['action']) {
             'submit' => 'Submitted for verification. Survey data is locked until returned for correction.',
             'approve' => $decisionResult['transformer_code'].' approved. '.$decisionResult['approval']['approved'].' of '.$decisionResult['approval']['total'].' transformers approved. '
-                .($decisionResult['approval']['complete'] ? 'The batch is fully approved.' : 'Review and approve the remaining transformers individually.')
+                .($decisionResult['approval']['complete'] ? 'Batch #'.$batch->id.' is fully approved.' : 'Review and approve the remaining transformers individually.')
                 .' This approved transformer is available for MDB generation.',
             'return' => 'Returned for correction with comments. The operator can edit the draft again.',
             'flag' => 'Discrepancy recorded. The survey remains pending verification.',
         };
+        $approvalRedirect = $data['action'] === 'approve'
+            ? ($decisionResult['approval']['complete'] ? route('mdb-workflow.index', ['queue' => 'survey_verification'])
+                : route('mdb-workflow.review', [$batch, 'transformer_id' => $decisionResult['approval']['next_id']]))
+            : null;
         if ($request->expectsJson()) {
             $request->session()->flash('success', $message);
 
-            return response()->json(['redirect_url' => $data['action'] === 'approve' && ! $decisionResult['approval']['complete']
-                ? route('mdb-workflow.review', [$batch, 'transformer_id' => $decisionResult['approval']['next_id']]) : route('mdb-workflow.index')]);
+            return response()->json(['redirect_url' => $approvalRedirect ?? route('mdb-workflow.index')]);
         }
 
-        if ($data['action'] === 'approve' && ! $decisionResult['approval']['complete']) {
-            return to_route('mdb-workflow.review', [$batch, 'transformer_id' => $decisionResult['approval']['next_id']])->with('success', $message);
+        if ($approvalRedirect) {
+            return redirect()->to($approvalRedirect)->with('success', $message);
         }
 
         return back()->with('success', $message);
