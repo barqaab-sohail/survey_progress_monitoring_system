@@ -56,9 +56,7 @@ class DataEntryProgress
     {
         $feeders = $this->summaryFeeders($user)->when($feederId, fn ($q) => $q->whereKey($feederId))
             ->with('transformers:id,feeder_id,transformer_code,source_transformer_code,temporary_reference,code_aliases')->get();
-        $entries = $this->entries($user, $feeders)
-            ->where(fn ($q) => $q->has('entryRows')->orHas('sections'))
-            ->with(['batch.approvedRevision:id,batch_id,number', 'approval:id,batch_id,transformer_id,revision_id'])
+        $entries = $this->observedEntries($user, $feeders)
             ->withSum(['consumers as recorded_consumers' => fn ($q) => $q->where('category', '!=', 'pv')], 'count')
             ->get()->groupBy('batch.feeder_id');
 
@@ -66,15 +64,7 @@ class DataEntryProgress
         $partialApprovals = [];
         $rows = $feeders->map(function ($feeder) use ($entries, $metrics, &$partialApprovals) {
             $registry = $feeder->transformers->keyBy('id');
-            $codes = $this->registeredCodes($registry);
-            // Report the latest survey with observations for each transformer in the feeder.
-            $current = $entries->get($feeder->id, collect())
-                ->sortByDesc(fn ($entry) => [$entry->batch->survey_date->toDateString(), $entry->batch_id, $entry->id])
-                ->unique(function ($entry) use ($codes, $registry) {
-                    $id = $this->registeredId($entry, $codes);
-
-                    return $registry->has($id) ? 'registered:'.$id : 'code:'.TransformerIdentity::key($entry->code);
-                });
+            $current = $this->latestEntries($entries->get($feeder->id, collect()), $registry);
             $row = ['feeder' => $feeder] + array_fill_keys($metrics, 0);
             foreach ($current as $entry) {
                 $status = $this->status($entry);
@@ -101,6 +91,77 @@ class DataEntryProgress
             'rows' => $rows,
             'totals' => collect($metrics)->mapWithKeys(fn ($metric) => [$metric => $rows->sum($metric)])->all(),
         ];
+    }
+
+    private function observedEntries(User $user, Collection $feeders): Builder
+    {
+        return $this->entries($user, $feeders)
+            ->where(fn ($q) => $q->has('entryRows')->orHas('sections'))
+            ->with(['batch.approvedRevision:id,batch_id,number', 'approval:id,batch_id,transformer_id,revision_id']);
+    }
+
+    private function latestEntries(Collection $entries, Collection $registry): Collection
+    {
+        $codes = $this->registeredCodes($registry);
+
+        return $entries->sortByDesc(fn ($entry) => [$entry->batch->survey_date->toDateString(), $entry->batch_id, $entry->id])
+            ->unique(function ($entry) use ($codes, $registry) {
+                $id = $this->registeredId($entry, $codes);
+
+                return $registry->has($id) ? 'registered:'.$id : 'code:'.TransformerIdentity::key($entry->code);
+            });
+    }
+
+    public function balanceFeeders(): Builder
+    {
+        return Feeder::with('project:id,code')->where(fn ($q) => $q->withImportedKmz()
+            ->orWhereIn('id', \App\Models\HtNetworkUpdate::where('status', 'verified')->select('feeder_id')))
+            ->orderBy('feeder_code');
+    }
+
+    public function balance(User $user, ?int $feederId): array
+    {
+        $feeders = $this->balanceFeeders()->when($feederId, fn ($q) => $q->whereKey($feederId))
+            ->with('transformers:id,feeder_id,kmz_import_id,transformer_code,source_transformer_code,temporary_reference,code_aliases')->get();
+        $ht = \App\Models\HtNetworkUpdate::where('status', 'verified')->whereIn('feeder_id', $feeders->modelKeys())
+            ->get(['feeder_id', 'transformer_id'])->groupBy('feeder_id');
+        $entries = $this->observedEntries($user, $feeders)->get()->groupBy('batch.feeder_id');
+        $partialApprovals = [];
+        $rows = $feeders->map(function ($feeder) use ($entries, $ht, &$partialApprovals) {
+            $registry = $feeder->transformers->keyBy('id');
+            $imported = $registry->whereNotNull('kmz_import_id');
+            $added = $registry->whereNull('kmz_import_id')
+                ->whereIn('id', $ht->get($feeder->id, collect())->pluck('transformer_id'));
+            $expected = $imported->union($added);
+            $codes = $this->registeredCodes($registry);
+            $current = $this->latestEntries($entries->get($feeder->id, collect()), $registry)
+                ->keyBy(fn ($entry) => $this->registeredId($entry, $codes));
+            $pending = [];
+            $review = [];
+            $entered = 0;
+            foreach ($expected as $id => $transformer) {
+                $entry = $current->get($id);
+                if ($entry) {
+                    $entered++;
+                }
+                if (! $entry || ! $this->completed($entry, $this->status($entry))) {
+                    $pending[] = $transformer->transformer_code;
+                } elseif (! $this->approved($entry, $this->status($entry), $partialApprovals)) {
+                    $review[] = $transformer->transformer_code;
+                }
+            }
+
+            return compact('feeder', 'entered', 'pending', 'review') + [
+                'kmz' => $imported->count(), 'ht' => $added->count(), 'total' => $expected->count(),
+                'entry_pending' => count($pending), 'verification_pending' => count($review),
+                'verified' => $expected->count() - count($pending) - count($review),
+                'balance' => count($pending) + count($review),
+            ];
+        });
+
+        $metrics = ['kmz', 'ht', 'total', 'entered', 'entry_pending', 'verification_pending', 'verified', 'balance'];
+
+        return ['rows' => $rows, 'totals' => collect($metrics)->mapWithKeys(fn ($key) => [$key => $rows->sum($key)])->all()];
     }
 
     private function entries(User $user, Collection $feeders): Builder

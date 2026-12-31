@@ -18,6 +18,18 @@ class MdbDataEntryProgressController extends Controller
         return view('mdb-workflow.data-entry-progress', $progress->report($request->user(), $selected) + compact('feeders', 'selected'));
     }
 
+    public function balance(Request $request, DataEntryProgress $progress)
+    {
+        abort_unless($request->user()->hasRole('super_admin'), 403);
+        Gate::authorize('mdb-workflow.view');
+        $data = $request->validate(['feeder_id' => 'nullable|integer|min:1']);
+        $selected = isset($data['feeder_id']) ? (int) $data['feeder_id'] : null;
+        $feeders = $progress->balanceFeeders()->get();
+        abort_if($selected && ! $feeders->contains('id', $selected), 404);
+
+        return view('mdb-workflow.transformer-balance', $progress->balance($request->user(), $selected) + compact('feeders', 'selected'));
+    }
+
     public function summary(Request $request, DataEntryProgress $progress)
     {
         Gate::authorize('mdb-workflow.view');

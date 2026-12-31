@@ -52,6 +52,9 @@
             @endunless
             @can('mdb-workflow.view')
                 <a class="nav-link {{ request()->routeIs('pv-consumers.*') ? 'active' : '' }}" href="{{ route('pv-consumers.index') }}">PV Consumers</a>
+                @if(auth()->user()->hasRole('super_admin'))
+                    <a class="nav-link {{ request()->routeIs('mdb-workflow.transformer-balance') ? 'active' : '' }}" href="{{ route('mdb-workflow.transformer-balance') }}">Transformer Balance</a>
+                @endif
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-progress') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-progress') }}">Data Entry Progress</a>
                 <a class="nav-link {{ request()->routeIs('mdb-workflow.data-entry-summary') ? 'active' : '' }}" href="{{ route('mdb-workflow.data-entry-summary') }}">Feeder Data Entry Summary</a>
                 @if(auth()->user()->hasAnyRole(['super_admin','project_manager','management_viewer','survey_data_entry_operator','survey_data_verifier']))

@@ -175,6 +175,35 @@ class MdbDataEntryProgressTest extends TestCase
                 && $totals['awaiting_verification'] === 2 && $totals['approved_consumers'] === 12);
     }
 
+    public function test_super_admin_balance_counts_verified_ht_additions_once_and_includes_unstarted_work(): void
+    {
+        $this->seed(MdbWorkflowPermissionSeeder::class);
+        $approved = $this->entry($this->imported($this->feeder, 'T1'), 'approved');
+        $snapshot = app(SnapshotService::class)->capture($approved->batch, $this->admin->id);
+        $approved->batch->update(['approved_revision_id' => $snapshot->id]);
+        $this->imported($this->feeder, 'T2');
+        $added = $this->feeder->transformers()->create(['transformer_code' => 'HT3', 'latitude' => 34, 'longitude' => 73]);
+        $this->entry($added, 'awaiting_verification');
+        foreach ($this->feeder->transformers as $transformer) {
+            \App\Models\HtNetworkUpdate::create([
+                'client_uuid' => Str::uuid(), 'feeder_id' => $this->feeder->id, 'survey_team_id' => $this->team->id,
+                'collected_by' => $this->admin->id, 'transformer_id' => $transformer->id,
+                'transformer_code' => $transformer->transformer_code, 'transformer_key' => $transformer->transformer_code,
+                'status' => 'verified', 'payload' => [], 'payload_hash' => str_repeat('a', 64),
+            ]);
+        }
+
+        $url = route('mdb-workflow.transformer-balance');
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('T2')->assertSee('HT3')
+            ->assertViewHas('totals', fn ($totals) => $totals === [
+                'kmz' => 2, 'ht' => 1, 'total' => 3, 'entered' => 2, 'entry_pending' => 1,
+                'verification_pending' => 1, 'verified' => 1, 'balance' => 2,
+            ]);
+        $this->actingAs(User::factory()->create(['role' => 'project_manager']))->get($url)->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'management_viewer']))->get($url)
+            ->assertRedirect(route('mdb-workflow.operator-progress'));
+    }
+
     public function test_open_corrections_and_unstarted_feeders_remain_pending(): void
     {
         $entry = $this->entry($this->imported($this->feeder, 'T1'), reviewed: true);
