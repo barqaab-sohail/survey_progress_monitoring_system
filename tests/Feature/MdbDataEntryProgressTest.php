@@ -195,13 +195,82 @@ class MdbDataEntryProgressTest extends TestCase
 
         $url = route('mdb-workflow.transformer-balance');
         $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('T2')->assertSee('HT3')
+            ->assertSee('Verified transformers (1)')->assertSee('Batch no.')
+            ->assertViewHas('rows', fn ($rows) => $rows->first()['verifiedTransformers'][0]->balance_batch_id === $approved->batch_id
+                && $rows->first()['pending'][0]->balance_batch_id === null)
             ->assertViewHas('totals', fn ($totals) => $totals === [
-                'kmz' => 2, 'ht' => 1, 'total' => 3, 'entered' => 2, 'entry_pending' => 1,
+                'kmz' => 2, 'ht' => 1, 'total' => 3, 'entered' => 2, 'completed' => 2, 'entry_pending' => 1,
                 'verification_pending' => 1, 'verified' => 1, 'balance' => 2,
             ]);
         $this->actingAs(User::factory()->create(['role' => 'project_manager']))->get($url)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'management_viewer']))->get($url)
             ->assertRedirect(route('mdb-workflow.operator-progress'));
+    }
+
+    public function test_balance_uses_latest_import_and_lists_pending_identification_by_stage(): void
+    {
+        $old = $this->imported($this->feeder, 'OLD');
+        $latest = $this->feeder->transformerKmzImports()->create([
+            'file_name' => 'latest.kmz', 'stored_path' => 'latest.kmz', 'status' => 'completed', 'transformer_count' => 2,
+        ]);
+        $missing = $this->feeder->transformers()->create([
+            'kmz_import_id' => $latest->id, 'transformer_code' => 'MISSING', 'pole_number' => 'POLE-42',
+            'gps_waypoint_number' => 'WP-12', 'capacity_kva' => 25, 'latitude' => 34, 'longitude' => 73,
+        ]);
+        $review = $this->feeder->transformers()->create([
+            'kmz_import_id' => $latest->id, 'transformer_code' => 'REVIEW', 'latitude' => 34, 'longitude' => 73,
+        ]);
+        $reviewEntry = $this->entry($review, 'awaiting_verification');
+        $emptyEntry = $this->entry($missing, rows: false);
+        $response = $this->actingAs($this->admin)->get(route('mdb-workflow.transformer-balance'))
+            ->assertOk()->assertSee('Data entry pending')->assertSee('Verification pending')
+            ->assertSee('MISSING')->assertSee('REVIEW')->assertSee('POLE-42')->assertSee('WP-12')->assertDontSee('OLD');
+        $row = $response->viewData('rows')->first();
+        $this->assertSame(2, $row['total']);
+        $this->assertSame(1, $row['completed']);
+        $this->assertSame([$missing->id], collect($row['pending'])->pluck('id')->all());
+        $this->assertSame([$review->id], collect($row['review'])->pluck('id')->all());
+        $this->assertSame($emptyEntry->batch_id, $row['pending'][0]->balance_batch_id);
+        $this->assertSame($reviewEntry->batch_id, $row['review'][0]->balance_batch_id);
+    }
+
+    public function test_balance_excel_exports_all_stages_on_one_sheet_for_selected_feeder(): void
+    {
+        $pending = $this->imported($this->feeder, '=PENDING');
+        $pending->update(['pole_number' => '00042']);
+        $review = $this->entry($this->imported($this->feeder, 'REVIEW'), 'awaiting_verification');
+        $verified = $this->entry($this->imported($this->feeder, 'VERIFIED'), 'approved');
+        $snapshot = app(SnapshotService::class)->capture($verified->batch, $this->admin->id);
+        $verified->batch->update(['approved_revision_id' => $snapshot->id]);
+        $other = $this->feeder->replicate()->fill(['feeder_code' => 'F2']);
+        $other->save();
+        $this->imported($other, 'OTHER');
+        $url = route('mdb-workflow.transformer-balance.export', ['feeder_id' => $this->feeder->id]);
+        $this->actingAs($this->admin)->get(route('mdb-workflow.transformer-balance', ['feeder_id' => $this->feeder->id]))
+            ->assertSee('Export to Excel')->assertSee($url);
+        $response = $this->get($url)->assertOk()->assertDownload('transformer-balance.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'balance-');
+        $book = null;
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $book = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx)->load($path);
+            $this->assertSame(1, $book->getSheetCount());
+            $sheet = $book->getActiveSheet();
+            $this->assertSame(4, $sheet->getHighestDataRow());
+            $this->assertSame('Data entry pending', $sheet->getCell('D2')->getValue());
+            $this->assertSame('=PENDING', $sheet->getCell('E2')->getValue());
+            $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $sheet->getCell('E2')->getDataType());
+            $this->assertSame('00042', $sheet->getCell('I2')->getValue());
+            $this->assertSame('Verification pending', $sheet->getCell('D3')->getValue());
+            $this->assertSame((string) $review->batch_id, $sheet->getCell('F3')->getValue());
+            $this->assertSame('Verified', $sheet->getCell('D4')->getValue());
+            $this->assertSame((string) $verified->batch_id, $sheet->getCell('F4')->getValue());
+        } finally {
+            $book?->disconnectWorksheets();
+            unlink($path);
+        }
+        $this->get(route('mdb-workflow.transformer-balance.export', ['feeder_id' => 99999]))->assertNotFound();
+        $this->actingAs(User::factory()->create(['role' => 'project_manager']))->get($url)->assertForbidden();
     }
 
     public function test_open_corrections_and_unstarted_feeders_remain_pending(): void

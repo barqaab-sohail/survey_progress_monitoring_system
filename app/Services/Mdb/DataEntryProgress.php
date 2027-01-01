@@ -122,44 +122,54 @@ class DataEntryProgress
     public function balance(User $user, ?int $feederId): array
     {
         $feeders = $this->balanceFeeders()->when($feederId, fn ($q) => $q->whereKey($feederId))
-            ->with('transformers:id,feeder_id,kmz_import_id,transformer_code,source_transformer_code,temporary_reference,code_aliases')->get();
+            ->with(['transformers:id,feeder_id,kmz_import_id,transformer_code,source_transformer_code,temporary_reference,code_aliases,pole_number,gps_waypoint_number,capacity_kva,latitude,longitude',
+                'transformerKmzImports' => fn ($q) => $q->where('status', 'completed')->orderByDesc('imported_at')->orderByDesc('id')])->get();
         $ht = \App\Models\HtNetworkUpdate::where('status', 'verified')->whereIn('feeder_id', $feeders->modelKeys())
             ->get(['feeder_id', 'transformer_id'])->groupBy('feeder_id');
         $entries = $this->observedEntries($user, $feeders)->get()->groupBy('batch.feeder_id');
+        $emptyEntries = $this->entries($user, $feeders)->doesntHave('entryRows')->doesntHave('sections')
+            ->get()->groupBy('batch.feeder_id');
         $partialApprovals = [];
-        $rows = $feeders->map(function ($feeder) use ($entries, $ht, &$partialApprovals) {
+        $rows = $feeders->map(function ($feeder) use ($entries, $emptyEntries, $ht, &$partialApprovals) {
             $registry = $feeder->transformers->keyBy('id');
-            $imported = $registry->whereNotNull('kmz_import_id');
-            $added = $registry->whereNull('kmz_import_id')
+            $latestImport = $feeder->transformerKmzImports->first();
+            $imported = $latestImport ? $registry->where('kmz_import_id', $latestImport->id) : collect();
+            $added = $registry->whereNotIn('id', $imported->keys())
                 ->whereIn('id', $ht->get($feeder->id, collect())->pluck('transformer_id'));
             $expected = $imported->union($added);
             $codes = $this->registeredCodes($registry);
             $current = $this->latestEntries($entries->get($feeder->id, collect()), $registry)
                 ->keyBy(fn ($entry) => $this->registeredId($entry, $codes));
+            $empty = $this->latestEntries($emptyEntries->get($feeder->id, collect()), $registry)
+                ->keyBy(fn ($entry) => $this->registeredId($entry, $codes));
             $pending = [];
             $review = [];
+            $verifiedTransformers = [];
             $entered = 0;
             foreach ($expected as $id => $transformer) {
                 $entry = $current->get($id);
+                $transformer->setAttribute('balance_batch_id', $entry?->batch_id ?? $empty->get($id)?->batch_id);
                 if ($entry) {
                     $entered++;
                 }
                 if (! $entry || ! $this->completed($entry, $this->status($entry))) {
-                    $pending[] = $transformer->transformer_code;
+                    $pending[] = $transformer;
                 } elseif (! $this->approved($entry, $this->status($entry), $partialApprovals)) {
-                    $review[] = $transformer->transformer_code;
+                    $review[] = $transformer;
+                } else {
+                    $verifiedTransformers[] = $transformer;
                 }
             }
 
-            return compact('feeder', 'entered', 'pending', 'review') + [
+            return compact('feeder', 'entered', 'pending', 'review', 'verifiedTransformers') + [
                 'kmz' => $imported->count(), 'ht' => $added->count(), 'total' => $expected->count(),
-                'entry_pending' => count($pending), 'verification_pending' => count($review),
+                'entry_pending' => count($pending), 'completed' => $expected->count() - count($pending), 'verification_pending' => count($review),
                 'verified' => $expected->count() - count($pending) - count($review),
                 'balance' => count($pending) + count($review),
             ];
         });
 
-        $metrics = ['kmz', 'ht', 'total', 'entered', 'entry_pending', 'verification_pending', 'verified', 'balance'];
+        $metrics = ['kmz', 'ht', 'total', 'entered', 'completed', 'entry_pending', 'verification_pending', 'verified', 'balance'];
 
         return ['rows' => $rows, 'totals' => collect($metrics)->mapWithKeys(fn ($key) => [$key => $rows->sum($key)])->all()];
     }
