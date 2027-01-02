@@ -21,9 +21,17 @@ $snapshots = app(SnapshotService::class);
 $revisions = [61 => 244, 69 => 272, 79 => 165, 80 => 288, 82 => 164, 83 => 289,
     93 => 273, 94 => 275, 99 => 280, 139 => 179, 140 => 161, 147 => 203,
     173 => 213, 210 => 254, 216 => 285, 218 => 224, 227 => 215, 229 => 291, 236 => 283];
+$cablesOnly = ($argv[1] ?? '') === '--cables';
+if ($cablesOnly) {
+    $revisions = array_intersect_key($revisions, [79 => true, 82 => true]);
+    array_splice($argv, 1, 1);
+    $argc--;
+} else {
+    unset($revisions[79], $revisions[82]);
+}
 $apply = isset($argv[1]) && preg_match('/^--restore=([1-9][0-9]*)$/D', $argv[1], $matches);
 if ($argc > 1 && (! $apply || $argc !== 2)) {
-    exit("Usage: php check-january-approvals.php [--restore=ADMIN_USER_ID]\n");
+    exit("Usage: php check-january-approvals.php [--cables] [--restore=ADMIN_USER_ID]\n");
 }
 $actor = $apply ? User::findOrFail($matches[1]) : null;
 if ($actor && ! $actor->can('mdb-workflow.configure')) {
@@ -64,7 +72,6 @@ function checkApproval(SurveyBatch $batch, int $expected, SnapshotService $snaps
         changedFields($saved, $live, 'survey', $paths);
         return 'SKIP changed fields: '.implode(', ', $paths);
     }
-    if (in_array($id, [79, 82], true)) return 'SKIP held for transformer review';
     if ($batch->survey_status === 'approved' && (int) $batch->approved_revision_id === $expected) {
         return 'Already restored';
     }
@@ -135,4 +142,4 @@ foreach ($revisions as $id => $expected) {
         echo "Batch $id  SKIP ".get_class($error).' at '.basename($error->getFile()).':'.$error->getLine().PHP_EOL;
     }
 }
-echo ($apply ? 'Restored' : 'Ready').": $processed of 17 eligible batches\n";
+echo ($apply ? 'Restored' : 'Ready').": $processed of ".count($revisions)." selected batches\n";

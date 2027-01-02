@@ -686,6 +686,35 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertNull($section->consumers()->where('category', 'rs')->value('count'));
     }
 
+    public function test_legacy_cable_approval_matches_only_missing_default_exception_fields(): void
+    {
+        $data = $this->serviceCableFixture();
+        $this->putJson(route('mdb-workflow.service-cables.configure', [$this->batch, $this->transformer]),
+            ['revision' => $data['revision'], 'enabled' => true])->assertOk();
+        $data['revision'] = $this->batch->fresh()->revision;
+        $this->postJson(route('mdb-workflow.service-cables.store', [$this->batch, $this->transformer]), $data)->assertOk();
+        $service = app(SnapshotService::class);
+        $batch = $this->batch->fresh();
+        $current = $service->snapshot($batch);
+        $legacy = $current;
+        unset($legacy['transformers'][0]['service_cables'][0]['phase_exception'],
+            $legacy['transformers'][0]['service_cables'][0]['phase_exception_reason'],
+            $legacy['transformers'][0]['sections'][0]['service_cables'][0]['phase_exception'],
+            $legacy['transformers'][0]['sections'][0]['service_cables'][0]['phase_exception_reason']);
+        foreach ([null, $this->transformer->id] as $scope) {
+            $expected = $scope === null ? $legacy : app(\App\Services\Mdb\TransformerSnapshotScope::class)->select($legacy, $scope);
+            $this->assertSame($service->hash($expected), $service->hash($service->approvalView($batch, $expected, $scope)));
+        }
+        $this->assertSame($service->hash($current), $service->hash($service->approvalView($batch, $current, null)));
+        $cable = $this->transformer->serviceCables()->firstOrFail();
+        foreach ([[true, null], [false, 'Review required'], [true, 'Approved exception']] as [$flag, $reason]) {
+            // Leave timestamps identical to test the exception fields themselves.
+            \Illuminate\Support\Facades\DB::table($cable->getTable())->where('id', $cable->id)
+                ->update(['phase_exception' => $flag, 'phase_exception_reason' => $reason]);
+            $this->assertNotSame($service->hash($legacy), $service->hash($service->approvalView($batch, $legacy, null)));
+        }
+    }
+
     public function test_service_cables_store_real_identity_preserve_counts_and_enter_snapshots_and_review(): void
     {
         $data = $this->serviceCableFixture();

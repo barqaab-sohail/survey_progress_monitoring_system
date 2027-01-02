@@ -56,7 +56,33 @@ class SnapshotService
             $survey = app(TransformerSnapshotScope::class)->select($survey, $transformerId);
         }
 
-        return $this->model($survey);
+        $survey = $this->model($survey);
+        $this->matchLegacyCableDefaults($survey, $approved);
+
+        return $survey;
+    }
+
+    /** The December 21 migration added false/null to existing cables. Only replay
+     * that exact pair when both keys were absent from the verifier's copy.
+     */
+    private function matchLegacyCableDefaults(array &$live, array $approved): void
+    {
+        foreach ($live['service_cables'] ?? [] as $index => $cable) {
+            $original = $approved['service_cables'][$index] ?? null;
+            if (isset($original['id']) && $original['id'] === ($cable['id'] ?? null)
+                && ! array_key_exists('phase_exception', $original)
+                && ! array_key_exists('phase_exception_reason', $original)
+                && ($cable['phase_exception'] ?? null) === false
+                && array_key_exists('phase_exception_reason', $cable)
+                && $cable['phase_exception_reason'] === null) {
+                unset($live['service_cables'][$index]['phase_exception'], $live['service_cables'][$index]['phase_exception_reason']);
+            }
+        }
+        foreach (['transformers', 'sections'] as $group) {
+            foreach ($live[$group] ?? [] as $index => $child) {
+                $this->matchLegacyCableDefaults($live[$group][$index], $approved[$group][$index] ?? []);
+            }
+        }
     }
 
     /** Called after approval checks. Start with entry values so old defaults cannot carry over. */
