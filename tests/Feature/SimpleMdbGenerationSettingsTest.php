@@ -162,7 +162,7 @@ class SimpleMdbGenerationSettingsTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['action' => 'mdb.generation_mode_changed']);
     }
 
-    public function test_mode_change_invalidates_affected_approvals_exports_and_retains_frozen_mode(): void
+    public function test_mode_change_preserves_approval_and_supersedes_exports(): void
     {
         $template = $this->template();
         $configuration = Configuration::create(['project_id' => $this->project->id, 'revision' => 1, 'settings' => ['simple_mdb_generation' => false]]);
@@ -173,9 +173,9 @@ class SimpleMdbGenerationSettingsTest extends TestCase
             'requested_by' => $this->admin->id, 'status' => 'queued', 'idempotency_key' => str_repeat('c', 64),
             'mapping_version' => 'synergee-reviewed-v1', 'template_version' => '1']);
         $this->put(route('engineering.mode.update', $this->project), ['revision' => 1, 'simple_mdb_generation' => 1])->assertSessionHasNoErrors();
-        $this->assertNull($batch->fresh()->approved_revision_id);
-        $this->assertSame('draft', $batch->fresh()->status);
-        $this->assertSame(2, $batch->fresh()->revision);
+        $this->assertSame($revision->id, $batch->fresh()->approved_revision_id);
+        $this->assertSame('approved', $batch->fresh()->status);
+        $this->assertSame($revision->number, $batch->fresh()->revision);
         $this->assertNotNull($export->fresh()->superseded_at);
         $this->assertFalse(GenerationMode::simple($revision->fresh()->snapshot['configuration']));
         $this->assertTrue(GenerationMode::simple($configuration->fresh()));

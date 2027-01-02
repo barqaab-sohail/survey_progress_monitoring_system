@@ -13,10 +13,10 @@ class TransformerApproval
 
     private function fingerprint(array $snapshot, int $transformerId): string
     {
+        // Only survey references determine which observations the verifier approved.
+        $snapshot['configuration'] = null;
         $selected = $this->scope->select($snapshot, $transformerId);
 
-        // Batch revisions advance as other transformers are approved. Engineering
-        // configuration has its own batch approval and must not alter PDF checks.
         return $this->snapshots->hash(array_intersect_key($selected, array_flip(['transformers', 'sources', 'waypoints'])));
     }
 
@@ -27,7 +27,7 @@ class TransformerApproval
             ->leftJoin('users', 'users.id', '=', 'approvals.approved_by')->where('approvals.batch_id', $batch->id)
             ->select('approvals.*', 'users.name as verifier_name')->get()->keyBy('transformer_id');
         if ($batch->survey_status === 'awaiting_verification' && $records->isNotEmpty()) {
-            $snapshot ??= $this->snapshots->snapshot($batch, false);
+            $snapshot ??= $this->snapshots->snapshot($batch, false, false);
         }
         $items = [];
         foreach ($transformers as $transformer) {
@@ -49,7 +49,7 @@ class TransformerApproval
 
     public function record(SurveyBatch $batch, int $transformerId, int $actorId, ?string $comments): array
     {
-        $snapshot = $this->snapshots->snapshot($batch, false);
+        $snapshot = $this->snapshots->snapshot($batch, false, false);
         DB::table('mdb_workflow_transformer_approvals')->updateOrInsert(
             ['batch_id' => $batch->id, 'transformer_id' => $transformerId],
             ['approved_by' => $actorId, 'content_sha256' => $this->fingerprint($snapshot, $transformerId),

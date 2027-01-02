@@ -363,7 +363,7 @@ class EngineeringConfigurationTest extends TestCase
         $this->post(route('mdb-builder.export', $this->workspace()), ['revision' => 1])->assertSessionHasErrors('engineering');
     }
 
-    public function test_draft_save_revokes_existing_approval_and_exports_without_changing_historical_configuration(): void
+    public function test_draft_save_preserves_survey_approval_and_supersedes_exports(): void
     {
         $configuration = $this->saveConfiguration();
         $revision = app(SnapshotService::class)->capture($this->batch->fresh(), $this->admin->id);
@@ -378,7 +378,7 @@ class EngineeringConfigurationTest extends TestCase
         $this->assertNull($configuration->approved_at);
         $this->assertSame(60, $configuration->settings['frequency_hz']);
         $this->assertArrayNotHasKey('reviewed_by', $configuration->settings['mapping']);
-        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->assertSame($revision->id, $this->batch->fresh()->approved_revision_id);
         $this->assertNotNull($export->fresh()->superseded_at);
         $this->assertSame(50, $revision->fresh()->snapshot['configuration']['settings']['frequency_hz']);
     }
@@ -513,7 +513,41 @@ class EngineeringConfigurationTest extends TestCase
         $this->assertSame($stored->id, $snapshots->capture($this->batch->fresh(), $this->admin->id)->id);
     }
 
-    public function test_configuration_update_revokes_approval_and_preserves_old_snapshot(): void
+    public function test_verified_survey_uses_download_time_transformer_mapping_and_still_detects_edits(): void
+    {
+        $this->batch->update(['staged_workflow' => true, 'survey_status' => 'approved', 'status' => 'approved']);
+        $this->batch->transformers()->create(['code' => 'TX-25', 'capacity_kva' => 25,
+            'header' => ['manually_verified' => true]]);
+        $bytes = file_get_contents(resource_path('mdb/synergee-empty.mdb'));
+        Storage::disk('local')->put($this->template->path, $bytes);
+        $this->template->update(['sha256' => hash('sha256', $bytes)]);
+        $snapshots = app(SnapshotService::class);
+        $revision = $snapshots->capture($this->batch, $this->admin->id);
+        $this->batch->update(['approved_revision_id' => $revision->id]);
+        $this->batch->decisions()->create(['decision' => 'approve', 'revision_id' => $revision->id, 'decided_by' => User::factory()->create()->id]);
+        $this->assertNull($revision->snapshot['configuration']);
+        $configuration = Configuration::create(['project_id' => $this->project->id, 'revision' => 1,
+            'settings' => ['engineering' => ['transformer_types' => ['25' => '25 KVA']]]]);
+        $configuration->update(['revision' => 2, 'settings' => ['engineering' => ['transformer_types' => ['25' => '25 KVA reviewed']]]]);
+        $batch = $this->batch->fresh();
+        $this->assertSame('approved', $batch->survey_status);
+        $this->assertSame('approved', $batch->status);
+        $this->assertSame($revision->id, $batch->approved_revision_id);
+        $this->assertSame($revision->number, $batch->revision);
+        $this->assertSame($revision->sha256, $snapshots->hash($snapshots->approvalView($batch, $revision->snapshot, null)));
+        $transfer = app(\App\Services\Mdb\SynergeeTransfer::class);
+        foreach ([null, $batch->transformers()->firstOrFail()->id] as $scope) {
+            $json = json_encode($transfer->export($batch, $scope), JSON_THROW_ON_ERROR);
+            $download = $transfer->read($json);
+            $this->assertSame('25 KVA reviewed', $download['snapshot']['configuration']['settings']['engineering']['transformer_types']['25']);
+            $this->assertSame($revision->sha256, $download['source']['approved_revision_sha256']);
+        }
+        $batch->survey_date = '2026-11-01';
+        $this->expectException(ValidationException::class);
+        $transfer->export($batch, null);
+    }
+
+    public function test_configuration_update_preserves_approval_and_uses_new_settings_for_export(): void
     {
         $configuration = $this->saveConfiguration();
         $this->batch->refresh();
@@ -523,10 +557,13 @@ class EngineeringConfigurationTest extends TestCase
             'requested_by' => $this->admin->id, 'status' => 'queued', 'idempotency_key' => str_repeat('c', 64), 'mapping_version' => 'synergee-reviewed-v1', 'template_version' => '1']);
         $data = array_replace($this->payload(), ['revision' => 1, 'frequency_hz' => 60]);
         $this->put(route('engineering.update', $this->project), $data)->assertSessionHasNoErrors();
-        $this->assertNull($this->batch->fresh()->approved_revision_id);
+        $this->assertSame($revision->id, $this->batch->fresh()->approved_revision_id);
         $this->assertNotNull($export->fresh()->superseded_at);
         $this->assertSame(50, $revision->fresh()->snapshot['configuration']['settings']['frequency_hz']);
+        $this->assertSame($revision->id, app(\App\Services\Mdb\ExportService::class)->assertApprovedSnapshot($this->batch->fresh())->id);
         $this->assertSame(60, $configuration->fresh()->settings['frequency_hz']);
+        $current = app(SnapshotService::class)->exportView($this->batch->fresh(), $revision, null);
+        $this->assertSame(60, $current['configuration']['settings']['frequency_hz']);
     }
 
     public function test_selected_template_is_pinned_even_when_another_template_is_registered(): void

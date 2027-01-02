@@ -4,9 +4,7 @@ namespace App\Models\Mdb;
 
 use App\Casts\MdbUtcDateTime;
 use App\Models\Project;
-use App\Services\Mdb\SnapshotService;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 class Configuration extends Model
 {
@@ -28,13 +26,15 @@ class Configuration extends Model
     {
         static::saved(function (self $configuration) {
             if ($configuration->wasRecentlyCreated || $configuration->wasChanged(['epsg', 'settings', 'load_assumptions', 'approved_by', 'approved_at'])) {
-                DB::transaction(function () use ($configuration) {
-                    foreach (SurveyBatch::where('project_id', $configuration->project_id)->lockForUpdate()->get() as $batch) {
-                        app(SnapshotService::class)->invalidate($batch);
-                        $batch->increment('revision');
-                    }
-                });
+                self::supersedeExports($configuration->project_id);
             }
         });
+    }
+
+    public static function supersedeExports(?int $projectId = null): void
+    {
+        $batches = SurveyBatch::query()->when($projectId !== null, fn ($query) => $query->where('project_id', $projectId));
+        ExportJob::whereIn('batch_id', $batches->select('id'))->whereNull('superseded_at')
+            ->update(['superseded_at' => now('UTC')]);
     }
 }

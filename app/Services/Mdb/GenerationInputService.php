@@ -60,10 +60,18 @@ class GenerationInputService
 
     public function manifest(SurveyBatch $batch, ?Revision $revision = null, ?int $transformerId = null): array
     {
-        $revision ??= $batch->approvedRevision;
-        $template = Template::find($revision->snapshot['template']['id'] ?? null);
+        if ($revision === null) {
+            $revision = $batch->approvedRevision;
+            if (! $revision) {
+                throw ValidationException::withMessages(['generation_inputs' => 'Select a verified survey revision for MDB generation.']);
+            }
+            $snapshot = app(SnapshotService::class)->exportView($batch, $revision, $transformerId);
+        } else {
+            $snapshot = $revision->snapshot;
+        }
+        $template = Template::find($snapshot['template']['id'] ?? null);
         if (! $template) {
-            throw ValidationException::withMessages(['generation_inputs' => 'An approved MDB base template is required. Ask the administrator to configure it and obtain approval of the updated survey revision.']);
+            throw ValidationException::withMessages(['generation_inputs' => 'An approved MDB base template is required. Ask the administrator to select it in Engineering Configuration.']);
         }
         $inputs = $batch->generationInputs()->latest('id')->get()->unique(fn ($input) => $input->kind.':'.($input->kind === 'kmz' ? 'map' : strtolower($input->original_name)))->values();
         if (! $inputs->contains('kind', 'kmz')) {
@@ -78,7 +86,9 @@ class GenerationInputService
                 throw ValidationException::withMessages(['generation_inputs' => 'Add all base files required by the approved template: '.implode(', ', array_filter($required, 'is_string')).'.']);
             }
         }
-        $snapshot = $transformerId === null ? $revision->snapshot : app(TransformerSnapshotScope::class)->select($revision->snapshot, $transformerId);
+        if ($transformerId !== null) {
+            $snapshot = app(TransformerSnapshotScope::class)->select($snapshot, $transformerId);
+        }
         $manifest = ['approved_revision_id' => $revision->id,
             'survey_sources' => $snapshot['sources'],
             'supporting_files' => $inputs->map->only(['id', 'kind', 'disk', 'path', 'original_name', 'sha256', 'bytes', 'uploaded_by'])->all(),

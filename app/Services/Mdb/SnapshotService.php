@@ -15,7 +15,12 @@ class SnapshotService
     {
         return DB::transaction(function () use ($batch, $actorId, $transformerId): Revision {
             $locked = SurveyBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
-            $snapshot = $transformerId === null ? $this->snapshot($locked) : $this->transformerSnapshot($locked, $transformerId);
+            // Staged PDF verification approves observations. Legacy captures retain their original shape.
+            $snapshot = $this->snapshot($locked, false, ! $locked->staged_workflow);
+            if ($transformerId !== null) {
+                $snapshot = app(TransformerSnapshotScope::class)->select($snapshot, $transformerId);
+            }
+            $snapshot = $this->model($snapshot);
             $hash = $this->hash($snapshot);
             $existing = $locked->revisions()->where('number', $locked->revision)->first();
             if ($existing) {
@@ -37,6 +42,38 @@ class SnapshotService
     public function transformerSnapshot(SurveyBatch $batch, int $transformerId): array
     {
         $snapshot = app(TransformerSnapshotScope::class)->select($this->snapshot($batch, false), $transformerId);
+
+        return $this->model($snapshot);
+    }
+
+    /** Replay the original defaults to check observations independently of current settings. */
+    public function approvalView(SurveyBatch $batch, array $approved, ?int $transformerId): array
+    {
+        $survey = $this->snapshot($batch, false, false);
+        $survey['configuration'] = $approved['configuration'] ?? null;
+        $survey['template'] = $approved['template'] ?? null;
+        if ($transformerId !== null) {
+            $survey = app(TransformerSnapshotScope::class)->select($survey, $transformerId);
+        }
+
+        return $this->model($survey);
+    }
+
+    /** Called after approval checks. Start with entry values so old defaults cannot carry over. */
+    public function exportView(SurveyBatch $batch, Revision $revision, ?int $transformerId): array
+    {
+        $data = $this->snapshot($batch, false);
+        $data['batch']['revision'] = $revision->number;
+        $data['generation_inputs'] = $revision->snapshot['generation_inputs'] ?? [];
+        if ($transformerId !== null) {
+            $data = app(TransformerSnapshotScope::class)->select($data, $transformerId);
+        }
+
+        return $this->model($data);
+    }
+
+    private function model(array $snapshot): array
+    {
         $snapshot = app(EngineeringConfiguration::class)->apply($snapshot);
 
         return json_decode(json_encode($snapshot, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
@@ -51,7 +88,7 @@ class SnapshotService
             if ($locked->staged_workflow && $locked->survey_status === 'approved') {
                 $locked->update(['survey_status' => 'returned',
                     'survey_verifier_id' => null, 'survey_verified_at' => null,
-                    'survey_remarks' => 'Approval was invalidated because survey data or engineering settings changed. Submit the updated survey for verification.']);
+                    'survey_remarks' => 'Approval was invalidated because survey data changed. Submit the updated survey for verification.']);
             }
             $exports = $locked->exports()->whereNull('superseded_at');
             if ($locked->staged_workflow && $locked->survey_status === 'awaiting_verification') {
@@ -65,9 +102,8 @@ class SnapshotService
         });
     }
 
-    public function snapshot(SurveyBatch $batch, bool $applyEngineering = true): array
+    public function engineeringInputs(SurveyBatch $batch): array
     {
-        $batch->load(['sources', 'generationInputs', 'waypoints', 'transformers.sections.consumers', 'transformers.sections.pvRecords', 'transformers.pvRecords', 'transformers.entryRows', 'transformers.serviceCables']);
         $configuration = Configuration::where('project_id', $batch->project_id)->first();
         $templateId = $configuration?->settings['template_id'] ?? null;
         $templateQuery = Template::where('active', true);
@@ -78,6 +114,17 @@ class SnapshotService
         if (GenerationMode::simple($configuration) && ! $templateId && ! $template) {
             $template = app(SchemaTemplate::class)->current();
         }
+
+        return [
+            'configuration' => $configuration?->only(['id', 'project_id', 'epsg', 'revision', 'settings', 'load_assumptions', 'approved_by', 'approved_at']),
+            'template' => $template?->only(['id', 'code', 'version', 'sha256', 'synergee_version', 'metadata', 'approved_by', 'approved_at']),
+        ];
+    }
+
+    public function snapshot(SurveyBatch $batch, bool $applyEngineering = true, bool $includeSettings = true): array
+    {
+        $batch->load(['sources', 'generationInputs', 'waypoints', 'transformers.sections.consumers', 'transformers.sections.pvRecords', 'transformers.pvRecords', 'transformers.entryRows', 'transformers.serviceCables']);
+        $inputs = $includeSettings ? $this->engineeringInputs($batch) : ['configuration' => null, 'template' => null];
         $data = [
             'schema_version' => 1,
             'batch' => $batch->only(['id', 'project_id', 'feeder_id', 'survey_team_id', 'survey_date', 'revision']),
@@ -114,8 +161,8 @@ class SnapshotService
 
                 return app(\App\Services\TransformerRegistryService::class)->freeze($data, $transformer->batch->feeder_id);
             })->all(),
-            'configuration' => $configuration?->only(['id', 'project_id', 'epsg', 'revision', 'settings', 'load_assumptions', 'approved_by', 'approved_at']),
-            'template' => $template?->only(['id', 'code', 'version', 'sha256', 'synergee_version', 'metadata', 'approved_by', 'approved_at']),
+            'configuration' => $inputs['configuration'],
+            'template' => $inputs['template'],
         ];
         $data['batch']['survey_date'] = $batch->survey_date->format('Y-m-d');
         // Resolve exact references only. Retain original text and source provenance;

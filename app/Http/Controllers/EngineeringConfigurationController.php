@@ -52,11 +52,11 @@ class EngineeringConfigurationController extends Controller
         if (in_array($request->input('save_action'), ['draft', 'simple'], true)) {
             $engineering->saveDraft($project, $request);
 
-            return back()->with('success', 'Engineering draft saved. Unresolved settings remain blank; Admin approval is required for full engineering validation mode. Affected survey approvals must be renewed.');
+            return back()->with('success', 'Engineering draft saved. Unresolved settings remain blank; Admin approval is required for full engineering validation mode. Survey approvals are retained. Download fresh JSON to use the updated settings.');
         }
         $engineering->save($project, $request);
 
-        return back()->with('success', 'Engineering configuration saved centrally. All MDBs for this project use this revision. Affected survey approvals must be renewed.');
+        return back()->with('success', 'Engineering configuration saved centrally. All MDBs for this project use this revision. Survey approvals are retained. Download fresh JSON to use the updated settings.');
     }
 
     public function library(EngineeringDefaults $defaults)
@@ -128,6 +128,6 @@ class EngineeringConfigurationController extends Controller
                 ! empty($data['use_system_schema']) ? 'Admin selected the built-in clean MDB schema for Simple generation.' : ($settings['simple_mdb_generation'] ? 'Admin enabled Simple MDB Generation.' : 'Admin disabled Simple MDB Generation.'));
         });
 
-        return back()->with('success', 'Simple MDB Generation setting saved. Affected survey approvals must be renewed.');
+        return back()->with('success', 'Simple MDB Generation setting saved. Survey approvals are retained. Download fresh JSON to use the updated settings.');
     }
 }

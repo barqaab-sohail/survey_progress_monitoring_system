@@ -40,7 +40,8 @@ class TransformerTransfer
         $content = ['format' => 'hazeco-transformer-data', 'version' => 1,
             'source' => ['batch_id' => $batch->id, 'revision_number' => $prepared['revision_number'],
                 'revision_sha256' => $prepared['revision_sha256'], 'exported_at' => now()->utc()->toIso8601String()],
-            'snapshot' => ['transformers' => [$transformer]]];
+            'snapshot' => ['transformers' => [$transformer],
+                'configuration' => $this->snapshots->engineeringInputs($batch)['configuration']]];
 
         return $content + ['sha256' => $this->snapshots->hash($content)];
     }

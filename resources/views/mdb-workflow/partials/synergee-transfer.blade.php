@@ -7,7 +7,7 @@
 @endphp
 @if($transferRevision)
 <section class="card" data-approved-transformer-generation><h3>Generate SynerGEE MDB on Windows</h3>
-    <p>Export this verified revision with its engineering settings, coordinates, original survey observations and clean MDB template. On your local Windows application, open <strong>JSON to SynerGEE</strong> and upload this file.</p>
+    <p>Download the verified survey with the current project engineering settings, coordinates, original survey observations and clean MDB template. On your local Windows application, open <strong>JSON to SynerGEE</strong> and upload this file.</p>
     <form method="POST" action="{{ route('mdb-workflow.synergee-json.download-post', $batch) }}">@csrf
         <input type="hidden" name="revision_sha256" value="{{ $transferRevision->sha256 }}">
         @if($batch->staged_workflow)

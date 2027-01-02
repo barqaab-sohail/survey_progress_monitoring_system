@@ -33,7 +33,7 @@ class SynergeeOfflineController extends Controller
             abort_unless(hash_equals($revision->sha256, $data['revision_sha256']), 409, 'Transformer approval changed. Reload and export its current verified revision.');
             $package = $transfer->export($locked, isset($data['transformer_id']) ? (int) $data['transformer_id'] : null, $data['survey_node_mode'] ?? null);
             app(AuditService::class)->record($request->user(), 'mdb.synergee_json_exported', $locked, [], [
-                'revision_sha256' => $package['source']['revision_sha256'], 'snapshot_sha256' => $package['snapshot_sha256'] ?? $package['source']['revision_sha256'],
+                'revision_sha256' => $revision->sha256, 'snapshot_sha256' => $package['snapshot_sha256'] ?? $package['source']['revision_sha256'],
                 'scope' => $package['scope'], 'package_sha256' => $package['sha256']]);
 
             return $package;

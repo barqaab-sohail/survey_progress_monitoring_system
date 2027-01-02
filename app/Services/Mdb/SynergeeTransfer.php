@@ -28,7 +28,8 @@ class SynergeeTransfer
         }
         // Independently enforce integrity even if another export path has relaxed checks.
         $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The frozen revision checksum differs. Reverify the survey before export.');
-        $selected = $this->selected($revision->snapshot, $transformerId);
+        $snapshot = $this->snapshots->exportView($batch, $revision, $transformerId);
+        $selected = $this->selected($snapshot, $transformerId);
         // JSON exports default to Type 2 even when the source contains customer waypoints.
         $surveyNodeMode ??= SurveyNodeMode::POLES;
         foreach ($selected as $transformer) {
@@ -37,24 +38,25 @@ class SynergeeTransfer
                 $this->require(! empty($row['manually_verified']), 'Verify every PDF observation before exporting '.$transformer['code'].'.');
             }
         }
-        $templateData = $revision->snapshot['template'] ?? [];
+        $templateData = $snapshot['template'] ?? [];
         $template = Template::find($templateData['id'] ?? null);
-        $simpleSchema = GenerationMode::simple($revision->snapshot['configuration'] ?? null)
+        $simpleSchema = GenerationMode::simple($snapshot['configuration'] ?? null)
             && ($template?->metadata['system_reference_schema'] ?? false) === true;
         $this->require($template && $template->active && ($simpleSchema || ($template->approved_by && $template->approved_at)),
-            'Select an available clean SynerGEE template and reapprove this survey. Full engineering mode requires an engineering-approved template.');
-        $this->require($template->sha256 === ($templateData['sha256'] ?? null) && $template->version === ($templateData['version'] ?? null), 'The template differs from the approved revision. Reapproval is required.');
+            'Select an available clean SynerGEE template in Engineering Configuration. Full engineering mode requires an engineering-approved template.');
+        $this->require($template->sha256 === ($templateData['sha256'] ?? null) && $template->version === ($templateData['version'] ?? null), 'The selected template changed during download. Please retry.');
         $bytes = Storage::disk($template->disk)->get($template->path);
         $this->require(is_string($bytes) && strlen($bytes) <= 15 * 1024 * 1024 && hash_equals($template->sha256, hash('sha256', $bytes)),
             'The approved clean template is missing, changed or larger than 15 MB.');
         $this->require(empty($templateData['metadata']['required_base_files']),
-            'This template requires external base files. This offline converter supports a self-contained clean template with reviewed library references; retain those external files in the target SynerGEE installation or configure a suitable template and reapprove.');
-        $snapshot = $transformerId === null ? $revision->snapshot : app(TransformerSnapshotScope::class)->select($revision->snapshot, $transformerId);
+            'This template requires external base files. This offline converter supports a self-contained clean template with reviewed library references; retain those external files in the target SynerGEE installation or select a self-contained template and download fresh JSON.');
+        // Version 1 readers verify the complete package snapshot using source.revision_sha256.
+        $packageHash = $transformerId === null ? $this->transferHash($snapshot) : $revision->sha256;
         $content = [
             'format' => 'hazeco-synergee-transfer', 'version' => $transformerId === null ? 1 : 2, 'schema_sha256' => ApprovedSchema::fingerprint(),
             'source' => ['batch_id' => $batch->id, 'project_id' => $batch->project_id, 'feeder_id' => $batch->feeder_id,
                 'feeder_code' => $batch->feeder?->feeder_code, 'feeder_name' => $batch->feeder?->feeder_name,
-                'revision_id' => $revision->id, 'revision_number' => $revision->number, 'revision_sha256' => $revision->sha256,
+                'revision_id' => $revision->id, 'revision_number' => $revision->number, 'revision_sha256' => $packageHash, 'approved_revision_sha256' => $revision->sha256,
                 'exported_at' => now()->utc()->toIso8601String()],
             'scope' => ['transformer_id' => $transformerId, 'transformer_codes' => array_column($selected, 'code'),
                 'survey_node_mode' => $surveyNodeMode],
@@ -144,7 +146,7 @@ class SynergeeTransfer
         $this->require($package['source']['batch_id'] === $package['snapshot']['batch']['id'], 'The package batch identity differs from its frozen survey.');
         $this->require($package['source']['revision_number'] === ($package['snapshot']['batch']['revision'] ?? null), 'The package revision number differs from its frozen survey.');
         $this->require(ApprovedSchema::acceptsTransferFingerprint($package['schema_sha256']), 'This package uses an unsupported MDB schema. Download a new SynerGEE JSON from an application version with the matching approved schema.');
-        $this->require(empty($package['snapshot']['template']['metadata']['required_base_files']), 'This template requires external base files that this offline package does not carry. Configure a supported self-contained clean template and reapprove in production.');
+        $this->require(empty($package['snapshot']['template']['metadata']['required_base_files']), 'This template requires external base files that this offline package does not carry. Select a supported self-contained template and download fresh JSON from production.');
         $this->require($package['scope']['transformer_codes'] === array_column($this->selected($package['snapshot'], $package['scope']['transformer_id']), 'code'), 'The selected transformers differ from the package scope.');
         $template = base64_decode($package['template_base64'], true);
         $this->require(is_string($template) && strlen($template) >= 4096 && strlen($template) <= 15 * 1024 * 1024

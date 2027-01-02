@@ -40,9 +40,13 @@ class ExportService
             $locked = SurveyBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
             $this->access->authorize($actor, $locked, $locked->staged_workflow ? 'generate' : 'export', $transformerId);
             $revision = $this->assertApproved($locked, $transformerId);
+            // Keep the original approval identity and freeze current engineering in the job payload.
+            $revision = clone $revision;
+            $revision->snapshot = $this->snapshots->exportView($locked, $revision, $transformerId);
             app(\App\Services\TransformerRegistryService::class)->assertForBatch($locked, $transformerId);
             $manifest = $locked->staged_workflow ? app(GenerationInputService::class)->manifest($locked, $revision, $transformerId) : [];
-            $template = Template::findOrFail($revision->snapshot['template']['id'] ?? null);
+            $template = Template::find($revision->snapshot['template']['id'] ?? null);
+            $this->require($template !== null, 'Select a current MDB template in Engineering Configuration.');
             $simple = GenerationMode::simple($revision->snapshot['configuration'] ?? []);
             if ($simple) {
                 $validationSnapshot = $revision->snapshot;
@@ -51,7 +55,7 @@ class ExportService
                 $this->require($validation['valid'], implode(' ', array_column($validation['errors'], 'message')));
             }
             $mappingVersion = $revision->snapshot['configuration']['settings']['mapping']['version'] ?? ($simple ? ExportPayloadBuilder::EXTENDED_VERSION : ExportPayloadBuilder::VERSION);
-            $identity = [$revision->sha256, $transformerId ?? 'feeder', $template->sha256, $mappingVersion, ProjectionService::LENGTH_METHOD, ExportPayloadBuilder::EXPORT_REVISION];
+            $identity = [$revision->sha256, $this->snapshots->hash($revision->snapshot), $transformerId ?? 'feeder', $template->sha256, $mappingVersion, ProjectionService::LENGTH_METHOD, ExportPayloadBuilder::EXPORT_REVISION];
             if ($surveyNodeMode !== null) {
                 $identity[] = 'survey-layout-v10:'.$surveyNodeMode;
             }
@@ -248,12 +252,12 @@ class ExportService
             $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'The approved transformer revision checksum differs.');
             $scope = app(TransformerSnapshotScope::class);
             $frozen = $scope->select($revision->snapshot, $transformerId);
-            $live = $this->snapshots->transformerSnapshot($batch, $transformerId);
+            $live = $this->snapshots->approvalView($batch, $frozen, $transformerId);
             // Other transformers may advance the batch revision. Generation files
             // are separately frozen and verified by the export's input manifest.
             unset($frozen['batch']['revision'], $frozen['generation_inputs'], $live['batch']['revision'], $live['generation_inputs']);
             $this->require(hash_equals($this->snapshots->hash($frozen), $this->snapshots->hash($live)),
-                'This transformer or its engineering inputs changed after approval. Reverification is required.');
+                'This transformer changed after approval. Reverification is required.');
             app(SurveyPhaseConsistency::class)->assertValid(app(SurveyPhaseConsistency::class)->transformer($frozen['transformers'][0]));
 
             return $revision;
@@ -268,9 +272,10 @@ class ExportService
                 ->where('decision', 'approve')->whereNotIn('decided_by', $batch->entry_actor_ids ?? [])->exists(),
                 'MDB creation requires approval of this data revision by a separate Data Verifier.');
         }
-        // TEMPORARILY DISABLED: restore the frozen snapshot integrity check when requested.
-        // $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'Approved revision SHA-256 differs from its frozen contents.');
-        $this->require(hash_equals($revision->sha256, $this->snapshots->hash($this->snapshots->snapshot($batch))), 'Survey data or project settings differ from the approved revision. Reverification is required.');
+
+        $this->require(hash_equals($revision->sha256, $this->snapshots->hash($revision->snapshot)), 'Approved revision SHA-256 differs from its frozen contents.');
+        $live = $this->snapshots->approvalView($batch, $revision->snapshot, null);
+        $this->require(hash_equals($revision->sha256, $this->snapshots->hash($live)), 'Survey data differ from the approved revision. Reverification is required.');
 
         return $revision;
     }

@@ -1017,8 +1017,8 @@ class MdbWorkflowController extends Controller
         $this->assertRevision($batch, (int) $request->input('revision'));
         $revision = $batch->staged_workflow && $transformerId !== null
             ? app(TransformerApproval::class)->revision($batch, $transformerId) : $batch->approvedRevision;
-        if ($request->filled('template_id') && (int) $request->input('template_id') !== ($revision?->snapshot['template']['id'] ?? null)) {
-            throw ValidationException::withMessages(['template_id' => 'Use the template frozen in the approved revision; changing templates requires a new approval.']);
+        if ($request->filled('template_id') && (int) $request->input('template_id') !== ($this->snapshots->engineeringInputs($batch)['template']['id'] ?? null)) {
+            throw ValidationException::withMessages(['template_id' => 'The template changed. Reload the page to use the current engineering settings.']);
         }
         $surveyNodeMode = $request->input('survey_node_mode') ?? SurveyNodeMode::defaultFor(
             $revision?->snapshot['transformers'] ?? [], $transformerId);
@@ -1132,7 +1132,7 @@ class MdbWorkflowController extends Controller
             $this->audit->record($request->user(), 'mdb.configuration_changed', $config, $old, $config->toArray(), $data['reason']);
         });
 
-        return back()->with('success', 'Project settings saved; affected batch approvals were invalidated.');
+        return back()->with('success', 'Project settings saved. Download fresh JSON to use the new settings.');
     }
 
     public function storeTemplate(Request $request)
@@ -1215,7 +1215,7 @@ class MdbWorkflowController extends Controller
             throw $exception;
         }
 
-        return back()->with('success', 'Reviewed template version created from the unchanged MDB file. Select the new version in Engineering Configuration, save the project configuration, then reapprove affected surveys.');
+        return back()->with('success', 'Reviewed template version created from the unchanged MDB file. Select the new version in Engineering Configuration, save the project configuration, then download fresh JSON.');
     }
 
     private function validatedTemplateMetadata(array $metadata, string $field): array

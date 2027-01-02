@@ -334,6 +334,8 @@ class DataEntryMdbExportTest extends TestCase
     public function test_transformer_json_export_preserves_only_selected_snapshot_without_windows_or_workers(): void
     {
         $batch = $this->batch();
+        \App\Models\Mdb\Configuration::create(['project_id' => $batch->project_id, 'revision' => 1,
+            'settings' => ['engineering' => ['transformer_types' => ['25' => '25 KVA']]]]);
         $snapshot = $batch->approvedRevision->snapshot;
         $second = $snapshot['transformers'][0];
         $second['id'] = 2;
@@ -357,6 +359,7 @@ class DataEntryMdbExportTest extends TestCase
         $json = $this->transferJson($batch);
         $parsed = app(TransformerTransfer::class)->read($json);
         $this->assertSame([$snapshot['transformers'][0]], $parsed['package']['snapshot']['transformers']);
+        $this->assertSame('25 KVA', $parsed['package']['snapshot']['configuration']['settings']['engineering']['transformer_types']['25']);
         $this->assertSame('000123', $parsed['package']['snapshot']['transformers'][0]['entry_rows'][1]['pv_details'][0]['meter_number']);
         $this->assertNull($parsed['package']['snapshot']['transformers'][0]['entry_rows'][0]['consumers']['sc']);
         $this->assertSame(0, $parsed['package']['snapshot']['transformers'][0]['entry_rows'][0]['consumers']['rs']);

@@ -1952,6 +1952,22 @@ class MdbOperatorEntryTest extends TestCase
         $this->assertDatabaseCount('mdb_workflow_transformer_approvals', 1);
     }
 
+    public function test_project_settings_preserve_partial_approval_and_pending_verification(): void
+    {
+        $this->individualApprovalBatch();
+        $this->approveIndividual($this->transformer)->assertSessionHasNoErrors();
+        $batch = $this->batch->fresh();
+        $approval = app(\App\Services\Mdb\TransformerApproval::class);
+        $revision = $approval->revision($batch, $this->transformer->id);
+        $this->assertNotNull($revision);
+        \App\Models\Mdb\Configuration::updateOrCreate(['project_id' => $batch->project_id],
+            ['settings' => ['frequency_hz' => 60], 'revision' => 2]);
+        $this->assertSame('awaiting_verification', $batch->fresh()->survey_status);
+        $this->assertSame($revision->id, $approval->revision($batch->fresh(), $this->transformer->id)?->id);
+        $verified = app(\App\Services\Mdb\ExportService::class)->assertApprovedSnapshot($batch->fresh(), $this->transformer->id);
+        $this->assertSame($revision->id, $verified->id);
+    }
+
     public function test_individual_approval_does_not_depend_on_unfinished_other_transformers(): void
     {
         [$other] = $this->individualApprovalBatch();

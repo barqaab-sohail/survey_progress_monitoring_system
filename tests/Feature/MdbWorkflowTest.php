@@ -914,15 +914,15 @@ class MdbWorkflowTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['action' => 'mdb.pdf_entry_deleted']);
     }
 
-    public function test_configuration_updates_invalidate_frozen_batch_and_advance_revision(): void
+    public function test_configuration_updates_preserve_frozen_batch_and_revision(): void
     {
         $config = Configuration::create(['project_id' => $this->batch->project_id, 'epsg' => 32643, 'settings' => ['frequency_hz' => 50]]);
         $revision = app(SnapshotService::class)->capture($this->batch, $this->admin->id);
         $this->batch->update(['approved_revision_id' => $revision->id, 'status' => 'approved']);
         $this->put(route('mdb-workflow.config.update', $this->batch->project), ['revision' => 1, 'epsg' => 32642,
             'settings_json' => '{"frequency_hz":50}', 'load_assumptions_json' => '{"method":"measured"}', 'approved' => '1', 'reason' => 'Engineer reviewed coordinate zone'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertNull($this->batch->fresh()->approved_revision_id);
-        $this->assertSame(3, $this->batch->fresh()->revision);
+        $this->assertSame($revision->id, $this->batch->fresh()->approved_revision_id);
+        $this->assertSame($revision->number, $this->batch->fresh()->revision);
         $this->assertSame(32643, $revision->fresh()->snapshot['configuration']['epsg']);
     }
 
